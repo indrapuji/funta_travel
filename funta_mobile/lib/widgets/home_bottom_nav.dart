@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
 
@@ -29,66 +30,89 @@ class FuntaHomeBottomNav extends StatelessWidget {
     final isProfile = activeTab == 'profile';
 
     return Container(
-      height: 68 + bottomInset,
-      padding: EdgeInsets.only(bottom: bottomInset, left: 8, right: 8),
-      decoration: const BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest,
-        border: Border(top: BorderSide(color: Color(0xFFEEECFA))),
+      height: 70 + bottomInset,
+      decoration: BoxDecoration(
+        boxShadow: [
+          BoxShadow(
+            color: FuntaColors.onSurface.withValues(alpha: 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Row(
-            children: [
-              _BottomNavTab(
-                icon: isHome ? Icons.home_rounded : Icons.home_outlined,
-                label: 'Home',
-                active: isHome,
-                onTap: onHome,
-              ),
-              _BottomNavTab(
-                icon:
-                    isExplore ? Icons.explore_rounded : Icons.explore_outlined,
-                label: 'Explore',
-                active: isExplore,
-                onTap: onExplore,
-              ),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onPlan,
-                  child: const Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
+          Positioned.fill(
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: Container(
+                  padding:
+                      EdgeInsets.only(bottom: bottomInset, left: 8, right: 8),
+                  decoration: BoxDecoration(
+                    color: FuntaColors.surfaceContainerLowest
+                        .withValues(alpha: 0.94),
+                    border: const Border(
+                      top: BorderSide(color: FuntaColors.surfaceContainer),
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      SizedBox(height: 24),
-                      Text(
-                        'Plan',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: FuntaColors.primaryContainer,
+                      _BottomNavTab(
+                        icon: isHome ? Icons.home_rounded : Icons.home_outlined,
+                        label: 'Home',
+                        active: isHome,
+                        onTap: onHome,
+                      ),
+                      _BottomNavTab(
+                        icon: isExplore
+                            ? Icons.explore_rounded
+                            : Icons.explore_outlined,
+                        label: 'Explore',
+                        active: isExplore,
+                        onTap: onExplore,
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onPlan,
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              SizedBox(height: 24),
+                              Text(
+                                'Plan',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: FuntaColors.onSurfaceVariant,
+                                ),
+                              ),
+                              SizedBox(height: 9),
+                            ],
+                          ),
                         ),
                       ),
-                      SizedBox(height: 8),
+                      _BottomNavTab(
+                        icon: isTrips ? Icons.map_rounded : Icons.map_outlined,
+                        label: 'My Trips',
+                        active: isTrips,
+                        onTap: onMyTrips,
+                      ),
+                      _BottomNavTab(
+                        icon: isProfile
+                            ? Icons.person_rounded
+                            : Icons.person_outline_rounded,
+                        label: 'Profile',
+                        active: isProfile,
+                        onTap: onProfile,
+                      ),
                     ],
                   ),
                 ),
               ),
-              _BottomNavTab(
-                icon: isTrips ? Icons.map_rounded : Icons.map_outlined,
-                label: 'My Trips',
-                active: isTrips,
-                onTap: onMyTrips,
-              ),
-              _BottomNavTab(
-                icon: isProfile
-                    ? Icons.person_rounded
-                    : Icons.person_outline_rounded,
-                label: 'Profile',
-                active: isProfile,
-                onTap: onProfile,
-              ),
-            ],
+            ),
           ),
           Positioned(
             top: -18,
@@ -100,7 +124,7 @@ class FuntaHomeBottomNav extends StatelessWidget {
                 shape: const CircleBorder(),
                 elevation: 6,
                 shadowColor:
-                    FuntaColors.primaryContainer.withValues(alpha: 0.42),
+                    FuntaColors.primaryContainer.withValues(alpha: 0.38),
                 child: InkWell(
                   onTap: onPlan,
                   customBorder: const CircleBorder(),

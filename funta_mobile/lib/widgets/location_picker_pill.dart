@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
 
@@ -8,6 +9,7 @@ class FuntaLocationPickerPill extends StatelessWidget {
   final VoidCallback? onUseCurrentLocation;
   final bool isLocating;
   final bool elevated;
+  final bool isGlass;
 
   const FuntaLocationPickerPill({
     super.key,
@@ -17,6 +19,7 @@ class FuntaLocationPickerPill extends StatelessWidget {
     this.onUseCurrentLocation,
     this.isLocating = false,
     this.elevated = false,
+    this.isGlass = false,
   });
 
   void _openPicker(BuildContext context) {
@@ -136,66 +139,87 @@ class FuntaLocationPickerPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pillContent = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: isGlass
+            ? Colors.black.withValues(alpha: 0.35)
+            : elevated
+                ? Colors.white.withValues(alpha: 0.96)
+                : FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(999),
+        border: isGlass
+            ? Border.all(color: Colors.white.withValues(alpha: 0.16))
+            : null,
+        boxShadow: elevated && !isGlass
+            ? [
+                BoxShadow(
+                  color: FuntaColors.onSurface.withValues(alpha: 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isLocating)
+            SizedBox(
+              width: 13,
+              height: 13,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: isGlass
+                    ? FuntaColors.tertiaryFixedDim
+                    : FuntaColors.primaryContainer,
+              ),
+            )
+          else
+            Icon(
+              Icons.location_on_rounded,
+              size: 15,
+              color: isGlass
+                  ? FuntaColors.tertiaryFixedDim
+                  : FuntaColors.primaryContainer,
+            ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              isLocating ? 'Locating...' : selectedLocation,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isGlass ? FuntaColors.onPrimary : FuntaColors.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 16,
+            color: isGlass
+                ? FuntaColors.onPrimary.withValues(alpha: 0.85)
+                : FuntaColors.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+
     return InkWell(
       onTap: isLocating ? null : () => _openPicker(context),
       borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        decoration: BoxDecoration(
-          color: elevated
-              ? Colors.white.withValues(alpha: 0.96)
-              : const Color(0xFFF5F3FF),
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: elevated
-              ? [
-                  BoxShadow(
-                    color: FuntaColors.onSurface.withValues(alpha: 0.12),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isLocating)
-              const SizedBox(
-                width: 13,
-                height: 13,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: FuntaColors.primaryContainer,
-                ),
-              )
-            else
-              const Icon(
-                Icons.location_on_rounded,
-                size: 15,
-                color: FuntaColors.primaryContainer,
+      child: isGlass
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: pillContent,
               ),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                isLocating ? 'Locating...' : selectedLocation,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 2),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 16,
-              color: FuntaColors.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
+            )
+          : pillContent,
     );
   }
 }

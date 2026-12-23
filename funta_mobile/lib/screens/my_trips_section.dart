@@ -142,7 +142,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
           _EmptyUserTripsCard(onCreateTrip: widget.onCreateTrip)
         else
           SizedBox(
-            height: 256,
+            height: 198,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
@@ -173,16 +173,16 @@ class _GuestEmptyStateCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F4FF),
-        borderRadius: BorderRadius.circular(22),
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             decoration: const BoxDecoration(
-              color: Color(0xFFEAE6FF),
+              color: FuntaColors.primaryFixed,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -238,16 +238,16 @@ class _EmptyUserTripsCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F4FF),
-        borderRadius: BorderRadius.circular(22),
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             decoration: const BoxDecoration(
-              color: Color(0xFFEAE6FF),
+              color: FuntaColors.primaryFixed,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -377,14 +377,14 @@ class _ApiTripCard extends StatelessWidget {
     final statusAccent = _statusColor(trip.status);
 
     return Container(
-      width: 274,
+      width: 268,
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFEEECFA)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: FuntaColors.surfaceContainer),
         boxShadow: [
           BoxShadow(
-            color: FuntaColors.onSurface.withValues(alpha: 0.05),
+            color: FuntaColors.onSurface.withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -392,122 +392,144 @@ class _ApiTripCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            children: [
-              Image.asset(
-                _coverAssetForCity(trip.city),
-                width: double.infinity,
-                height: 118,
-                fit: BoxFit.cover,
-              ),
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
+          SizedBox(
+            height: 128,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  _coverAssetForCity(trip.city),
+                  fit: BoxFit.cover,
+                ),
+                const DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFECFF).withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(999),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00000000),
+                        Color(0x33000000),
+                        Color(0xCC000000),
+                      ],
+                      stops: [0.0, 0.45, 1.0],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 3,
-                        backgroundColor: statusAccent,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        trip.status,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                ),
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: FuntaColors.surfaceContainerLowest
+                          .withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.route_rounded,
+                          size: 12,
                           color: statusAccent,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trip.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 13.5,
-                      color: FuntaColors.outline,
+                        const SizedBox(width: 4),
+                        Text(
+                          trip.status,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: statusAccent,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(
-                        '${trip.city} · ${trip.dateRange}',
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 10,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        trip.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
-                          color: FuntaColors.onSurfaceVariant,
+                          fontSize: 15.5,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onPrimary,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 11),
-                Container(
-                  padding: const EdgeInsets.only(top: 9),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Color(0xFFF1EFFA)),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: FuntaColors.onSurfaceVariant,
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 13,
+                            color: FuntaColors.onPrimary.withValues(alpha: 0.9),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FuntaPillButton(
-                        label: 'View Itinerary',
-                        onTap: onViewItinerary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        fontSize: 11.5,
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              '${trip.city} · ${trip.dateRange}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: FuntaColors.onPrimary
+                                    .withValues(alpha: 0.88),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: FuntaColors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FuntaPillButton(
+                  label: 'View Itinerary',
+                  backgroundColor:
+                      FuntaColors.primaryFixed.withValues(alpha: 0.72),
+                  textColor: FuntaColors.primary,
+                  onTap: onViewItinerary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  fontSize: 11,
                 ),
               ],
             ),

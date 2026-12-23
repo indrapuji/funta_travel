@@ -18,14 +18,14 @@ class FuntaTripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 268,
+      width: 264,
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFEEECFA)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: FuntaColors.surfaceContainer),
         boxShadow: [
           BoxShadow(
-            color: FuntaColors.onSurface.withValues(alpha: 0.05),
+            color: FuntaColors.onSurface.withValues(alpha: 0.06),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -33,118 +33,140 @@ class FuntaTripCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            children: [
-              Image.asset(
-                trip.imageAsset,
-                width: double.infinity,
-                height: 124,
-                fit: BoxFit.cover,
-              ),
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          SizedBox(
+            height: 128,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  trip.imageAsset,
+                  fit: BoxFit.cover,
+                ),
+                const DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFECFF).withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(999),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00000000),
+                        Color(0x33000000),
+                        Color(0xCC000000),
+                      ],
+                      stops: [0.0, 0.45, 1.0],
+                    ),
                   ),
-                  child: const Row(
+                ),
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: FuntaColors.surfaceContainerLowest
+                          .withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.route_rounded,
+                          size: 12,
+                          color: FuntaColors.primary,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Optimized',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 10,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircleAvatar(
-                        radius: 3,
-                        backgroundColor: FuntaColors.primaryContainer,
-                      ),
-                      SizedBox(width: 5),
                       Text(
-                        'Optimized',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: FuntaColors.primaryContainer,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trip.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 14,
-                      color: FuntaColors.outline,
-                    ),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(
-                        trip.location,
+                        trip.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12,
-                          color: FuntaColors.onSurfaceVariant,
+                          fontSize: 15.5,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onPrimary,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.only(top: 9),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Color(0xFFF1EFFA)),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${trip.destinationsCount} Destinations · ${trip.days} Days',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: FuntaColors.onSurfaceVariant,
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 13,
+                            color: FuntaColors.onPrimary.withValues(alpha: 0.9),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FuntaPillButton(
-                        label: 'View Itinerary',
-                        onTap: onViewItinerary,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 11, vertical: 6),
-                        fontSize: 11.5,
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              trip.location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: FuntaColors.onPrimary
+                                    .withValues(alpha: 0.88),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${trip.destinationsCount} Destinations · ${trip.days} Days',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: FuntaColors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FuntaPillButton(
+                  label: 'View Itinerary',
+                  backgroundColor:
+                      FuntaColors.primaryFixed.withValues(alpha: 0.72),
+                  textColor: FuntaColors.primary,
+                  onTap: onViewItinerary,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  fontSize: 11,
                 ),
               ],
             ),
@@ -378,32 +400,42 @@ class _DestinationFallbackCover extends StatelessWidget {
 }
 
 class FuntaSmartTipCard extends StatelessWidget {
+  final String tip;
+  final String routeLabel;
+  final String actionLabel;
   final VoidCallback onLearnMore;
 
-  const FuntaSmartTipCard({super.key, required this.onLearnMore});
+  const FuntaSmartTipCard({
+    super.key,
+    this.tip =
+        'Pair Monas and Kota Tua in one morning loop to beat midday Central Jakarta traffic.',
+    this.routeLabel = 'Central Jakarta · Morning Loop',
+    this.actionLabel = 'Preview Route',
+    required this.onLearnMore,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
-        borderRadius: BorderRadius.circular(22),
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFFE6E2FF),
-              borderRadius: BorderRadius.circular(14),
+              color: FuntaColors.primaryFixed,
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               Icons.lightbulb_outline_rounded,
-              size: 21,
-              color: FuntaColors.primaryContainer,
+              size: 22,
+              color: FuntaColors.primary,
             ),
           ),
           const SizedBox(width: 14),
@@ -414,45 +446,45 @@ class FuntaSmartTipCard extends StatelessWidget {
                 const Text(
                   'Smart Travel Tip',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: FuntaColors.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Visit nearby destinations together to reduce travel time and avoid unnecessary backtracking.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
+                Text(
+                  tip,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
                     color: FuntaColors.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Flexible(
+                    Flexible(
                       child: Text(
-                        'Save time. Explore more.',
+                        routeLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.primaryContainer,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: FuntaColors.onSurfaceVariant,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     GestureDetector(
                       onTap: onLearnMore,
-                      child: const Text(
-                        'Learn More',
-                        style: TextStyle(
-                          fontSize: 12,
+                      child: Text(
+                        actionLabel,
+                        style: const TextStyle(
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: FuntaColors.primaryContainer,
+                          color: FuntaColors.primary,
                         ),
                       ),
                     ),
