@@ -13,6 +13,7 @@ class MyTripsSection extends StatefulWidget {
   final VoidCallback onCreateTrip;
   final ValueChanged<TripModel> onViewItinerary;
   final VoidCallback? onSeeAll;
+  final ValueChanged<bool>? onHasTripsChanged;
 
   const MyTripsSection({
     super.key,
@@ -23,6 +24,7 @@ class MyTripsSection extends StatefulWidget {
     required this.onCreateTrip,
     required this.onViewItinerary,
     this.onSeeAll,
+    this.onHasTripsChanged,
   });
 
   @override
@@ -63,6 +65,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
           _isLoading = false;
           _errorMessage = null;
         });
+        widget.onHasTripsChanged?.call(false);
       }
     }
   }
@@ -83,6 +86,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
         _trips = fetched;
         _isLoading = false;
       });
+      widget.onHasTripsChanged?.call(fetched.isNotEmpty);
     } on AuthTripApiException catch (e) {
       if (!mounted) return;
       setState(() {

@@ -1,17 +1,517 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
-import 'multi_stop_smart_route_screen.dart';
-import 'smart_route_preview_screen.dart';
+import 'picked_for_you_screen.dart';
+
+enum _TripMode { single, multi }
+
+enum _PlanStyle { picked, scratch }
+
+class _CityAreaPreset {
+  final String chip;
+  final String area;
+  final double x;
+  final double y;
+  final double lat;
+  final double lng;
+
+  const _CityAreaPreset({
+    required this.chip,
+    required this.area,
+    required this.x,
+    required this.y,
+    required this.lat,
+    required this.lng,
+  });
+}
+
+class _CityStayPreset {
+  final String label;
+  final String name;
+  final String area;
+  final double x;
+  final double y;
+  final double lat;
+  final double lng;
+
+  const _CityStayPreset({
+    required this.label,
+    required this.name,
+    required this.area,
+    required this.x,
+    required this.y,
+    required this.lat,
+    required this.lng,
+  });
+}
+
+class _CityPreset {
+  final String id;
+  final String city;
+  final String shortName;
+  final String subtitle;
+  final String imageAsset;
+  final double centerLat;
+  final double centerLng;
+  final String labelNorth;
+  final String labelCenter;
+  final String labelSouth;
+  final List<_CityAreaPreset> areas;
+  final List<_CityStayPreset> stays;
+
+  const _CityPreset({
+    required this.id,
+    required this.city,
+    required this.shortName,
+    required this.subtitle,
+    required this.imageAsset,
+    required this.centerLat,
+    required this.centerLng,
+    required this.labelNorth,
+    required this.labelCenter,
+    required this.labelSouth,
+    required this.areas,
+    required this.stays,
+  });
+}
+
+class _DraftPin {
+  final String name;
+  final String area;
+  final double x;
+  final double y;
+  final double lat;
+  final double lng;
+
+  const _DraftPin({
+    required this.name,
+    required this.area,
+    required this.x,
+    required this.y,
+    required this.lat,
+    required this.lng,
+  });
+
+  _DraftPin copyWith({
+    String? name,
+    String? area,
+    double? x,
+    double? y,
+    double? lat,
+    double? lng,
+  }) {
+    return _DraftPin(
+      name: name ?? this.name,
+      area: area ?? this.area,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+    );
+  }
+}
+
+class _TransportOption {
+  final String value;
+  final String label;
+  final IconData icon;
+
+  const _TransportOption({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
+}
+
+class _PaceOption {
+  final String value;
+  final String label;
+  final String sub;
+
+  const _PaceOption({
+    required this.value,
+    required this.label,
+    required this.sub,
+  });
+}
+
+const List<_CityPreset> _kCityPresets = [
+  _CityPreset(
+    id: 'jakarta',
+    city: 'Jakarta, Indonesia',
+    shortName: 'Jakarta',
+    subtitle: 'Capital',
+    imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+    centerLat: -6.1950,
+    centerLng: 106.8230,
+    labelNorth: 'KOTA TUA',
+    labelCenter: 'MONAS · THAMRIN',
+    labelSouth: 'SUDIRMAN · SCBD',
+    areas: [
+      _CityAreaPreset(
+        chip: 'Thamrin',
+        area: 'Central Jakarta',
+        x: 50,
+        y: 44,
+        lat: -6.1944,
+        lng: 106.8229,
+      ),
+      _CityAreaPreset(
+        chip: 'SCBD',
+        area: 'South Jakarta',
+        x: 54,
+        y: 68,
+        lat: -6.2250,
+        lng: 106.8096,
+      ),
+      _CityAreaPreset(
+        chip: 'Kota Tua',
+        area: 'West Jakarta',
+        x: 45,
+        y: 24,
+        lat: -6.1352,
+        lng: 106.8133,
+      ),
+    ],
+    stays: [
+      _CityStayPreset(
+        label: 'Thamrin Skyline',
+        name: 'Thamrin Skyline Hotel, Jakarta',
+        area: 'Central Jakarta',
+        x: 50,
+        y: 44,
+        lat: -6.1950,
+        lng: 106.8230,
+      ),
+      _CityStayPreset(
+        label: 'SCBD Suites',
+        name: 'SCBD Suites, South Jakarta',
+        area: 'South Jakarta',
+        x: 56,
+        y: 68,
+        lat: -6.2250,
+        lng: 106.8096,
+      ),
+      _CityStayPreset(
+        label: 'Kota Tua Stay',
+        name: 'Kota Tua Heritage Stay, Jakarta',
+        area: 'West Jakarta',
+        x: 42,
+        y: 25,
+        lat: -6.1352,
+        lng: 106.8133,
+      ),
+    ],
+  ),
+  _CityPreset(
+    id: 'yogyakarta',
+    city: 'Yogyakarta, Indonesia',
+    shortName: 'Yogyakarta',
+    subtitle: 'Temples',
+    imageAsset: 'assets/images/trip_yogyakarta_borobudur_1797582605480.jpg',
+    centerLat: -7.7956,
+    centerLng: 110.3695,
+    labelNorth: 'TUGU · UGM',
+    labelCenter: 'MALIOBORO · KRATON',
+    labelSouth: 'PRAWIROTAMAN',
+    areas: [
+      _CityAreaPreset(
+        chip: 'Malioboro',
+        area: 'Central Jogja',
+        x: 50,
+        y: 44,
+        lat: -7.7926,
+        lng: 110.3658,
+      ),
+      _CityAreaPreset(
+        chip: 'Prawirotaman',
+        area: 'South Jogja',
+        x: 55,
+        y: 68,
+        lat: -7.8190,
+        lng: 110.3688,
+      ),
+      _CityAreaPreset(
+        chip: 'Tugu Station',
+        area: 'North Jogja',
+        x: 44,
+        y: 25,
+        lat: -7.7829,
+        lng: 110.3670,
+      ),
+    ],
+    stays: [
+      _CityStayPreset(
+        label: 'Malioboro Stay',
+        name: 'Malioboro Heritage Hotel, Yogyakarta',
+        area: 'Central Jogja',
+        x: 50,
+        y: 44,
+        lat: -7.7926,
+        lng: 110.3658,
+      ),
+      _CityStayPreset(
+        label: 'Prawirotaman',
+        name: 'Prawirotaman Boutique Villa, Yogyakarta',
+        area: 'South Jogja',
+        x: 55,
+        y: 68,
+        lat: -7.8190,
+        lng: 110.3688,
+      ),
+      _CityStayPreset(
+        label: 'Tugu Suites',
+        name: 'Tugu Station Suites, Yogyakarta',
+        area: 'North Jogja',
+        x: 44,
+        y: 25,
+        lat: -7.7829,
+        lng: 110.3670,
+      ),
+    ],
+  ),
+  _CityPreset(
+    id: 'bandung',
+    city: 'Bandung, Indonesia',
+    shortName: 'Bandung',
+    subtitle: 'Highlands',
+    imageAsset: 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg',
+    centerLat: -6.9175,
+    centerLng: 107.6191,
+    labelNorth: 'DAGO · LEMBANG',
+    labelCenter: 'BRAGA · ALUN-ALUN',
+    labelSouth: 'PASKAL · CIBADUYUT',
+    areas: [
+      _CityAreaPreset(
+        chip: 'Braga',
+        area: 'Braga Center',
+        x: 50,
+        y: 44,
+        lat: -6.9175,
+        lng: 107.6095,
+      ),
+      _CityAreaPreset(
+        chip: 'Dago',
+        area: 'North Dago',
+        x: 44,
+        y: 25,
+        lat: -6.8686,
+        lng: 107.6186,
+      ),
+      _CityAreaPreset(
+        chip: 'Pasir Kaliki',
+        area: 'Pasir Kaliki',
+        x: 56,
+        y: 68,
+        lat: -6.9147,
+        lng: 107.5944,
+      ),
+    ],
+    stays: [
+      _CityStayPreset(
+        label: 'Braga Heritage',
+        name: 'Braga Heritage Hotel, Bandung',
+        area: 'Braga Center',
+        x: 50,
+        y: 44,
+        lat: -6.9175,
+        lng: 107.6095,
+      ),
+      _CityStayPreset(
+        label: 'Dago Highland',
+        name: 'Dago Highland Resort, Bandung',
+        area: 'North Dago',
+        x: 44,
+        y: 25,
+        lat: -6.8686,
+        lng: 107.6186,
+      ),
+      _CityStayPreset(
+        label: 'Paskal Suites',
+        name: 'Pasir Kaliki Suites, Bandung',
+        area: 'Pasir Kaliki',
+        x: 56,
+        y: 68,
+        lat: -6.9147,
+        lng: 107.5944,
+      ),
+    ],
+  ),
+  _CityPreset(
+    id: 'surabaya',
+    city: 'Surabaya, Indonesia',
+    shortName: 'Surabaya',
+    subtitle: 'East Java',
+    imageAsset: 'assets/images/dest_tugu_pahlawan_surabaya_1797841267342.jpg',
+    centerLat: -7.2575,
+    centerLng: 112.7521,
+    labelNorth: 'KOTA LAMA · AMPEL',
+    labelCenter: 'TUNJUNGAN · BALAI KOTA',
+    labelSouth: 'GUBENG · DARMO',
+    areas: [
+      _CityAreaPreset(
+        chip: 'Tunjungan',
+        area: 'Central Surabaya',
+        x: 50,
+        y: 44,
+        lat: -7.2620,
+        lng: 112.7383,
+      ),
+      _CityAreaPreset(
+        chip: 'Gubeng',
+        area: 'Gubeng · Darmo',
+        x: 56,
+        y: 68,
+        lat: -7.2654,
+        lng: 112.7519,
+      ),
+      _CityAreaPreset(
+        chip: 'Kota Lama',
+        area: 'North Surabaya',
+        x: 42,
+        y: 25,
+        lat: -7.2371,
+        lng: 112.7381,
+      ),
+    ],
+    stays: [
+      _CityStayPreset(
+        label: 'Tunjungan Stay',
+        name: 'Tunjungan Plaza Hotel, Surabaya',
+        area: 'Central Surabaya',
+        x: 50,
+        y: 44,
+        lat: -7.2620,
+        lng: 112.7383,
+      ),
+      _CityStayPreset(
+        label: 'Gubeng Suites',
+        name: 'Gubeng Station Suites, Surabaya',
+        area: 'Gubeng · Darmo',
+        x: 56,
+        y: 68,
+        lat: -7.2654,
+        lng: 112.7519,
+      ),
+      _CityStayPreset(
+        label: 'Kota Lama Stay',
+        name: 'Kota Lama Heritage Stay, Surabaya',
+        area: 'North Surabaya',
+        x: 42,
+        y: 25,
+        lat: -7.2371,
+        lng: 112.7381,
+      ),
+    ],
+  ),
+  _CityPreset(
+    id: 'denpasar',
+    city: 'Denpasar, Indonesia',
+    shortName: 'Denpasar',
+    subtitle: 'Bali',
+    imageAsset: 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg',
+    centerLat: -8.6705,
+    centerLng: 115.2126,
+    labelNorth: 'UBUD CORRIDOR',
+    labelCenter: 'RENON · PUPUTAN',
+    labelSouth: 'SANUR · COAST',
+    areas: [
+      _CityAreaPreset(
+        chip: 'Renon',
+        area: 'Central Denpasar',
+        x: 50,
+        y: 44,
+        lat: -8.6716,
+        lng: 115.2335,
+      ),
+      _CityAreaPreset(
+        chip: 'Sanur',
+        area: 'Sanur Coast',
+        x: 56,
+        y: 68,
+        lat: -8.6939,
+        lng: 115.2623,
+      ),
+      _CityAreaPreset(
+        chip: 'Seminyak Edge',
+        area: 'West Denpasar',
+        x: 42,
+        y: 25,
+        lat: -8.6815,
+        lng: 115.1740,
+      ),
+    ],
+    stays: [
+      _CityStayPreset(
+        label: 'Sanur Resort',
+        name: 'Sanur Beachfront Resort, Denpasar',
+        area: 'Sanur Coast',
+        x: 56,
+        y: 68,
+        lat: -8.6939,
+        lng: 115.2623,
+      ),
+      _CityStayPreset(
+        label: 'Renon Suites',
+        name: 'Renon Civic Suites, Denpasar',
+        area: 'Central Denpasar',
+        x: 50,
+        y: 44,
+        lat: -8.6716,
+        lng: 115.2335,
+      ),
+      _CityStayPreset(
+        label: 'Seminyak Edge',
+        name: 'Seminyak Border Villa, Denpasar',
+        area: 'West Denpasar',
+        x: 42,
+        y: 25,
+        lat: -8.6815,
+        lng: 115.1740,
+      ),
+    ],
+  ),
+];
+
+const List<_TransportOption> _kTransportOptions = [
+  _TransportOption(
+    value: 'Public Transportation',
+    label: 'Transit',
+    icon: Icons.directions_transit_outlined,
+  ),
+  _TransportOption(
+    value: 'Driving',
+    label: 'Car',
+    icon: Icons.directions_car_outlined,
+  ),
+  _TransportOption(
+    value: 'Walking',
+    label: 'Walk',
+    icon: Icons.directions_walk_rounded,
+  ),
+  _TransportOption(
+    value: 'Cycling',
+    label: 'Bike',
+    icon: Icons.directions_bike_rounded,
+  ),
+];
+
+const List<_PaceOption> _kPaceOptions = [
+  _PaceOption(value: 'Relaxed', label: 'Relaxed', sub: '2–3 stops'),
+  _PaceOption(value: 'Balanced', label: 'Balanced', sub: '4 stops'),
+  _PaceOption(value: 'Packed', label: 'Packed', sub: '5–6 stops'),
+];
 
 class PlanFirstTripScreen extends StatefulWidget {
   final String initialDestination;
   final String initialTripName;
+  final bool isFirstTrip;
   final VoidCallback? onBack;
 
   const PlanFirstTripScreen({
     super.key,
-    this.initialDestination = 'Bali, Indonesia',
-    this.initialTripName = 'My First Bali Escape',
+    this.initialDestination = 'Jakarta, Indonesia',
+    this.initialTripName = 'My First Jakarta Escape',
+    this.isFirstTrip = true,
     this.onBack,
   });
 
@@ -19,641 +519,789 @@ class PlanFirstTripScreen extends StatefulWidget {
   State<PlanFirstTripScreen> createState() => _PlanFirstTripScreenState();
 }
 
-enum _TripMode { single, multi }
-
-enum _OriginMode { gps, stay, city }
-
-const List<String> _stayQuickChips = [
-  'Padma Resort Ubud',
-  'Kuta Beach Hotel',
-  'Canggu Villa Stay',
-];
-
-class _OriginOption {
-  final String shortName;
-  final String fullLabel;
-
-  const _OriginOption({required this.shortName, required this.fullLabel});
-}
-
-class _TransportOption {
-  final String label;
-  final IconData icon;
-  final String hint;
-
-  const _TransportOption({
-    required this.label,
-    required this.icon,
-    required this.hint,
-  });
-}
-
-class _CatalogDest {
-  final String city;
-  final String region;
-
-  const _CatalogDest({required this.city, required this.region});
-}
-
-class _PopularDest {
-  final String id;
-  final String name;
-  final String fullLabel;
-  final String subtitle;
-  final String imageUrl;
-
-  const _PopularDest({
-    required this.id,
-    required this.name,
-    required this.fullLabel,
-    required this.subtitle,
-    required this.imageUrl,
-  });
-}
-
-class _CompanionOption {
-  final String label;
-  final IconData icon;
-
-  const _CompanionOption({required this.label, required this.icon});
-}
-
-class _TripFocusOption {
-  final String id;
-  final String label;
-  final IconData icon;
-
-  const _TripFocusOption({
-    required this.id,
-    required this.label,
-    required this.icon,
-  });
-}
-
-const List<_OriginOption> _originOptions = [
-  _OriginOption(shortName: 'Jakarta', fullLabel: 'Jakarta, Indonesia'),
-  _OriginOption(shortName: 'Surabaya', fullLabel: 'Surabaya, Indonesia'),
-  _OriginOption(shortName: 'Bandung', fullLabel: 'Bandung, Indonesia'),
-  _OriginOption(shortName: 'Medan', fullLabel: 'Medan, Indonesia'),
-];
-
-const List<_TransportOption> _transportOptions = [
-  _TransportOption(
-    label: 'Auto',
-    icon: Icons.auto_awesome_rounded,
-    hint: 'Recommended mix',
-  ),
-  _TransportOption(
-    label: 'Plane',
-    icon: Icons.flight_rounded,
-    hint: 'Fastest for islands',
-  ),
-  _TransportOption(
-    label: 'Car',
-    icon: Icons.directions_car_rounded,
-    hint: 'Flexible road trip',
-  ),
-  _TransportOption(
-    label: 'Train',
-    icon: Icons.train_rounded,
-    hint: 'Scenic Java rail',
-  ),
-];
-
-const List<_CatalogDest> _destCatalog = [
-  _CatalogDest(city: 'Bali', region: 'Bali · Beaches & Culture'),
-  _CatalogDest(
-    city: 'Yogyakarta',
-    region: 'DI Yogyakarta · Temples & Heritage',
-  ),
-  _CatalogDest(city: 'Lombok', region: 'West Nusa Tenggara · Islands'),
-  _CatalogDest(city: 'Bandung', region: 'West Java · Highlands & Cafes'),
-  _CatalogDest(
-    city: 'Surabaya',
-    region: 'East Java · City & Bromo Gateway',
-  ),
-  _CatalogDest(city: 'Malang', region: 'East Java · Cool Highlands'),
-  _CatalogDest(city: 'Labuan Bajo', region: 'East Nusa Tenggara · Komodo'),
-  _CatalogDest(city: 'Raja Ampat', region: 'West Papua · Diving & Islands'),
-  _CatalogDest(city: 'Medan', region: 'North Sumatra · Lake Toba'),
-  _CatalogDest(
-    city: 'Belitung',
-    region: 'Bangka Belitung · Granite Beaches',
-  ),
-  _CatalogDest(city: 'Semarang', region: 'Central Java · Kota Lama'),
-  _CatalogDest(city: 'Jakarta', region: 'DKI Jakarta · Capital'),
-];
-
-const List<_PopularDest> _popularDestinations = [
-  _PopularDest(
-    id: 'bali',
-    name: 'Bali',
-    fullLabel: 'Bali, Indonesia',
-    subtitle: 'Beaches',
-    imageUrl:
-        'https://lh3.googleusercontent.com/aida/ALJJyrA8Q5eJh0B_SDmGGnDAX_DgpVm-Kbhot_FqobHwoeg2Wuq6Ge7i44f2ib9zfRJ7qkAJIakd1S24__GGJiu0gM4cltPLuQ3gqr__-TkEJYfkzb2Cucp7TcvtZ4dzuPhEknJJyAsbXGvtvLEi9gt1SIfQcTBpTVOS-BzHRlp01mBr9tO-iLPhowvA1S5NbfpK9qOB3djb7qben4GpsFyTbG68pSFqk30prRETRfg37l0PYYdiGQ',
-  ),
-  _PopularDest(
-    id: 'yogyakarta',
-    name: 'Yogyakarta',
-    fullLabel: 'Yogyakarta, Indonesia',
-    subtitle: 'Temples',
-    imageUrl:
-        'https://lh3.googleusercontent.com/aida/ALJJyrDPeH5u0FejTCe1n5M1ZS7EE4hZk1DJu-kX1c2r8BwNzmPvf9o6vZ7uCogE0bY_ZicoBM5wSLFYjmj7mo7hxk0qzqyRvuNLkujSdo8WfvZekJCEO16Q_3HVlScRKgR2a5ZNnwqMM0AYtp148MeURcK3QJ5eNNFCAiNdnQtkXpJyslH-oSMStu0Ql_XdQ_j25s4vSnik9nF072SQKl7PdhbEoHhBH-niAJtYaP_ILgC7N9WJCA',
-  ),
-  _PopularDest(
-    id: 'lombok',
-    name: 'Lombok',
-    fullLabel: 'Lombok, Indonesia',
-    subtitle: 'Islands',
-    imageUrl:
-        'https://lh3.googleusercontent.com/aida/ALJJyrAhxMgynOBwGF7KTShaOOQQYc3KXpvVom4URzDi-NLPDtpznby9hdNZk1WCglVlAe2M-IrRqqK2W-WaXjoAW69Fr83CaTrmXqT6WnDufy-YGHmR09JATnOh79GTx3ejEnFsLLC_RzHRE-q5QaqSPeS4l83KeQiHFHG7UCWAIn1UZ80Dhd0nN2JOvvaUQedxVCbHkOzkINdydS48CQdp5kd5YD8dq8Ty79iKa_XbEUwzWvUl',
-  ),
-];
-
-const List<_CompanionOption> _companionOptions = [
-  _CompanionOption(label: 'Solo', icon: Icons.person_outline_rounded),
-  _CompanionOption(label: 'Couple', icon: Icons.favorite_outline_rounded),
-  _CompanionOption(label: 'Friends', icon: Icons.group_outlined),
-  _CompanionOption(label: 'Family', icon: Icons.family_restroom_rounded),
-];
-
-const List<_TripFocusOption> _tripFocusOptions = [
-  _TripFocusOption(
-    id: 'beaches',
-    label: 'Beaches & Nature',
-    icon: Icons.beach_access_outlined,
-  ),
-  _TripFocusOption(
-    id: 'culinary',
-    label: 'Culinary & Cafes',
-    icon: Icons.restaurant_outlined,
-  ),
-  _TripFocusOption(
-    id: 'culture',
-    label: 'Culture & Heritage',
-    icon: Icons.temple_hindu_outlined,
-  ),
-  _TripFocusOption(
-    id: 'hidden-gems',
-    label: 'Hidden Gems',
-    icon: Icons.explore_outlined,
-  ),
-  _TripFocusOption(
-    id: 'relaxed',
-    label: 'Relaxed Pace',
-    icon: Icons.spa_outlined,
-  ),
-];
-
-const List<String> _weekdays = [
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun'
-];
-const List<String> _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
-  final TextEditingController _destController = TextEditingController();
-  final TextEditingController _stayController = TextEditingController();
+  _TripMode _mode = _TripMode.single;
+  _PlanStyle _planStyle = _PlanStyle.picked;
+
+  late final TextEditingController _cityController;
+  late final TextEditingController _hotelController;
   late final TextEditingController _tripNameController;
-  final FocusNode _destFocusNode = FocusNode();
-  final FocusNode _stayFocusNode = FocusNode();
 
-  _OriginMode _originMode = _OriginMode.city;
-  _OriginOption _origin = _originOptions.first;
-  bool _isOriginMenuOpen = false;
-  _TransportOption _transport = _transportOptions.first;
+  DateTime _tripDate = DateTime(2026, 5, 14);
+  TimeOfDay _startTime = const TimeOfDay(hour: 8, minute: 0);
+  TimeOfDay _returnTime = const TimeOfDay(hour: 21, minute: 0);
+  DateTime _checkin = DateTime(2026, 5, 14);
+  DateTime _checkout = DateTime(2026, 5, 16);
+  int _days = 3;
 
-  _TripMode _tripMode = _TripMode.single;
-  late List<String> _selectedDests;
-  bool _isDropdownOpen = false;
+  String _transport = 'Public Transportation';
+  String _pace = 'Balanced';
 
-  DateTime _startDate = DateTime(2026, 11, 14);
-  DateTime _endDate = DateTime(2026, 11, 17);
-  bool _isFlexible = false;
-  String _selectedCompanion = 'Couple';
-  final Set<String> _selectedFocuses = {'beaches', 'culinary'};
+  late double _lat;
+  late double _lng;
+  String? _pinBadgeText;
+  bool _isLocating = false;
+  int _geoRequestId = 0;
 
   @override
   void initState() {
     super.initState();
-    final initialShort = widget.initialDestination.split(',').first.trim();
-    _selectedDests = [initialShort.isEmpty ? 'Bali' : initialShort];
-    _tripNameController = TextEditingController(text: widget.initialTripName);
-    _destFocusNode.addListener(_onSearchFocusChanged);
+    final initialCity = widget.initialDestination.trim().isNotEmpty
+        ? widget.initialDestination.trim()
+        : _kCityPresets.first.city;
+    final preset = _getActivePreset(initialCity);
+    final primaryStay = preset.stays.first;
+
+    final rawInitialName = widget.initialTripName.trim();
+    final resolvedTripName =
+        rawInitialName.isEmpty || rawInitialName == 'My First Jakarta Escape'
+            ? _getDefaultTripName(initialCity, _TripMode.single)
+            : rawInitialName;
+
+    _cityController = TextEditingController(text: initialCity);
+    _hotelController = TextEditingController(text: primaryStay.name);
+    _tripNameController = TextEditingController(text: resolvedTripName);
+    _lat = primaryStay.lat;
+    _lng = primaryStay.lng;
   }
 
   @override
   void dispose() {
-    _destFocusNode.removeListener(_onSearchFocusChanged);
-    _destController.dispose();
-    _stayController.dispose();
+    _cityController.dispose();
+    _hotelController.dispose();
     _tripNameController.dispose();
-    _destFocusNode.dispose();
-    _stayFocusNode.dispose();
     super.dispose();
   }
 
-  bool get _hideDestPicker =>
-      _tripMode == _TripMode.single &&
-      (_originMode == _OriginMode.gps || _originMode == _OriginMode.stay);
-
-  bool get _showIntercityTravel =>
-      _originMode != _OriginMode.city && !_hideDestPicker;
-
-  String get _activeStayName {
-    final trimmed = _stayController.text.trim();
-    return trimmed.isEmpty ? 'Padma Resort Ubud' : trimmed;
-  }
-
-  String get _currentOriginShort {
-    switch (_originMode) {
-      case _OriginMode.gps:
-        return 'Current Location';
-      case _OriginMode.stay:
-        return _activeStayName;
-      case _OriginMode.city:
-        return _origin.shortName;
+  _CityPreset? _matchCityPreset(String rawCity) {
+    final q = rawCity.trim().toLowerCase();
+    if (q.isEmpty) return null;
+    for (final p in _kCityPresets) {
+      if (p.city.toLowerCase() == q) return p;
     }
-  }
-
-  String get _currentOriginFull {
-    switch (_originMode) {
-      case _OriginMode.gps:
-        return 'Current Location · South Jakarta';
-      case _OriginMode.stay:
-        return _activeStayName;
-      case _OriginMode.city:
-        return _origin.fullLabel;
-    }
-  }
-
-  IconData get _originActiveIcon {
-    switch (_originMode) {
-      case _OriginMode.gps:
-        return Icons.my_location_rounded;
-      case _OriginMode.stay:
-        return Icons.hotel_outlined;
-      case _OriginMode.city:
-        return Icons.location_city_rounded;
-    }
-  }
-
-  String get _originSubLabel {
-    switch (_originMode) {
-      case _OriginMode.gps:
-        return _hideDestPicker
-            ? 'Already at destination · Continue to Dates & Group'
-            : 'Detected via GPS · Route starts here';
-      case _OriginMode.stay:
-        return _hideDestPicker
-            ? 'Your stay · Continue to Dates & Group'
-            : 'Your stay · Daily loop starts here';
-      case _OriginMode.city:
-        return 'Departure only · Not a stop';
-    }
-  }
-
-  void _onSearchFocusChanged() {
-    if (_destFocusNode.hasFocus) {
-      setState(() => _isDropdownOpen = true);
-    }
-  }
-
-  int get _nights {
-    final start = DateTime(_startDate.year, _startDate.month, _startDate.day);
-    final end = DateTime(_endDate.year, _endDate.month, _endDate.day);
-    final diff = end.difference(start).inDays;
-    return diff < 0 ? 0 : diff;
-  }
-
-  int get _days => _nights + 1;
-
-  String get _cleanedQuery => _destController.text
-      .replaceAll(RegExp(r', Indonesia$', caseSensitive: false), '')
-      .trim();
-
-  List<_CatalogDest> get _dropdownMatches {
-    final q = _cleanedQuery.toLowerCase();
-    final originLower = _currentOriginShort.toLowerCase();
-    final matches = <_CatalogDest>[];
-    for (final item in _destCatalog) {
-      if (item.city.toLowerCase() == originLower) continue;
-      if (q.isEmpty ||
-          item.city.toLowerCase().contains(q) ||
-          item.region.toLowerCase().contains(q)) {
-        matches.add(item);
-        if (matches.length >= 5) break;
+    for (final p in _kCityPresets) {
+      if (q.contains(p.shortName.toLowerCase()) ||
+          p.city.toLowerCase().contains(q)) {
+        return p;
       }
     }
-    return matches;
+    return null;
   }
 
-  bool _hasExactMatch(List<_CatalogDest> matches, String query) {
-    final lower = query.toLowerCase();
-    for (final item in matches) {
-      if (item.city.toLowerCase() == lower) return true;
+  _CityPreset _getActivePreset(String cityVal) {
+    return _matchCityPreset(cityVal) ?? _kCityPresets.first;
+  }
+
+  String _getDefaultTripName(String cityVal, _TripMode targetMode) {
+    final short = cityVal.trim().split(',').first.trim();
+    final safeShort = short.isEmpty ? 'Jakarta' : short;
+    return targetMode == _TripMode.single
+        ? '$safeShort Day Trip'
+        : '$safeShort Adventure';
+  }
+
+  bool _isAnyDefaultTripName(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return true;
+    for (final p in _kCityPresets) {
+      if (trimmed == _getDefaultTripName(p.city, _TripMode.single) ||
+          trimmed == _getDefaultTripName(p.city, _TripMode.multi)) {
+        return true;
+      }
     }
     return false;
   }
 
-  String get _destRouteText => _selectedDests.join(' → ');
+  int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
 
-  String get _transportSummarySuffix => (_transport.label == 'Auto' ||
-          _hideDestPicker ||
-          _originMode == _OriginMode.city)
-      ? ''
-      : ' by ${_transport.label}';
-
-  String get _flexSummarySuffix => _isFlexible ? ' (±3d)' : '';
-
-  String _formatDateLabel(DateTime dt) {
-    final weekday = _weekdays[dt.weekday - 1];
-    final month = _months[dt.month - 1];
-    return '$weekday, ${dt.day} $month';
+  TimeOfDay _fromMinutes(int total) {
+    final clamped = total.clamp(0, 23 * 60 + 59);
+    return TimeOfDay(hour: clamped ~/ 60, minute: clamped % 60);
   }
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+  double get _windowHours {
+    final startMins = _toMinutes(_startTime);
+    final endMins = _toMinutes(_returnTime);
+    if (endMins <= startMins) return 3;
+    return (((endMins - startMins) / 60) * 10).round() / 10;
+  }
+
+  String _formatHours(double value) {
+    if (value == value.roundToDouble()) return value.round().toString();
+    return value.toStringAsFixed(1);
+  }
+
+  String _formatDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  String _formatTime(TimeOfDay time) {
+    final h = time.hour.toString().padLeft(2, '0');
+    final m = time.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  void _setMode(_TripMode nextMode) {
+    setState(() {
+      _mode = nextMode;
+      if (_isAnyDefaultTripName(_tripNameController.text)) {
+        _tripNameController.text =
+            _getDefaultTripName(_cityController.text, nextMode);
+      }
+    });
+  }
+
+  void _selectCityCard(_CityPreset preset) {
+    _geoRequestId += 1;
+    final primaryStay = preset.stays.first;
+    setState(() {
+      _isLocating = false;
+      _cityController.text = preset.city;
+      _hotelController.text = primaryStay.name;
+      _lat = primaryStay.lat;
+      _lng = primaryStay.lng;
+      _pinBadgeText = null;
+      if (_isAnyDefaultTripName(_tripNameController.text)) {
+        _tripNameController.text = _getDefaultTripName(preset.city, _mode);
+      }
+    });
+  }
+
+  void _selectQuickStay(_CityStayPreset stay) {
+    _geoRequestId += 1;
+    setState(() {
+      _isLocating = false;
+      _hotelController.text = stay.name;
+      _lat = stay.lat;
+      _lng = stay.lng;
+      _pinBadgeText = null;
+    });
+  }
+
+  void _applyMyLocationQuick() {
+    final preset = _getActivePreset(_cityController.text);
+    final reqId = ++_geoRequestId;
+    setState(() => _isLocating = true);
+
+    Future<void>.delayed(const Duration(milliseconds: 220), () {
+      if (!mounted || _geoRequestId != reqId) return;
+      final label =
+          'My Current Location (${preset.areas.first.chip}, ${preset.shortName})';
+      setState(() {
+        _isLocating = false;
+        _hotelController.text = label;
+        _lat = preset.centerLat;
+        _lng = preset.centerLng;
+        _pinBadgeText =
+            'GPS Location · ${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)}';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text('Starting point set to $label'),
           behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2400),
         ),
       );
-  }
-
-  void _setTripMode(_TripMode mode) {
-    if (_tripMode == mode) return;
-    setState(() {
-      _tripMode = mode;
-      if (mode == _TripMode.multi) {
-        if (_selectedDests.length == 1 &&
-            !_selectedDests.contains('Yogyakarta')) {
-          _selectedDests = ['Yogyakarta', _selectedDests.first];
-        }
-      } else {
-        final keep = _selectedDests.isNotEmpty ? _selectedDests.last : 'Bali';
-        _selectedDests = [keep];
-      }
-      _destController.clear();
-      _isDropdownOpen = false;
-    });
-    _destFocusNode.unfocus();
-  }
-
-  void _addDestination(String cityName) {
-    final clean = cityName.trim();
-    if (clean.isEmpty) return;
-    setState(() {
-      if (_tripMode == _TripMode.single) {
-        _selectedDests = [clean];
-      } else {
-        final exists =
-            _selectedDests.any((d) => d.toLowerCase() == clean.toLowerCase());
-        if (!exists) {
-          _selectedDests.add(clean);
-        }
-      }
-      _destController.clear();
-      _isDropdownOpen = false;
-    });
-    _destFocusNode.unfocus();
-  }
-
-  void _removeDestination(String cityName) {
-    if (_selectedDests.length <= 1) return;
-    setState(() {
-      _selectedDests.removeWhere((d) => d == cityName);
     });
   }
 
-  void _onTapPopularDest(_PopularDest dest) {
-    setState(() {
-      if (_tripMode == _TripMode.single) {
-        _selectedDests = [dest.name];
-      } else {
-        if (_selectedDests.contains(dest.name)) {
-          if (_selectedDests.length > 1) {
-            _selectedDests.remove(dest.name);
-          }
-        } else {
-          _selectedDests.add(dest.name);
-        }
-      }
-      _destController.clear();
-      _isDropdownOpen = false;
-    });
-    _destFocusNode.unfocus();
-  }
-
-  void _onSearchSubmitted(String _) {
-    final matches = _dropdownMatches;
-    if (matches.isNotEmpty) {
-      _addDestination(matches.first.city);
-    } else if (_cleanedQuery.isNotEmpty) {
-      _addDestination(_cleanedQuery);
-    }
-  }
-
-  Future<void> _pickStartDate() async {
+  Future<void> _pickSingleDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _startDate,
+      initialDate: _tripDate,
       firstDate: DateTime(2025, 1, 1),
-      lastDate: DateTime(2032, 12, 31),
+      lastDate: DateTime(2030, 12, 31),
     );
-    if (picked == null) return;
-    setState(() {
-      _startDate = picked;
-      if (_endDate.isBefore(picked)) {
-        _endDate = picked.add(const Duration(days: 1));
-      }
-    });
+    if (picked == null || !mounted) return;
+    setState(() => _tripDate = picked);
   }
 
-  Future<void> _pickEndDate() async {
-    final picked = await showDatePicker(
+  Future<void> _pickStartTime() async {
+    final picked = await showTimePicker(
       context: context,
-      initialDate: _endDate.isBefore(_startDate) ? _startDate : _endDate,
-      firstDate: _startDate,
-      lastDate: DateTime(2032, 12, 31),
+      initialTime: _startTime,
     );
-    if (picked == null) return;
-    setState(() => _endDate = picked);
-  }
-
-  void _toggleFocus(String id) {
+    if (picked == null || !mounted) return;
     setState(() {
-      if (_selectedFocuses.contains(id)) {
-        _selectedFocuses.remove(id);
-      } else if (_selectedFocuses.length >= 3) {
-        _showToast('You can select up to 3 trip focuses.');
-      } else {
-        _selectedFocuses.add(id);
+      _startTime = picked;
+      final startMins = _toMinutes(picked);
+      if (_toMinutes(_returnTime) <= startMins) {
+        _returnTime = _fromMinutes(startMins + 180);
       }
     });
   }
 
-  void _handleBuildRoute() {
-    if (!_hideDestPicker && _selectedDests.isEmpty) {
-      _showToast('Please select a destination first.');
-      _destFocusNode.requestFocus();
-      return;
-    }
-    final effectiveDest =
-        _selectedDests.isNotEmpty ? _selectedDests.first : 'Bali';
-    final name = _tripNameController.text.trim().isEmpty
-        ? '${_hideDestPicker ? effectiveDest : _destRouteText} Trip'
-        : _tripNameController.text.trim();
-    if (_tripMode == _TripMode.single) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => SmartRoutePreviewScreen(
-            tripName: name,
-            destination: effectiveDest,
-            originFullLabel: _currentOriginFull,
-            originShortName: _currentOriginShort,
-            initialTravelBy: _transport.label.toLowerCase(),
-            startDate: _startDate,
-            endDate: _endDate,
-            isFlexible: _isFlexible,
-            companion: _selectedCompanion,
-          ),
+  Future<void> _pickReturnTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _returnTime,
+    );
+    if (picked == null || !mounted) return;
+    final startMins = _toMinutes(_startTime);
+    if (_toMinutes(picked) <= startMins) {
+      setState(() => _returnTime = _fromMinutes(startMins + 180));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Return time adjusted to stay after start time.'),
+          behavior: SnackBarBehavior.floating,
         ),
       );
+    } else {
+      setState(() => _returnTime = picked);
+    }
+  }
+
+  Future<void> _pickCheckin() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _checkin,
+      firstDate: DateTime(2025, 1, 1),
+      lastDate: DateTime(2030, 12, 31),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _checkin = picked;
+      _clampRange();
+    });
+  }
+
+  Future<void> _pickCheckout() async {
+    final maxCheckout = _checkin.add(const Duration(days: 6));
+    final initial = _checkout.isBefore(_checkin)
+        ? _checkin
+        : _checkout.isAfter(maxCheckout)
+            ? maxCheckout
+            : _checkout;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: _checkin,
+      lastDate: maxCheckout,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _checkout = picked;
+      _clampRange();
+    });
+  }
+
+  void _clampRange() {
+    final c1 = DateTime(_checkin.year, _checkin.month, _checkin.day);
+    final c2 = DateTime(_checkout.year, _checkout.month, _checkout.day);
+    if (c2.isBefore(c1)) {
+      _checkout = c1;
+      _days = 1;
       return;
     }
-    Navigator.of(context).push(
+    final rawDays = c2.difference(c1).inDays + 1;
+    if (rawDays > 7) {
+      _checkout = c1.add(const Duration(days: 6));
+      _days = 7;
+    } else {
+      _days = rawDays.clamp(1, 7);
+    }
+  }
+
+  Future<void> _openMapPickerModal() async {
+    final preset = _getActivePreset(_cityController.text);
+    final currentHotel = _hotelController.text.trim();
+    _CityStayPreset? matchedStay;
+    for (final s in preset.stays) {
+      if (s.name.toLowerCase() == currentHotel.toLowerCase()) {
+        matchedStay = s;
+        break;
+      }
+    }
+    final fallbackStay = preset.stays.first;
+    final initialDraft = _DraftPin(
+      name: currentHotel.isNotEmpty ? currentHotel : fallbackStay.name,
+      area: matchedStay?.area ?? fallbackStay.area,
+      x: matchedStay?.x ?? fallbackStay.x,
+      y: matchedStay?.y ?? fallbackStay.y,
+      lat: matchedStay?.lat ?? _lat,
+      lng: matchedStay?.lng ?? _lng,
+    );
+
+    final result = await Navigator.of(context).push<_DraftPin>(
       MaterialPageRoute(
-        builder: (_) => MultiStopSmartRouteScreen(
-          tripName: name,
-          destinations: List<String>.from(_selectedDests),
-          originFullLabel: _currentOriginFull,
-          originShortName: _currentOriginShort,
-          initialTravelBy: _transport.label.toLowerCase(),
-          isFlexible: _isFlexible,
-          companion: _selectedCompanion,
+        fullscreenDialog: true,
+        builder: (_) => _LocationMapPickerModal(
+          preset: preset,
+          initialPin: initialDraft,
         ),
       ),
     );
+
+    if (result == null || !mounted) return;
+    _geoRequestId += 1;
+    setState(() {
+      _isLocating = false;
+      _hotelController.text = result.name;
+      _lat = result.lat;
+      _lng = result.lng;
+      _pinBadgeText =
+          'Pinned on map · ${result.lat.toStringAsFixed(4)}, ${result.lng.toStringAsFixed(4)}';
+    });
+  }
+
+  void _handleContinue() {
+    final preset = _getActivePreset(_cityController.text);
+    final resolvedCity = _cityController.text.trim().isNotEmpty
+        ? _cityController.text.trim()
+        : _kCityPresets.first.city;
+    final resolvedHotel = _hotelController.text.trim().isNotEmpty
+        ? _hotelController.text.trim()
+        : preset.stays.first.name;
+    final resolvedTripName = _tripNameController.text.trim().isNotEmpty
+        ? _tripNameController.text.trim()
+        : _getDefaultTripName(resolvedCity, _mode);
+    final shortCity = resolvedCity.split(',').first.trim();
+
+    if (_planStyle == _PlanStyle.picked) {
+      String fmtTime(TimeOfDay t) =>
+          '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PickedForYouScreen(
+            isMulti: _mode == _TripMode.multi,
+            totalDays: _mode == _TripMode.multi ? _days : 1,
+            tripName: resolvedTripName,
+            destination: resolvedCity,
+            hotel: resolvedHotel,
+            transport: _transport,
+            departureTime: fmtTime(_startTime),
+            returnTime:
+                _mode == _TripMode.multi ? '19:30' : fmtTime(_returnTime),
+          ),
+        ),
+      );
+    } else {
+      final msg = _mode == _TripMode.single
+          ? 'Saved $shortCity single-day setup — pick your destinations next.'
+          : 'Saved $shortCity $_days-day setup — pick your destinations next.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final matchedPreset = _matchCityPreset(_cityController.text);
+    final activePreset = _getActivePreset(_cityController.text);
+    final shortCity = _cityController.text.trim().split(',').first.trim();
+    final displayShortCity =
+        shortCity.isNotEmpty ? shortCity : activePreset.shortName;
+    final nights = (_days - 1).clamp(0, 6);
+    final stepPillLabel = _planStyle == _PlanStyle.picked
+        ? 'Step 1 / 2'
+        : _mode == _TripMode.single
+            ? 'Step 1 / 4'
+            : 'Step 1 / 5';
+    final styleTag =
+        _planStyle == _PlanStyle.picked ? 'FUNTA Picked' : 'Scratch';
+    final summaryText = _mode == _TripMode.single
+        ? '$displayShortCity · 1 Day · $styleTag · $_pace'
+        : '$displayShortCity · $_days Days · $styleTag · $_pace';
 
-    return GestureDetector(
-      onTap: () {
-        if (_isDropdownOpen) {
-          setState(() => _isDropdownOpen = false);
-        }
-        FocusScope.of(context).unfocus();
-      },
-      child: Scaffold(
-        backgroundColor: FuntaColors.surface,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
+    return Scaffold(
+      backgroundColor: FuntaColors.surface,
+      body: Stack(
+        children: [
+          Column(
             children: [
-              _buildHeader(),
+              // Sticky Header
+              Container(
+                decoration: BoxDecoration(
+                  color: FuntaColors.surface.withValues(alpha: 0.95),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: widget.onBack ??
+                              () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: FuntaColors.onSurface,
+                            size: 22,
+                          ),
+                          tooltip: 'Back to Home',
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                widget.isFirstTrip
+                                    ? 'Plan Your First Trip'
+                                    : 'Plan Your Trip',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: FuntaColors.onSurface,
+                                ),
+                              ),
+                              Text(
+                                _mode == _TripMode.single
+                                    ? 'Single-Day Smart Route'
+                                    : 'Multi-Day Smart Route',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: FuntaColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FuntaColors.primaryFixed,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            stepPillLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onPrimaryFixedVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Main Scrollable Body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 148),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Hero Intro Card
                       _buildHeroCard(),
                       const SizedBox(height: 24),
-                      _buildOriginAndDestinationSection(),
+
+                      // Switcher 1: Trip Duration Mode
+                      _buildSectionLabel(
+                        title: 'How long is your trip?',
+                        hint: 'Pick 1 mode',
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildModeCard(
+                              active: _mode == _TripMode.single,
+                              icon: Icons.today_outlined,
+                              title: 'Single-Day',
+                              subtitle: '1 day · hourly loop',
+                              onTap: () => _setMode(_TripMode.single),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildModeCard(
+                              active: _mode == _TripMode.multi,
+                              icon: Icons.date_range_outlined,
+                              title: 'Multi-Day',
+                              subtitle: '2–7 days · daily loops',
+                              onTap: () => _setMode(_TripMode.multi),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 24),
-                      _buildDatesAndGroupSection(),
+
+                      // Switcher 2: Planning Style
+                      _buildSectionLabel(
+                        title: 'How do you want to plan?',
+                        hint: 'Pick your vibe',
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildPlanStyleCard(
+                              active: _planStyle == _PlanStyle.picked,
+                              icon: Icons.auto_awesome_rounded,
+                              badge: 'Best',
+                              title: 'FUNTA Picked For You',
+                              subtitle:
+                                  'Zero guesswork · top spots auto-routed',
+                              onTap: () => setState(
+                                () => _planStyle = _PlanStyle.picked,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildPlanStyleCard(
+                              active: _planStyle == _PlanStyle.scratch,
+                              icon: Icons.tune_rounded,
+                              title: 'Build From Scratch',
+                              subtitle: 'Your picks · custom pace & order',
+                              onTap: () => setState(
+                                () => _planStyle = _PlanStyle.scratch,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 24),
-                      _buildTripFocusSection(),
+
+                      // Step 1: Where & Starting Point
+                      _buildStepHeader(
+                        stepNumber: '1',
+                        title: 'Where & Starting Point',
+                        trailing: const Text(
+                          'Required',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildCityCardsStrip(matchedPreset),
+                      const SizedBox(height: 14),
+                      _buildCityAndStayCard(activePreset),
                       const SizedBox(height: 24),
-                      _buildTripNameSection(),
+
+                      // Step 2: Date & Time Window / Travel Dates
+                      _buildStepHeader(
+                        stepNumber: '2',
+                        title: _mode == _TripMode.single
+                            ? 'Date & Time Window'
+                            : 'Travel Dates',
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FuntaColors.tertiaryFixed,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            _mode == _TripMode.single
+                                ? '1 Day · ${_formatHours(_windowHours)}h Window'
+                                : '$_days Day${_days > 1 ? 's' : ''} · $nights Night${nights != 1 ? 's' : ''}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onTertiaryFixed,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _mode == _TripMode.single
+                          ? _buildSingleDateCard()
+                          : _buildMultiDateCard(),
+                      const SizedBox(height: 24),
+
+                      // Step 3: Transport & Daily Pace
+                      _buildStepHeader(
+                        stepNumber: '3',
+                        title: 'Transport & Daily Pace',
+                        trailing: const Text(
+                          'Route style',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: FuntaColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildTransportAndPaceCard(),
+                      const SizedBox(height: 24),
+
+                      // Optional Trip Name
+                      const Text.rich(
+                        TextSpan(
+                          text: 'Trip name ',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onSurface,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '(optional)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                color: FuntaColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: FuntaColors.outlineVariant
+                                .withValues(alpha: 0.4),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF202033)
+                                  .withValues(alpha: 0.06),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: TextField(
+                          controller: _tripNameController,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: FuntaColors.onSurface,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: _getDefaultTripName(
+                              _cityController.text,
+                              _mode,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: FuntaColors.outline,
+                            ),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-              _buildStickyFooter(bottomInset),
             ],
           ),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: FuntaColors.surface.withValues(alpha: 0.95),
-        border: Border(
-          bottom: BorderSide(
-            color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-          ),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            onPressed: widget.onBack ?? () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, size: 22),
-            color: FuntaColors.onSurface,
-            tooltip: 'Go back',
-            style: IconButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(40, 40),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-          ),
-          const Text(
-            'Plan Your First Trip',
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.375,
-              fontWeight: FontWeight.w700,
-              color: FuntaColors.onSurface,
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: FuntaColors.primaryFixed,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Text(
-              'Step 1 of 2',
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.27,
-                letterSpacing: 0.2,
-                fontWeight: FontWeight.w600,
-                color: FuntaColors.onPrimaryFixedVariant,
+          // Sticky Bottom Action Bar
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: FuntaColors.surface.withValues(alpha: 0.96),
+                border: Border(
+                  top: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              summaryText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: FuntaColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _planStyle == _PlanStyle.picked
+                                ? 'Curated & optimized'
+                                : 'Custom circular route',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _handleContinue,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: FuntaColors.primaryContainer,
+                            foregroundColor: FuntaColors.onPrimaryContainer,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 16,
+                              horizontal: 24,
+                            ),
+                            shape: const StadiumBorder(),
+                            elevation: 4,
+                            shadowColor:
+                                const Color(0xFF202033).withValues(alpha: 0.14),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _planStyle == _PlanStyle.picked
+                                    ? "See FUNTA's Picked Route"
+                                    : 'Choose Destinations',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_forward_rounded, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -664,68 +1312,137 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
 
   Widget _buildHeroCard() {
     return Container(
+      height: 190,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: FuntaColors.primary,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x14202033),
+            color: const Color(0xFF202033).withValues(alpha: 0.1),
             blurRadius: 32,
-            offset: Offset(0, 12),
+            offset: const Offset(0, 12),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 14,
-                  color: FuntaColors.primary,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: FuntaColors.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                SizedBox(width: 6),
-                Text(
-                  'Smart Route Builder',
-                  style: TextStyle(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.loop_rounded,
+                      size: 14,
+                      color: FuntaColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _mode == _TripMode.single
+                          ? 'Circular 1-Day Route'
+                          : 'Circular Daily Routes',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color:
+                      FuntaColors.surfaceContainerLowest.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _mode == _TripMode.single
+                      ? '1 Day'
+                      : '$_days Day${_days > 1 ? 's' : ''}',
+                  style: const TextStyle(
                     fontSize: 11,
-                    height: 1.27,
-                    letterSpacing: 0.2,
                     fontWeight: FontWeight.w700,
-                    color: FuntaColors.primary,
+                    color: FuntaColors.onPrimary,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'Build your first itinerary in seconds',
-            style: TextStyle(
-              fontSize: 20,
-              height: 1.3,
-              letterSpacing: -0.2,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onPrimary,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _planStyle == _PlanStyle.picked
+                    ? (widget.isFirstTrip
+                        ? 'Plan your first route with FUNTA'
+                        : 'Let FUNTA curate your next route')
+                    : (widget.isFirstTrip
+                        ? 'Build your first smart route in seconds'
+                        : 'Build your smart route in seconds'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 20,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                  color: FuntaColors.onPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _planStyle == _PlanStyle.picked
+                    ? 'Top-rated local spots near your starting point, auto-ordered by opening hours & shortest travel.'
+                    : 'Start & end at your stay. FUNTA organizes your stops by opening hours and shortest travel time.',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  fontWeight: FontWeight.w500,
+                  color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionLabel({required String title, required String hint}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
           Text(
-            'Pick a city, dates, and what you want to see. FUNTA arranges your stops in the fastest order.',
-            style: TextStyle(
+            title,
+            style: const TextStyle(
               fontSize: 13,
-              height: 1.46,
-              fontWeight: FontWeight.w500,
-              color: FuntaColors.onPrimary.withValues(alpha: 0.95),
+              fontWeight: FontWeight.w700,
+              color: FuntaColors.onSurface,
+            ),
+          ),
+          Text(
+            hint,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.primary,
             ),
           ),
         ],
@@ -733,78 +1450,82 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     );
   }
 
-  Widget _buildStepBadge(String step) {
-    return Container(
-      width: 24,
-      height: 24,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: FuntaColors.primaryFixed,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        step,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: FuntaColors.onPrimaryFixedVariant,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOriginSourceTab({
-    required _OriginMode mode,
+  Widget _buildModeCard({
+    required bool active,
     required IconData icon,
-    required String label,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
   }) {
-    final isSelected = _originMode == mode;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _originMode = mode;
-        _isOriginMenuOpen = false;
-      }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected
+          color: active
               ? FuntaColors.surfaceContainerLowest
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: isSelected
-              ? const [
+              : FuntaColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active
+                ? FuntaColors.primary
+                : FuntaColors.outlineVariant.withValues(alpha: 0.4),
+            width: active ? 2 : 1,
+          ),
+          boxShadow: active
+              ? [
                   BoxShadow(
-                    color: Color(0x0F202033),
-                    blurRadius: 12,
-                    offset: Offset(0, 3),
+                    color: const Color(0xFF202033).withValues(alpha: 0.06),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
                   ),
                 ]
               : null,
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected
-                  ? FuntaColors.primary
-                  : FuntaColors.onSurfaceVariant,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: active
+                    ? FuntaColors.primaryFixed
+                    : FuntaColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color:
+                    active ? FuntaColors.primary : FuntaColors.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? FuntaColors.primary
-                      : FuntaColors.onSurfaceVariant,
-                ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color:
+                          active ? FuntaColors.primary : FuntaColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: FuntaColors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -813,46 +1534,340 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     );
   }
 
-  Widget _buildStartingPointCard() {
-    final badgeText = _hideDestPicker ? 'In destination' : 'Departure only';
-    final trailingIcon = _originMode == _OriginMode.city
-        ? (_isOriginMenuOpen
-            ? Icons.expand_less_rounded
-            : Icons.expand_more_rounded)
-        : (_originMode == _OriginMode.gps
-            ? Icons.refresh_rounded
-            : Icons.edit_outlined);
+  Widget _buildPlanStyleCard({
+    required bool active,
+    required IconData icon,
+    String? badge,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: active
+              ? FuntaColors.surfaceContainerLowest
+              : FuntaColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active
+                ? FuntaColors.primary
+                : FuntaColors.outlineVariant.withValues(alpha: 0.4),
+            width: active ? 2 : 1,
+          ),
+          boxShadow: active
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF202033).withValues(alpha: 0.06),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? FuntaColors.primaryFixed
+                        : FuntaColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: active
+                        ? FuntaColors.primary
+                        : FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+                if (badge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: FuntaColors.tertiaryFixed,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onTertiaryFixed,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                color: active ? FuntaColors.primary : FuntaColors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                color: FuntaColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
+  Widget _buildStepHeader({
+    required String stepNumber,
+    required String title,
+    required Widget trailing,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: FuntaColors.primaryFixed,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  stepNumber,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: FuntaColors.onPrimaryFixedVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: FuntaColors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        trailing,
+      ],
+    );
+  }
+
+  Widget _buildCityCardsStrip(_CityPreset? matchedPreset) {
+    return SizedBox(
+      height: 136,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _kCityPresets.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final preset = _kCityPresets[index];
+          final active = matchedPreset?.id == preset.id;
+          return InkWell(
+            onTap: () => _selectCityCard(preset),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              width: 108,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: FuntaColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: active ? FuntaColors.primary : Colors.transparent,
+                  width: 2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF202033).withValues(alpha: 0.06),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          preset.imageAsset,
+                          height: 80,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      if (active)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            decoration: const BoxDecoration(
+                              color: FuntaColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 13,
+                              color: FuntaColors.onPrimary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          preset.shortName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onSurface,
+                          ),
+                        ),
+                        Text(
+                          preset.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: FuntaColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCityAndStayCard(_CityPreset activePreset) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: FuntaColors.surfaceContainer),
-        boxShadow: const [
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0F202033),
+            color: const Color(0xFF202033).withValues(alpha: 0.06),
             blurRadius: 24,
-            offset: Offset(0, 8),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Text(
+            'Destination City',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            decoration: BoxDecoration(
+              color: FuntaColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
+              ),
+            ),
+            child: TextField(
+              controller: _cityController,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: FuntaColors.onSurface,
+              ),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(
+                  Icons.location_city_rounded,
+                  size: 18,
+                  color: FuntaColors.primary,
+                ),
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              ),
+              onChanged: (_) {
+                _geoRequestId += 1;
+                setState(() => _isLocating = false);
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: FuntaColors.surfaceContainer),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Row(
                 children: [
                   Icon(
-                    Icons.trip_origin_rounded,
-                    size: 18,
+                    Icons.hotel_rounded,
+                    size: 17,
                     color: FuntaColors.primary,
                   ),
-                  SizedBox(width: 8),
+                  SizedBox(width: 6),
                   Text(
-                    'Starting point',
+                    'Hotel / Starting Point',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -862,226 +1877,369 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: FuntaColors.surfaceContainer,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  badgeText,
+                  _mode == _TripMode.single
+                      ? 'Start & End Point'
+                      : 'Start & End Daily',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: FuntaColors.onSurfaceVariant,
+                    color: FuntaColors.primary,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildOriginSourceTab(
-                    mode: _OriginMode.gps,
-                    icon: Icons.my_location_rounded,
-                    label: 'Use GPS',
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: FuntaColors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: _buildOriginSourceTab(
-                    mode: _OriginMode.stay,
-                    icon: Icons.hotel_outlined,
-                    label: 'My Stay',
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: _buildOriginSourceTab(
-                    mode: _OriginMode.city,
-                    icon: Icons.location_city_rounded,
-                    label: 'City',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Material(
-            color: FuntaColors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              onTap: () {
-                if (_originMode == _OriginMode.city) {
-                  setState(() => _isOriginMenuOpen = !_isOriginMenuOpen);
-                } else if (_originMode == _OriginMode.gps) {
-                  _showToast('Updated GPS starting location.');
-                } else {
-                  _stayFocusNode.requestFocus();
-                }
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Icon(
-                            _originActiveIcon,
-                            size: 18,
-                            color: FuntaColors.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _currentOriginFull,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: FuntaColors.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _originSubLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: FuntaColors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                  child: TextField(
+                    controller: _hotelController,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: FuntaColors.onSurface,
+                    ),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(
+                        Icons.pin_drop_outlined,
+                        size: 18,
+                        color: FuntaColors.outline,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Icon(trailingIcon, size: 20, color: FuntaColors.outline),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (_originMode == _OriginMode.stay) ...[
-            const SizedBox(height: 10),
-            Container(
-              decoration: BoxDecoration(
-                color: FuntaColors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: FuntaColors.outlineVariant.withValues(alpha: 0.5),
-                ),
-              ),
-              child: TextField(
-                controller: _stayController,
-                focusNode: _stayFocusNode,
-                onChanged: (_) => setState(() {}),
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: FuntaColors.onSurface,
-                ),
-                decoration: const InputDecoration(
-                  hintText: 'Enter hotel, villa, or stay address...',
-                  hintStyle: TextStyle(color: FuntaColors.outline),
-                  border: InputBorder.none,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  prefixIcon: Icon(
-                    Icons.hotel_outlined,
-                    size: 18,
-                    color: FuntaColors.outline,
+                    onChanged: (_) {
+                      _geoRequestId += 1;
+                      setState(() => _isLocating = false);
+                    },
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final stay in _stayQuickChips)
-                  GestureDetector(
-                    onTap: () => setState(() => _stayController.text = stay),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: _openMapPickerModal,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FuntaColors.primaryFixed,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.map_outlined,
+                        size: 16,
+                        color: FuntaColors.onPrimaryFixedVariant,
                       ),
-                      decoration: BoxDecoration(
-                        color: FuntaColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        stay,
-                        style: const TextStyle(
+                      SizedBox(width: 4),
+                      Text(
+                        'Pick',
+                        style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onPrimaryFixedVariant,
                         ),
                       ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (_originMode == _OriginMode.city && _isOriginMenuOpen) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: _buildOriginOptionTile(_originOptions[0])),
-                const SizedBox(width: 8),
-                Expanded(child: _buildOriginOptionTile(_originOptions[1])),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: _buildOriginOptionTile(_originOptions[2])),
-                const SizedBox(width: 8),
-                Expanded(child: _buildOriginOptionTile(_originOptions[3])),
-              ],
-            ),
-          ],
-          if (_showIntercityTravel) ...[
-            const SizedBox(height: 12),
-            const Divider(height: 1, color: FuntaColors.surfaceContainer),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Travel by',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: FuntaColors.onSurfaceVariant,
+                    ],
                   ),
                 ),
+              ),
+            ],
+          ),
+          if (_pinBadgeText != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: FuntaColors.primaryFixed.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: FuntaColors.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_rounded,
+                    size: 15,
+                    color: FuntaColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _pinBadgeText!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: FuntaColors.onPrimaryFixedVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _openMapPickerModal,
+                    child: const Text(
+                      'Adjust',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              InkWell(
+                onTap: _applyMyLocationQuick,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FuntaColors.tertiaryFixed.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.my_location_rounded,
+                        size: 13,
+                        color: FuntaColors.onTertiaryFixed,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _isLocating ? 'Locating...' : 'Based on My Location',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onTertiaryFixed,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              ...activePreset.stays.map((stay) {
+                final active = _hotelController.text.trim().toLowerCase() ==
+                    stay.name.toLowerCase();
+                return InkWell(
+                  onTap: () => _selectQuickStay(stay),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? FuntaColors.primaryFixed.withValues(alpha: 0.65)
+                          : FuntaColors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      stay.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: active
+                            ? FuntaColors.onPrimaryFixedVariant
+                            : FuntaColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSingleDateCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Trip Date',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: _pickSingleDate,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: FuntaColors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Text(
+                _formatDate(_tripDate),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: FuntaColors.onSurface,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildPickerTile(
+                  icon: Icons.schedule_rounded,
+                  label: 'Start Time',
+                  value: _formatTime(_startTime),
+                  valueSize: 16,
+                  onTap: _pickStartTime,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildPickerTile(
+                  icon: Icons.nightlight_round,
+                  label: 'Return By',
+                  value: _formatTime(_returnTime),
+                  valueSize: 16,
+                  onTap: _pickReturnTime,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMultiDateCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildPickerTile(
+              icon: Icons.calendar_today_outlined,
+              label: 'Check-in',
+              value: _formatDate(_checkin),
+              valueSize: 13,
+              onTap: _pickCheckin,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildPickerTile(
+              icon: Icons.event_outlined,
+              label: 'Check-out',
+              value: _formatDate(_checkout),
+              valueSize: 13,
+              onTap: _pickCheckout,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPickerTile({
+    required IconData icon,
+    required String label,
+    required String value,
+    required double valueSize,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: FuntaColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 15, color: FuntaColors.primary),
+                const SizedBox(width: 4),
                 Text(
-                  _transport.hint,
+                  label,
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -1090,750 +2248,14 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (int i = 0; i < _transportOptions.length; i++) ...[
-                  Expanded(child: _buildTransportChip(_transportOptions[i])),
-                  if (i < _transportOptions.length - 1)
-                    const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOriginOptionTile(_OriginOption option) {
-    final isSelected = _origin.shortName == option.shortName;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _origin = option;
-        _isOriginMenuOpen = false;
-      }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? FuntaColors.primaryFixed
-              : FuntaColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? FuntaColors.primary : Colors.transparent,
-          ),
-        ),
-        child: Text(
-          option.shortName,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-            color: isSelected
-                ? FuntaColors.onPrimaryFixedVariant
-                : FuntaColors.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTransportChip(_TransportOption option) {
-    final isSelected = _transport.label == option.label;
-    return GestureDetector(
-      onTap: () => setState(() => _transport = option),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? FuntaColors.primaryFixed
-              : FuntaColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? FuntaColors.primary : Colors.transparent,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              option.icon,
-              size: 18,
-              color: isSelected
-                  ? FuntaColors.onPrimaryFixedVariant
-                  : FuntaColors.onSurfaceVariant,
-            ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 6),
             Text(
-              option.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              value,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected
-                    ? FuntaColors.onPrimaryFixedVariant
-                    : FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModeSegmentedControl() {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildModeTab(
-              mode: _TripMode.single,
-              icon: Icons.location_city_rounded,
-              label: 'Single City',
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _buildModeTab(
-              mode: _TripMode.multi,
-              icon: Icons.alt_route_rounded,
-              label: 'Multi-Stop',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModeTab({
-    required _TripMode mode,
-    required IconData icon,
-    required String label,
-  }) {
-    final isSelected = _tripMode == mode;
-    return GestureDetector(
-      onTap: () => _setTripMode(mode),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? FuntaColors.surfaceContainerLowest
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x0F202033),
-                    blurRadius: 16,
-                    offset: Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: isSelected
-                  ? FuntaColors.primary
-                  : FuntaColors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? FuntaColors.primary
-                    : FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSelectedDestinationsCard() {
-    final isMulti = _tripMode == _TripMode.multi;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isMulti
-                    ? 'Route (${_selectedDests.length} ${_selectedDests.length == 1 ? 'stop' : 'stops'})'
-                    : 'Selected destination',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: FuntaColors.onSurfaceVariant,
-                ),
-              ),
-              Text(
-                isMulti ? 'Add more below or search' : 'Pick below or search',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: FuntaColors.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: isMulti
-                ? [
-                    for (int i = 0; i < _selectedDests.length; i++) ...[
-                      if (i > 0)
-                        const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 16,
-                          color: FuntaColors.outline,
-                        ),
-                      _buildMultiStopChip(_selectedDests[i], i + 1),
-                    ],
-                  ]
-                : [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: FuntaColors.primaryFixed,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.location_on_outlined,
-                            size: 15,
-                            color: FuntaColors.onPrimaryFixedVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _selectedDests.isNotEmpty
-                                ? _selectedDests.first
-                                : 'Bali',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: FuntaColors.onPrimaryFixedVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMultiStopChip(String city, int order) {
-    final canRemove = _selectedDests.length > 1;
-    return Container(
-      padding: EdgeInsets.fromLTRB(10, 4, canRemove ? 6 : 10, 4),
-      decoration: BoxDecoration(
-        color: FuntaColors.primaryFixed,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 16,
-            height: 16,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: FuntaColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$order',
-              style: const TextStyle(
-                fontSize: 10,
+                fontSize: valueSize,
                 fontWeight: FontWeight.w700,
-                color: FuntaColors.onPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            city,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: FuntaColors.onPrimaryFixedVariant,
-            ),
-          ),
-          if (canRemove) ...[
-            const SizedBox(width: 4),
-            GestureDetector(
-              onTap: () => _removeDestination(city),
-              child: const SizedBox(
-                width: 20,
-                height: 20,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: FuntaColors.onPrimaryFixedVariant,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchDropdown() {
-    final matches = _dropdownMatches;
-    final query = _cleanedQuery;
-    final showCustom = query.isNotEmpty && !_hasExactMatch(matches, query);
-
-    if (!_isDropdownOpen || (matches.isEmpty && !showCustom)) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.6),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1E202033),
-            blurRadius: 32,
-            offset: Offset(0, 12),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (int i = 0; i < matches.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
-              ),
-            _buildCatalogRow(matches[i]),
-          ],
-          if (showCustom) ...[
-            if (matches.isNotEmpty)
-              Divider(
-                height: 1,
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
-              ),
-            _buildCustomAddRow(query),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCatalogRow(_CatalogDest item) {
-    final alreadyAdded =
-        _selectedDests.any((d) => d.toLowerCase() == item.city.toLowerCase());
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _addDestination(item.city),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: const BoxDecoration(
-                  color: FuntaColors.primaryFixed,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.location_on_outlined,
-                  size: 18,
-                  color: FuntaColors.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.city,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      item.region,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                alreadyAdded ? Icons.check_rounded : Icons.add_rounded,
-                size: 18,
-                color: FuntaColors.primary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCustomAddRow(String query) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _addDestination(query),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: const BoxDecoration(
-                  color: FuntaColors.tertiaryFixed,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.add_location_alt_outlined,
-                  size: 18,
-                  color: FuntaColors.onTertiaryFixed,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Add "$query"',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    const Text(
-                      'Custom destination',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.add_rounded,
-                size: 18,
-                color: FuntaColors.primary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOriginAndDestinationSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                _buildStepBadge('1'),
-                const SizedBox(width: 8),
-                const Text(
-                  'Where are you going?',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-            const Text(
-              'Required',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: FuntaColors.primary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        _buildModeSegmentedControl(),
-        const SizedBox(height: 16),
-        _buildStartingPointCard(),
-        if (!_hideDestPicker) ...[
-          const SizedBox(height: 16),
-          _buildSelectedDestinationsCard(),
-          const SizedBox(height: 14),
-          Container(
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.5),
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0F202033),
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: TextField(
-              controller: _destController,
-              focusNode: _destFocusNode,
-              onTap: () => setState(() => _isDropdownOpen = true),
-              onChanged: (_) => setState(() => _isDropdownOpen = true),
-              onSubmitted: _onSearchSubmitted,
-              textInputAction: TextInputAction.done,
-              style: const TextStyle(
-                fontSize: 15,
                 color: FuntaColors.onSurface,
               ),
-              decoration: InputDecoration(
-                hintText: _tripMode == _TripMode.multi
-                    ? 'Search city to add as next stop...'
-                    : 'Search any city (e.g. Bandung)...',
-                hintStyle: const TextStyle(color: FuntaColors.outline),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: FuntaColors.outline,
-                ),
-                suffixIcon: _destController.text.trim().isNotEmpty
-                    ? IconButton(
-                        onPressed: () {
-                          setState(() {
-                            _destController.clear();
-                            _isDropdownOpen = true;
-                          });
-                          _destFocusNode.requestFocus();
-                        },
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        color: FuntaColors.outline,
-                        tooltip: 'Clear search',
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          _buildSearchDropdown(),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Popular picks',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  _tripMode == _TripMode.multi
-                      ? 'Tap to add or remove'
-                      : 'Tap to select',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (int i = 0; i < _popularDestinations.length; i++) ...[
-                Expanded(
-                  child: _buildDestinationCard(
-                    _popularDestinations[i],
-                    _selectedDests.contains(_popularDestinations[i].name),
-                  ),
-                ),
-                if (i < _popularDestinations.length - 1)
-                  const SizedBox(width: 10),
-              ],
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildDestinationCard(_PopularDest dest, bool isSelected) {
-    return GestureDetector(
-      onTap: () => _onTapPopularDest(dest),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: FuntaColors.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? FuntaColors.primary : Colors.transparent,
-            width: 2,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0F202033),
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 92,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      dest.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: FuntaColors.surfaceContainerLow,
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.landscape_outlined,
-                          color: FuntaColors.outline,
-                        ),
-                      ),
-                    ),
-                    if (isSelected)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: const BoxDecoration(
-                            color: FuntaColors.primary,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Color(0x33000000),
-                                blurRadius: 4,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.check_rounded,
-                            size: 14,
-                            color: FuntaColors.onPrimary,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dest.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: FuntaColors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    dest.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),
@@ -1841,542 +2263,718 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     );
   }
 
-  Widget _buildDatesAndGroupSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                _buildStepBadge('2'),
-                const SizedBox(width: 8),
-                const Text(
-                  'Dates & Group',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: FuntaColors.tertiaryFixed,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                '$_days ${_days == 1 ? 'Day' : 'Days'} · $_nights ${_nights == 1 ? 'Night' : 'Nights'}${_isFlexible ? ' · ±3d flex' : ''}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onTertiaryFixed,
-                ),
-              ),
-            ),
-          ],
+  Widget _buildTransportAndPaceCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: FuntaColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: FuntaColors.surfaceContainer),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0F202033),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-            ],
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildDateTile(
-                      label: 'START',
-                      icon: Icons.calendar_today_outlined,
-                      date: _startDate,
-                      onTap: _pickStartDate,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildDateTile(
-                      label: 'END',
-                      icon: Icons.event_outlined,
-                      date: _endDate,
-                      onTap: _pickEndDate,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const Divider(height: 1, color: FuntaColors.surfaceContainer),
-              const SizedBox(height: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Transport Mode',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: _kTransportOptions.map((opt) {
+              final active = _transport == opt.value;
+              final isLast = opt == _kTransportOptions.last;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: isLast ? 0 : 6),
+                  child: InkWell(
+                    onTap: () => setState(() => _transport = opt.value),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? FuntaColors.primaryFixed.withValues(alpha: 0.65)
+                            : FuntaColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: active
+                              ? FuntaColors.primary
+                              : FuntaColors.outlineVariant
+                                  .withValues(alpha: 0.3),
+                          width: active ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
                         children: [
                           Icon(
-                            Icons.date_range_outlined,
-                            size: 18,
-                            color: FuntaColors.primary,
+                            opt.icon,
+                            size: 19,
+                            color: active
+                                ? FuntaColors.primary
+                                : FuntaColors.onSurfaceVariant,
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(height: 4),
                           Text(
-                            'Flexible dates (±3 days)',
+                            opt.label,
                             style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: FuntaColors.onSurface,
+                              fontSize: 11,
+                              fontWeight:
+                                  active ? FontWeight.w700 : FontWeight.w600,
+                              color: active
+                                  ? FuntaColors.onPrimaryFixedVariant
+                                  : FuntaColors.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
-                      GestureDetector(
-                        onTap: () => setState(() => _isFlexible = !_isFlexible),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 44,
-                          height: 24,
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            color: _isFlexible
-                                ? FuntaColors.primaryContainer
-                                : FuntaColors.outlineVariant,
-                            borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: FuntaColors.surfaceContainer),
+          const SizedBox(height: 12),
+          const Text(
+            'Daily Pace',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: _kPaceOptions.map((opt) {
+              final active = _pace == opt.value;
+              final isLast = opt == _kPaceOptions.last;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: isLast ? 0 : 8),
+                  child: InkWell(
+                    onTap: () => setState(() => _pace = opt.value),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? FuntaColors.primaryFixed.withValues(alpha: 0.65)
+                            : FuntaColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: active
+                              ? FuntaColors.primary
+                              : FuntaColors.outlineVariant
+                                  .withValues(alpha: 0.3),
+                          width: active ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            opt.label,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: active
+                                  ? FuntaColors.onPrimaryFixedVariant
+                                  : FuntaColors.onSurface,
+                            ),
                           ),
-                          child: AnimatedAlign(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            alignment: _isFlexible
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
+                          const SizedBox(height: 2),
+                          Text(
+                            opt.sub,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: active
+                                  ? FuntaColors.onPrimaryFixedVariant
+                                      .withValues(alpha: 0.8)
+                                  : FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationMapPickerModal extends StatefulWidget {
+  final _CityPreset preset;
+  final _DraftPin initialPin;
+
+  const _LocationMapPickerModal({
+    required this.preset,
+    required this.initialPin,
+  });
+
+  @override
+  State<_LocationMapPickerModal> createState() =>
+      _LocationMapPickerModalState();
+}
+
+class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
+  late _DraftPin _draftPin;
+  late final TextEditingController _nameController;
+  bool _isLocating = false;
+  int _geoRequestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _draftPin = widget.initialPin;
+    _nameController = TextEditingController(text: _draftPin.name);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _setDraftPin(_DraftPin next) {
+    _geoRequestId += 1;
+    setState(() {
+      _isLocating = false;
+      _draftPin = next;
+      _nameController.text = next.name;
+    });
+  }
+
+  void _useMyLocation() {
+    final reqId = ++_geoRequestId;
+    setState(() => _isLocating = true);
+    Future<void>.delayed(const Duration(milliseconds: 220), () {
+      if (!mounted || _geoRequestId != reqId) return;
+      final label =
+          'My Current Location (${widget.preset.areas.first.chip}, ${widget.preset.shortName})';
+      final next = _DraftPin(
+        name: label,
+        area: 'Current GPS',
+        x: 50,
+        y: 46,
+        lat: widget.preset.centerLat,
+        lng: widget.preset.centerLng,
+      );
+      setState(() {
+        _isLocating = false;
+        _draftPin = next;
+        _nameController.text = next.name;
+      });
+    });
+  }
+
+  void _handleMapTap(TapDownDetails details, BoxConstraints constraints) {
+    final width = constraints.maxWidth;
+    final height = constraints.maxHeight;
+    if (width <= 0 || height <= 0) return;
+
+    final xPct = ((details.localPosition.dx / width) * 100).clamp(10.0, 90.0);
+    final yPct = ((details.localPosition.dy / height) * 100).clamp(18.0, 82.0);
+    final lat = widget.preset.centerLat + (0.5 - yPct / 100) * 0.12;
+    final lng = widget.preset.centerLng + (xPct / 100 - 0.5) * 0.10;
+    final area = yPct < 34
+        ? widget.preset.labelNorth
+        : yPct > 60
+            ? widget.preset.labelSouth
+            : widget.preset.labelCenter;
+
+    _setDraftPin(
+      _DraftPin(
+        name: 'Custom Pin · $area',
+        area: area,
+        x: xPct,
+        y: yPct,
+        lat: lat,
+        lng: lng,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: FuntaColors.surfaceContainerLow,
+      body: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final h = constraints.maxHeight;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (d) => _handleMapTap(d, constraints),
+                  child: Stack(
+                    children: [
+                      // Vector Map Canvas
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _VectorCityMapPainter(
+                            labelNorth: widget.preset.labelNorth,
+                            labelCenter: widget.preset.labelCenter,
+                            labelSouth: widget.preset.labelSouth,
+                          ),
+                        ),
+                      ),
+
+                      // Preset Stay Pins
+                      ...widget.preset.stays.map((stay) {
+                        final selected = _draftPin.name.toLowerCase() ==
+                            stay.name.toLowerCase();
+                        return Positioned(
+                          left: (stay.x / 100) * w - 60,
+                          top: (stay.y / 100) * h - 15,
+                          child: GestureDetector(
+                            onTap: () => _setDraftPin(
+                              _DraftPin(
+                                name: stay.name,
+                                area: stay.area,
+                                x: stay.x,
+                                y: stay.y,
+                                lat: stay.lat,
+                                lng: stay.lng,
+                              ),
+                            ),
                             child: Container(
-                              width: 20,
-                              height: 20,
-                              decoration: const BoxDecoration(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
                                 color: FuntaColors.surfaceContainerLowest,
-                                shape: BoxShape.circle,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: selected
+                                      ? FuntaColors.primary
+                                      : FuntaColors.outlineVariant
+                                          .withValues(alpha: 0.6),
+                                  width: selected ? 1.5 : 1,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Color(0x26000000),
-                                    blurRadius: 4,
-                                    offset: Offset(0, 1),
+                                    color: const Color(0xFF202033)
+                                        .withValues(alpha: 0.08),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.hotel_rounded,
+                                    size: 14,
+                                    color: FuntaColors.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    stay.label,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: FuntaColors.onSurface,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
+                        );
+                      }),
+
+                      // Active Selected Pin
+                      Positioned(
+                        left: (_draftPin.x / 100) * w - 24,
+                        top: (_draftPin.y / 100) * h - 52,
+                        child: IgnorePointer(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: FuntaColors.primary
+                                      .withValues(alpha: 0.22),
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: const BoxDecoration(
+                                    color: FuntaColors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.location_on_rounded,
+                                    size: 22,
+                                    color: FuntaColors.onPrimary,
+                                  ),
+                                ),
+                              ),
+                              Transform.translate(
+                                offset: const Offset(0, -6),
+                                child: Transform.rotate(
+                                  angle: 0.785398,
+                                  child: Container(
+                                    width: 10,
+                                    height: 10,
+                                    color: FuntaColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Top Floating Header + Area Chips
+                      SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).pop(),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: FuntaColors
+                                            .surfaceContainerLowest
+                                            .withValues(alpha: 0.95),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF202033)
+                                                .withValues(alpha: 0.08),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        size: 20,
+                                        color: FuntaColors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: FuntaColors
+                                            .surfaceContainerLowest
+                                            .withValues(alpha: 0.95),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF202033)
+                                                .withValues(alpha: 0.08),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            'Pin Start in ${widget.preset.shortName}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: FuntaColors.onSurface,
+                                            ),
+                                          ),
+                                          const Text(
+                                            'Tap anywhere on map or use GPS',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: FuntaColors.primary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 48),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                height: 34,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  children: [
+                                    InkWell(
+                                      onTap: _useMyLocation,
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: FuntaColors.tertiaryFixed,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.my_location_rounded,
+                                              size: 15,
+                                              color:
+                                                  FuntaColors.onTertiaryFixed,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              _isLocating
+                                                  ? 'Locating...'
+                                                  : 'Based on My Location',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    FuntaColors.onTertiaryFixed,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ...widget.preset.areas.map((areaItem) {
+                                      final active =
+                                          _draftPin.area == areaItem.area;
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 8),
+                                        child: InkWell(
+                                          onTap: () => _setDraftPin(
+                                            _DraftPin(
+                                              name:
+                                                  '${areaItem.area} Hub, ${widget.preset.shortName}',
+                                              area: areaItem.area,
+                                              x: areaItem.x,
+                                              y: areaItem.y,
+                                              lat: areaItem.lat,
+                                              lng: areaItem.lng,
+                                            ),
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                            ),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: active
+                                                  ? FuntaColors.primary
+                                                  : FuntaColors
+                                                      .surfaceContainerLowest
+                                                      .withValues(alpha: 0.95),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              areaItem.chip,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: active
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w600,
+                                                color: active
+                                                    ? FuntaColors.onPrimary
+                                                    : FuntaColors
+                                                        .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  if (_isFlexible) ...[
-                    const SizedBox(height: 6),
-                    const Padding(
-                      padding: EdgeInsets.only(left: 26),
-                      child: Text(
-                        'Searching ±3 days for best fares & lighter crowds',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.primary,
+                );
+              },
+            ),
+          ),
+
+          // Bottom Confirmation Sheet
+          Container(
+            decoration: BoxDecoration(
+              color: FuntaColors.surfaceContainerLowest,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF202033).withValues(alpha: 0.1),
+                  blurRadius: 28,
+                  offset: const Offset(0, -6),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: FuntaColors.outlineVariant,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'SELECTED START POINT',
+                          style: TextStyle(
+                            fontSize: 11,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            '${_draftPin.area} · ${_draftPin.lat.toStringAsFixed(4)}, ${_draftPin.lng.toStringAsFixed(4)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: FuntaColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color:
+                              FuntaColors.outlineVariant.withValues(alpha: 0.5),
                         ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1, color: FuntaColors.surfaceContainer),
-              const SizedBox(height: 12),
-              const Text(
-                "Who's traveling?",
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: FuntaColors.onSurface,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  for (int i = 0; i < _companionOptions.length; i++) ...[
-                    Expanded(
-                      child: _buildCompanionChip(_companionOptions[i]),
-                    ),
-                    if (i < _companionOptions.length - 1)
-                      const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDateTile({
-    required String label,
-    required IconData icon,
-    required DateTime date,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: FuntaColors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 15, color: FuntaColors.primary),
-                  const SizedBox(width: 5),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 0.5,
-                      fontWeight: FontWeight.w600,
-                      color: FuntaColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _formatDateLabel(date),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onSurface,
-                ),
-              ),
-              Text(
-                '${date.year}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: FuntaColors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCompanionChip(_CompanionOption option) {
-    final isSelected = _selectedCompanion == option.label;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedCompanion = option.label),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? FuntaColors.primaryFixed
-              : FuntaColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? FuntaColors.primary : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              option.icon,
-              size: 20,
-              color: isSelected
-                  ? FuntaColors.onPrimaryFixedVariant
-                  : FuntaColors.onSurfaceVariant,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              option.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected
-                    ? FuntaColors.onPrimaryFixedVariant
-                    : FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTripFocusSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                _buildStepBadge('3'),
-                const SizedBox(width: 8),
-                const Text(
-                  'Trip Focus',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-            const Text(
-              'Optional · Up to 3',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Helps FUNTA pick the best stops for your route.',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: FuntaColors.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final option in _tripFocusOptions)
-              _buildFocusChip(option, _selectedFocuses.contains(option.id)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFocusChip(_TripFocusOption option, bool isSelected) {
-    return GestureDetector(
-      onTap: () => _toggleFocus(option.id),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? FuntaColors.primaryContainer
-              : FuntaColors.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(999),
-          border: isSelected
-              ? null
-              : Border.all(
-                  color: FuntaColors.outlineVariant.withValues(alpha: 0.6),
-                ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              option.icon,
-              size: 16,
-              color: isSelected
-                  ? FuntaColors.onPrimaryContainer
-                  : FuntaColors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              option.label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: isSelected
-                    ? FuntaColors.onPrimaryContainer
-                    : FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTripNameSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text.rich(
-          TextSpan(
-            text: 'Trip name ',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: FuntaColors.onSurface,
-            ),
-            children: [
-              TextSpan(
-                text: '(optional)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                  color: FuntaColors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: FuntaColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: FuntaColors.outlineVariant.withValues(alpha: 0.5),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0F202033),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-            ],
-          ),
-          child: TextField(
-            controller: _tripNameController,
-            style: const TextStyle(
-              fontSize: 15,
-              color: FuntaColors.onSurface,
-            ),
-            decoration: const InputDecoration(
-              hintText: 'e.g. Weekend in Yogyakarta',
-              hintStyle: TextStyle(color: FuntaColors.outline),
-              border: InputBorder.none,
-              contentPadding:
-                  EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-              prefixIcon: Icon(
-                Icons.edit_outlined,
-                size: 18,
-                color: FuntaColors.outline,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStickyFooter(double bottomInset) {
-    final ctaLabel = _tripMode == _TripMode.multi
-        ? 'Build Multi-Stop Route'
-        : 'Build Smart Route';
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + bottomInset),
-      decoration: BoxDecoration(
-        color: FuntaColors.surface.withValues(alpha: 0.95),
-        border: Border(
-          top: BorderSide(
-            color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-          ),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    _hideDestPicker
-                        ? 'From $_currentOriginShort · $_days ${_days == 1 ? 'Day' : 'Days'}$_flexSummarySuffix · $_selectedCompanion'
-                        : 'From $_currentOriginShort$_transportSummarySuffix · $_destRouteText · $_days ${_days == 1 ? 'Day' : 'Days'}$_flexSummarySuffix · $_selectedCompanion',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Auto-optimized route',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: FuntaColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: Material(
-              color: FuntaColors.primaryContainer,
-              borderRadius: BorderRadius.circular(999),
-              elevation: 6,
-              shadowColor: const Color(0x28202033),
-              child: InkWell(
-                onTap: _handleBuildRoute,
-                borderRadius: BorderRadius.circular(999),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.route_rounded,
-                        size: 20,
-                        color: FuntaColors.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        ctaLabel,
+                      child: TextField(
+                        controller: _nameController,
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onSurface,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText: 'Name this starting point...',
+                          prefixIcon: Icon(
+                            Icons.edit_location_alt_outlined,
+                            size: 18,
+                            color: FuntaColors.primary,
+                          ),
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () {
+                          final chosenName = _nameController.text.trim();
+                          Navigator.of(context).pop(
+                            _draftPin.copyWith(
+                              name: chosenName.isNotEmpty
+                                  ? chosenName
+                                  : _draftPin.name,
+                            ),
+                          );
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: FuntaColors.primary,
+                          foregroundColor: FuntaColors.onPrimary,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const Text(
+                          'Confirm Starting Location',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -2384,5 +2982,202 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ],
       ),
     );
+  }
+}
+
+class _VectorCityMapPainter extends CustomPainter {
+  final String labelNorth;
+  final String labelCenter;
+  final String labelSouth;
+
+  const _VectorCityMapPainter({
+    required this.labelNorth,
+    required this.labelCenter,
+    required this.labelSouth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 390;
+    final sy = size.height / 700;
+
+    // Base fill
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = FuntaColors.surfaceContainerLow,
+    );
+
+    // Southern district shape
+    final southPath = Path()
+      ..moveTo(-20 * sx, 490 * sy)
+      ..cubicTo(
+        60 * sx,
+        470 * sy,
+        110 * sx,
+        520 * sy,
+        190 * sx,
+        505 * sy,
+      )
+      ..cubicTo(
+        270 * sx,
+        490 * sy,
+        330 * sx,
+        530 * sy,
+        420 * sx,
+        500 * sy,
+      )
+      ..lineTo(420 * sx, 720 * sy)
+      ..lineTo(-20 * sx, 720 * sy)
+      ..close();
+    canvas.drawPath(southPath, Paint()..color = FuntaColors.surfaceVariant);
+
+    // Soft zone ellipses
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(145 * sx, 220 * sy),
+        width: 230 * sx,
+        height: 150 * sy,
+      ),
+      Paint()..color = const Color(0xFFEAE6FF),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(280 * sx, 320 * sy),
+        width: 180 * sx,
+        height: 120 * sy,
+      ),
+      Paint()..color = const Color(0xFFECE8FF),
+    );
+
+    // Grid lines
+    final gridPaint = Paint()
+      ..color = FuntaColors.surfaceVariant
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    for (final y in [150.0, 260.0, 370.0]) {
+      canvas.drawLine(
+        Offset(0, y * sy),
+        Offset(390 * sx, y * sy),
+        gridPaint,
+      );
+    }
+    for (final x in [85.0, 195.0, 305.0]) {
+      canvas.drawLine(
+        Offset(x * sx, 0),
+        Offset(x * sx, 520 * sy),
+        gridPaint,
+      );
+    }
+
+    // Curved roads
+    final road1 = Path()
+      ..moveTo(35 * sx, 110 * sy)
+      ..cubicTo(
+        115 * sx,
+        180 * sy,
+        160 * sx,
+        255 * sy,
+        255 * sx,
+        335 * sy,
+      )
+      ..cubicTo(
+        295 * sx,
+        368 * sy,
+        335 * sx,
+        425 * sy,
+        365 * sx,
+        495 * sy,
+      );
+    canvas.drawPath(
+      road1,
+      Paint()
+        ..color = FuntaColors.surfaceContainerLowest
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+
+    final road2 = Path()
+      ..moveTo(320 * sx, 80 * sy)
+      ..cubicTo(
+        240 * sx,
+        150 * sy,
+        190 * sx,
+        235 * sy,
+        145 * sx,
+        345 * sy,
+      )
+      ..cubicTo(
+        115 * sx,
+        410 * sy,
+        125 * sx,
+        455 * sy,
+        170 * sx,
+        500 * sy,
+      );
+    canvas.drawPath(
+      road2,
+      Paint()
+        ..color = FuntaColors.surfaceContainerLowest
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+
+    // City district labels
+    _drawLabel(
+      canvas,
+      text: labelNorth,
+      center: Offset(195 * sx, 135 * sy),
+      color: FuntaColors.outline,
+      weight: FontWeight.w600,
+    );
+    _drawLabel(
+      canvas,
+      text: labelCenter,
+      center: Offset(195 * sx, 275 * sy),
+      color: FuntaColors.primary,
+      weight: FontWeight.w700,
+    );
+    _drawLabel(
+      canvas,
+      text: labelSouth,
+      center: Offset(200 * sx, 425 * sy),
+      color: FuntaColors.outline,
+      weight: FontWeight.w600,
+    );
+  }
+
+  void _drawLabel(
+    Canvas canvas, {
+    required String text,
+    required Offset center,
+    required Color color,
+    required FontWeight weight,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: weight,
+          color: color,
+          letterSpacing: 0.5,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    )..layout();
+    tp.paint(
+      canvas,
+      Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _VectorCityMapPainter oldDelegate) {
+    return oldDelegate.labelNorth != labelNorth ||
+        oldDelegate.labelCenter != labelCenter ||
+        oldDelegate.labelSouth != labelSouth;
   }
 }

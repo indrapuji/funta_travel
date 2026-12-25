@@ -150,7 +150,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     );
   }
 
-  void _openPlanFirstTrip() {
+  void _openPlanFirstTrip({bool isFirstTrip = true}) {
     if (widget.isGuest) {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -158,7 +158,9 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const PlanFirstTripScreen()),
+      MaterialPageRoute(
+        builder: (_) => PlanFirstTripScreen(isFirstTrip: isFirstTrip),
+      ),
     );
   }
 
@@ -219,7 +221,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   onHome:
                       widget.onBackHome ?? () => Navigator.of(context).pop(),
                   onExplore: _openExplore,
-                  onPlan: _openPlanFirstTrip,
+                  onPlan: () => _openPlanFirstTrip(isFirstTrip: true),
                   onMyTrips: () => _showToast('You are viewing My Trips.'),
                   onProfile: _openProfile,
                 ),
@@ -253,7 +255,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
             elevation: 4,
             shadowColor: const Color(0x28202033),
             child: InkWell(
-              onTap: _openPlanFirstTrip,
+              onTap: () => _openPlanFirstTrip(isFirstTrip: true),
               borderRadius: BorderRadius.circular(999),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -477,7 +479,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                 onTap: switch (_activeTab) {
                   _TripTab.completed => () =>
                       setState(() => _activeTab = _TripTab.upcoming),
-                  _TripTab.saved => _openPlanFirstTrip,
+                  _TripTab.saved => () => _openPlanFirstTrip(isFirstTrip: true),
                   _TripTab.upcoming => _openExplore,
                 },
                 borderRadius: BorderRadius.circular(16),

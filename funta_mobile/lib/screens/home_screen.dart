@@ -70,6 +70,7 @@ class HomeScreen extends StatefulWidget {
   final void Function(String location, String category)? onOpenExploreTab;
   final VoidCallback? onOpenMyTripsTab;
   final VoidCallback? onOpenProfileTab;
+  final ValueChanged<bool>? onHasTripsChanged;
 
   const HomeScreen({
     super.key,
@@ -86,6 +87,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenExploreTab,
     this.onOpenMyTripsTab,
     this.onOpenProfileTab,
+    this.onHasTripsChanged,
   });
 
   @override
@@ -101,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'All';
   String _selectedFestivalCity = 'All';
+  bool _hasUserTrips = false;
 
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchCtrl = TextEditingController();
@@ -308,13 +311,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openPlanFirstTrip() {
+  void _openPlanFirstTrip({bool isFirstTrip = true}) {
     if (widget.isGuest) {
       _openLogin();
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const PlanFirstTripScreen()),
+      MaterialPageRoute(
+        builder: (_) => PlanFirstTripScreen(isFirstTrip: isFirstTrip),
+      ),
     );
   }
 
@@ -421,7 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 bottomInset: bottomInset,
                 onHome: _scrollToTop,
                 onExplore: _openExplore,
-                onPlan: _openPlanFirstTrip,
+                onPlan: () => _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
                 onMyTrips: _openMyTrips,
                 onProfile: _openProfile,
               ),
@@ -436,7 +441,7 @@ class _HomeScreenState extends State<HomeScreen> {
       fit: StackFit.expand,
       children: [
         Image.asset(
-          'assets/images/onboard_1.jpg',
+          'assets/images/home_hero_sunrise.jpg',
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const DecoratedBox(
             decoration: BoxDecoration(
@@ -785,6 +790,12 @@ class _HomeScreenState extends State<HomeScreen> {
             onCreateTrip: _openPlanFirstTrip,
             onViewItinerary: (_) => _openMyTrips(),
             onSeeAll: _openMyTrips,
+            onHasTripsChanged: (hasTrips) {
+              if (_hasUserTrips != hasTrips) {
+                setState(() => _hasUserTrips = hasTrips);
+              }
+              widget.onHasTripsChanged?.call(hasTrips);
+            },
           ),
           const SizedBox(height: 24),
           _buildFestivalsSection(),
@@ -795,7 +806,7 @@ class _HomeScreenState extends State<HomeScreen> {
             tip: _activeTip.tip,
             routeLabel: _activeTip.routeLabel,
             actionLabel: 'Preview Route',
-            onLearnMore: _openPlanFirstTrip,
+            onLearnMore: () => _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
           ),
         ],
       ),
@@ -1009,7 +1020,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   elevation: 3,
                   shadowColor: Colors.black.withValues(alpha: 0.16),
                   child: InkWell(
-                    onTap: _openPlanFirstTrip,
+                    onTap: () =>
+                        _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
                     borderRadius: BorderRadius.circular(999),
                     child: const Padding(
                       padding:

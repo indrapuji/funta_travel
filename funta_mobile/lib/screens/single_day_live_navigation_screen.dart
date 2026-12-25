@@ -1,0 +1,1241 @@
+import 'dart:math' as math;
+import 'package:material_ui/material_ui.dart';
+import '../theme/funta_theme.dart';
+
+class SingleDayNavStop {
+  final String id;
+  final String? guideKey;
+  final String name;
+
+  const SingleDayNavStop({
+    required this.id,
+    this.guideKey,
+    required this.name,
+  });
+}
+
+class _NavTransitRide {
+  final String line;
+  final String route;
+  final String fare;
+
+  const _NavTransitRide({
+    required this.line,
+    required this.route,
+    required this.fare,
+  });
+}
+
+class _NavTransitGuide {
+  final String? how;
+  final String price;
+  final String? transferNote;
+  final List<_NavTransitRide>? rides;
+
+  const _NavTransitGuide({
+    this.how,
+    required this.price,
+    this.transferNote,
+    this.rides,
+  });
+}
+
+class _RouteNode {
+  final String id;
+  final String? guideKey;
+  final String label;
+  final Offset coord;
+  final String name;
+
+  const _RouteNode({
+    required this.id,
+    this.guideKey,
+    required this.label,
+    required this.coord,
+    required this.name,
+  });
+}
+
+class _RouteLeg {
+  final int idx;
+  final _RouteNode from;
+  final _RouteNode to;
+  final int mins;
+  final bool isReturn;
+
+  const _RouteLeg({
+    required this.idx,
+    required this.from,
+    required this.to,
+    required this.mins,
+    required this.isReturn,
+  });
+}
+
+const Map<String, ({Offset coord, String name})> _kNavDefaultCoords = {
+  'hotel': (coord: Offset(175, 205), name: 'Thamrin Skyline Hotel'),
+  'monas': (coord: Offset(185, 128), name: 'Monas (National Monument)'),
+  'monas-alt': (coord: Offset(162, 142), name: 'National Museum of Indonesia'),
+  'istiqlal': (coord: Offset(224, 114), name: 'Istiqlal Mosque & Cathedral'),
+  'istiqlal-alt': (coord: Offset(230, 142), name: 'Lapangan Banteng Park'),
+  'kota-tua': (coord: Offset(118, 68), name: 'Kota Tua & Cafe Batavia'),
+  'kota-tua-alt': (coord: Offset(135, 94), name: 'Glodok Chinatown Culinary'),
+  'grand-indo': (coord: Offset(168, 226), name: 'Grand Indonesia & Bundaran HI'),
+  'grand-indo-alt': (coord: Offset(132, 256), name: 'SCBD District & Ashta'),
+};
+
+const List<SingleDayNavStop> _kFallbackNavStops = [
+  SingleDayNavStop(id: 'monas', name: 'Monas (National Monument)'),
+  SingleDayNavStop(id: 'istiqlal', name: 'Istiqlal Mosque & Cathedral'),
+  SingleDayNavStop(id: 'kota-tua', name: 'Kota Tua & Cafe Batavia'),
+  SingleDayNavStop(id: 'grand-indo', name: 'Grand Indonesia & Bundaran HI'),
+];
+
+const Map<String, String> _kNavStopFees = {
+  'monas': 'Rp 15.000',
+  'monas-alt': 'Free',
+  'istiqlal': 'Free',
+  'istiqlal-alt': 'Free',
+  'kota-tua': 'Rp 5.000',
+  'kota-tua-alt': 'Free',
+  'grand-indo': 'Free',
+  'grand-indo-alt': 'Free',
+};
+
+const Map<String, _NavTransitGuide> _kNavTransitGuides = {
+  'monas': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Halte Thamrin → Monas',
+    price: 'Rp 3.500',
+  ),
+  'monas-alt': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Halte Thamrin → Monas',
+    price: 'Rp 3.500',
+  ),
+  'istiqlal': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 2 · Monas → Juanda',
+    price: 'Rp 3.500',
+  ),
+  'istiqlal-alt': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 2 · Monas → Lap. Banteng',
+    price: 'Rp 3.500',
+  ),
+  'kota-tua': _NavTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 2',
+        route: 'Juanda → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Kota Tua',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'kota-tua-alt': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Juanda → Glodok',
+    price: 'Rp 3.500',
+  ),
+  'grand-indo': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Kota Tua → Bundaran HI',
+    price: 'Rp 3.500',
+  ),
+  'grand-indo-alt': _NavTransitGuide(
+    how: 'Take MRT Jakarta · Bundaran HI → Istora Mandiri',
+    price: 'Rp 6.000',
+  ),
+  'return': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 / MRT → Bundaran HI',
+    price: 'Rp 3.500',
+  ),
+};
+
+bool _isNavPublicTransport(String mode) {
+  final m = mode.toLowerCase();
+  if (m.contains('car') ||
+      m.contains('walk') ||
+      m.contains('bike') ||
+      m.contains('motor') ||
+      m.contains('scooter') ||
+      m.contains('drive') ||
+      m.contains('ride') ||
+      m.contains('taxi')) {
+    return false;
+  }
+  return true;
+}
+
+class SingleDayLiveNavigationScreen extends StatefulWidget {
+  final String tripName;
+  final String hotel;
+  final String transport;
+  final String distLabel;
+  final List<SingleDayNavStop> stops;
+  final int initialLegIdx;
+  final VoidCallback? onBack;
+  final void Function(String stopId)? onCheckInStop;
+  final VoidCallback? onFinishTrip;
+
+  const SingleDayLiveNavigationScreen({
+    super.key,
+    this.tripName = 'Jakarta Day Trip',
+    this.hotel = 'Thamrin Skyline Hotel, Jakarta',
+    this.transport = 'Public Transportation',
+    this.distLabel = '14.8 km',
+    this.stops = _kFallbackNavStops,
+    this.initialLegIdx = 0,
+    this.onBack,
+    this.onCheckInStop,
+    this.onFinishTrip,
+  });
+
+  @override
+  State<SingleDayLiveNavigationScreen> createState() =>
+      _SingleDayLiveNavigationScreenState();
+}
+
+class _SingleDayLiveNavigationScreenState
+    extends State<SingleDayLiveNavigationScreen> {
+  late int _activeLegIdx;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeLegIdx = widget.initialLegIdx < 0 ? 0 : widget.initialLegIdx;
+  }
+
+  ({List<_RouteNode> nodes, List<_RouteLeg> legs}) _buildRoute() {
+    final activeStops =
+        widget.stops.isNotEmpty ? widget.stops : _kFallbackNavStops;
+    final nodes = <_RouteNode>[
+      _RouteNode(
+        id: 'hotel',
+        label: 'Start',
+        coord: const Offset(175, 205),
+        name: widget.hotel,
+      ),
+      for (int i = 0; i < activeStops.length; i++)
+        _RouteNode(
+          id: activeStops[i].id,
+          guideKey: activeStops[i].guideKey ?? activeStops[i].id,
+          label: '${i + 1}',
+          coord: (_kNavDefaultCoords[
+                      activeStops[i].guideKey ?? activeStops[i].id] ??
+                  _kNavDefaultCoords[activeStops[i].id])
+              ?.coord ??
+              const Offset(185, 165),
+          name: activeStops[i].name,
+        ),
+      _RouteNode(
+        id: 'hotel',
+        label: 'End',
+        coord: const Offset(175, 205),
+        name: widget.hotel,
+      ),
+    ];
+
+    final legs = <_RouteLeg>[];
+    for (int i = 0; i < nodes.length - 1; i++) {
+      final from = nodes[i];
+      final to = nodes[i + 1];
+      final dx = to.coord.dx - from.coord.dx;
+      final dy = to.coord.dy - from.coord.dy;
+      final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
+      final mins = math.max(6, (km * 3.2).round());
+      legs.add(
+        _RouteLeg(
+          idx: i,
+          from: from,
+          to: to,
+          mins: mins,
+          isReturn: i == nodes.length - 2,
+        ),
+      );
+    }
+    return (nodes: nodes, legs: legs);
+  }
+
+  _NavTransitGuide _getLegGuide(_RouteLeg leg) {
+    if (leg.isReturn) return _kNavTransitGuides['return']!;
+    return _kNavTransitGuides[leg.to.guideKey] ??
+        _kNavTransitGuides[leg.to.id] ??
+        _kNavTransitGuides['return']!;
+  }
+
+  String _getLegSummaryText(_NavTransitGuide guide) {
+    final rides = guide.rides;
+    if (rides != null && rides.length > 1) {
+      final names = rides
+          .map((r) => r.line.replaceAll('TransJakarta ', 'TJ '))
+          .join(' → ');
+      return '${rides.length} rides · $names';
+    }
+    return guide.how ?? '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final route = _buildRoute();
+    final legs = route.legs;
+    final nodes = route.nodes;
+    final safeLegIdx =
+        legs.isEmpty ? 0 : _activeLegIdx.clamp(0, legs.length - 1);
+    final cur = legs[safeLegIdx];
+    final showPublic = _isNavPublicTransport(widget.transport);
+    final curGuide = _getLegGuide(cur);
+    final curEntryFee = (!cur.isReturn && cur.to.id != 'hotel')
+        ? (_kNavStopFees[cur.to.guideKey] ?? _kNavStopFees[cur.to.id] ?? 'Free')
+        : null;
+
+    return Scaffold(
+      backgroundColor: FuntaColors.surface,
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              // Sticky Header
+              Container(
+                decoration: BoxDecoration(
+                  color: FuntaColors.surface.withValues(alpha: 0.95),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: widget.onBack ??
+                              () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            size: 22,
+                            color: FuntaColors.onSurface,
+                          ),
+                          tooltip: 'Back to Active Trip',
+                        ),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'Live Route & Navigation',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: FuntaColors.onSurface,
+                                ),
+                              ),
+                              Text(
+                                '${widget.tripName} · Circular Loop',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: FuntaColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FuntaColors.primaryFixed,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'GPS',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onPrimaryFixedVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Main Content
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 110 + bottomInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildMapCard(nodes, legs, safeLegIdx),
+                      const SizedBox(height: 16),
+                      _buildGuidanceCard(
+                        cur: cur,
+                        legsCount: legs.length,
+                        legIdx: safeLegIdx,
+                        showPublic: showPublic,
+                        guide: curGuide,
+                        entryFee: curEntryFee,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Circular Route Legs',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onSurface,
+                            ),
+                          ),
+                          Text(
+                            '${legs.length} legs · ${widget.transport}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      for (int i = 0; i < legs.length; i++) ...[
+                        _buildLegRow(
+                          leg: legs[i],
+                          isCurrent: i == safeLegIdx,
+                          showPublic: showPublic,
+                          guide: _getLegGuide(legs[i]),
+                          onTap: () => setState(() => _activeLegIdx = i),
+                        ),
+                        if (i != legs.length - 1) const SizedBox(height: 8),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Sticky Bottom Action Bar
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
+              decoration: BoxDecoration(
+                color: FuntaColors.surface.withValues(alpha: 0.95),
+                border: Border(
+                  top: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Material(
+                    color: FuntaColors.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      onTap: widget.onBack ??
+                          () => Navigator.of(context).maybePop(),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 13,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: FuntaColors.outlineVariant
+                                .withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.checklist_rounded,
+                              size: 18,
+                              color: FuntaColors.onSurface,
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'Checklist',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: FuntaColors.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (cur.isReturn) {
+                          widget.onFinishTrip?.call();
+                          return;
+                        }
+                        if (cur.to.id != 'hotel') {
+                          widget.onCheckInStop?.call(cur.to.id);
+                        }
+                        if (widget.onBack != null) {
+                          widget.onBack!();
+                        } else {
+                          Navigator.of(context).maybePop();
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: FuntaColors.primaryContainer,
+                        foregroundColor: FuntaColors.onPrimaryContainer,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        shape: const StadiumBorder(),
+                        elevation: 4,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              cur.isReturn
+                                  ? 'Finish Route · View Recap'
+                                  : 'Arrived at Stop ${cur.to.label} · Check In',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.check_circle_rounded, size: 19),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMapCard(
+    List<_RouteNode> nodes,
+    List<_RouteLeg> legs,
+    int activeLegIdx,
+  ) {
+    final activeTargetName = legs[activeLegIdx].to.name;
+    return Container(
+      height: 270,
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14202033),
+            blurRadius: 32,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scaleX = constraints.maxWidth / 360;
+            final scaleY = constraints.maxHeight / 300;
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _SingleDayRoutePainter(
+                      legs: legs,
+                      activeLegIdx: activeLegIdx,
+                    ),
+                  ),
+                ),
+                // Tappable pins
+                for (int i = 0; i < nodes.length - 1; i++)
+                  Builder(
+                    builder: (_) {
+                      final node = nodes[i];
+                      final isHotel = node.id == 'hotel';
+                      final isTarget = node.name == activeTargetName;
+                      final px = node.coord.dx * scaleX;
+                      final py = node.coord.dy * scaleY;
+                      final hitSize = isTarget ? 38.0 : 28.0;
+                      return Positioned(
+                        left: px - hitSize / 2,
+                        top: py - hitSize / 2,
+                        child: GestureDetector(
+                          onTap: isHotel
+                              ? null
+                              : () => setState(
+                                    () => _activeLegIdx = math.max(0, i - 1),
+                                  ),
+                          child: Container(
+                            width: hitSize,
+                            height: hitSize,
+                            alignment: Alignment.center,
+                            decoration: isTarget
+                                ? BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: FuntaColors.primary
+                                        .withValues(alpha: 0.18),
+                                  )
+                                : null,
+                            child: Container(
+                              width: isHotel ? 24 : 22,
+                              height: isHotel ? 24 : 22,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isHotel
+                                    ? const Color(0xFF2F2F42)
+                                    : (isTarget
+                                        ? FuntaColors.primary
+                                        : FuntaColors.surfaceContainerLowest),
+                                border: Border.all(
+                                  color: isHotel
+                                      ? FuntaColors.surfaceContainerLowest
+                                      : FuntaColors.primary,
+                                  width: 2.5,
+                                ),
+                              ),
+                              child: Text(
+                                isHotel ? 'H' : node.label,
+                                style: TextStyle(
+                                  fontSize: isHotel ? 9 : 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: (isHotel || isTarget)
+                                      ? FuntaColors.onPrimary
+                                      : FuntaColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                // Floating Top Legend
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest
+                              .withValues(alpha: 0.95),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: FuntaColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '1-Day Loop · ${widget.distLabel}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: FuntaColors.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest
+                              .withValues(alpha: 0.95),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Tap pin to focus',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuidanceCard({
+    required _RouteLeg cur,
+    required int legsCount,
+    required int legIdx,
+    required bool showPublic,
+    required _NavTransitGuide guide,
+    required String? entryFee,
+  }) {
+    final rides = guide.rides;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: FuntaColors.primary,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14202033),
+            blurRadius: 32,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: FuntaColors.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.navigation_rounded,
+                      size: 14,
+                      color: FuntaColors.primary,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Leg ${legIdx + 1} of $legsCount',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                showPublic
+                    ? '${guide.price} · ${cur.mins} min'
+                    : '${cur.mins} min',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  '${cur.from.name} → ${cur.to.name}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: FuntaColors.onPrimary,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+              if (entryFee != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: FuntaColors.surfaceContainerLowest
+                        .withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Entry: $entryFee',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: FuntaColors.onPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (showPublic && rides != null && rides.length > 1) ...[
+            Text(
+              '${rides.length}-step transit · ${guide.transferNote ?? 'Transfer along route'}',
+              style: TextStyle(
+                fontSize: 13,
+                color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (int rIdx = 0; rIdx < rides.length; rIdx++) ...[
+              if (rIdx > 0)
+                Padding(
+                  padding: const EdgeInsets.only(left: 22, top: 3, bottom: 3),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.sync_alt_rounded,
+                        size: 13,
+                        color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          guide.transferNote ?? 'Transfer',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: FuntaColors.surfaceContainerLowest
+                      .withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: FuntaColors.onPrimary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: FuntaColors.surfaceContainerLowest,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${rIdx + 1}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: FuntaColors.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rides[rIdx].line,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onPrimary,
+                            ),
+                          ),
+                          Text(
+                            rides[rIdx].route,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color:
+                                  FuntaColors.onPrimary.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: rides[rIdx].fare == 'Included'
+                            ? FuntaColors.surfaceContainerLowest
+                                .withValues(alpha: 0.2)
+                            : FuntaColors.tertiaryFixed,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        rides[rIdx].fare,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: rides[rIdx].fare == 'Included'
+                              ? FuntaColors.onPrimary
+                              : FuntaColors.onTertiaryFixed,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ] else
+            Text(
+              showPublic
+                  ? (guide.how ?? '')
+                  : (cur.isReturn
+                      ? 'Final circular leg back to ${widget.hotel} (${cur.mins} min via ${widget.transport}).'
+                      : 'Head toward ${cur.to.name} (${cur.mins} min via ${widget.transport}).'),
+              style: TextStyle(
+                fontSize: 13,
+                color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+              ),
+            ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Material(
+                color: const Color(0x4D0E006A),
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  onTap: () => setState(
+                    () => _activeLegIdx = (legIdx - 1 + legsCount) % legsCount,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.chevron_left_rounded,
+                          size: 16,
+                          color: FuntaColors.onPrimary,
+                        ),
+                        SizedBox(width: 2),
+                        Text(
+                          'Prev Leg',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Material(
+                color: FuntaColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  onTap: () => setState(
+                    () => _activeLegIdx = (legIdx + 1) % legsCount,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Next Leg',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                        SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: FuntaColors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLegRow({
+    required _RouteLeg leg,
+    required bool isCurrent,
+    required bool showPublic,
+    required _NavTransitGuide guide,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: isCurrent
+          ? FuntaColors.primaryFixed.withValues(alpha: 0.5)
+          : FuntaColors.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isCurrent
+                  ? FuntaColors.primary.withValues(alpha: 0.4)
+                  : FuntaColors.outlineVariant.withValues(alpha: 0.25),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isCurrent
+                      ? FuntaColors.primary
+                      : FuntaColors.surfaceContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '${leg.idx + 1}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: isCurrent
+                        ? FuntaColors.onPrimary
+                        : FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${leg.from.name} → ${leg.to.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onSurface,
+                      ),
+                    ),
+                    Text(
+                      showPublic
+                          ? _getLegSummaryText(guide)
+                          : (leg.isReturn
+                              ? 'Return circular leg'
+                              : 'Stop ${leg.to.label}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: FuntaColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (showPublic) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: FuntaColors.tertiaryFixed.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    guide.price,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: FuntaColors.onTertiaryFixed,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                '${leg.mins}m',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: FuntaColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SingleDayRoutePainter extends CustomPainter {
+  final List<_RouteLeg> legs;
+  final int activeLegIdx;
+
+  const _SingleDayRoutePainter({
+    required this.legs,
+    required this.activeLegIdx,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 360;
+    final sy = size.height / 300;
+    Offset pt(double x, double y) => Offset(x * sx, y * sy);
+
+    // Background fill
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = FuntaColors.surfaceContainerLow,
+    );
+
+    // Grid
+    final gridPaint = Paint()
+      ..color = const Color(0xFFE2E0FA).withValues(alpha: 0.65)
+      ..strokeWidth = 0.8;
+    for (double x = 0; x <= 360; x += 24) {
+      canvas.drawLine(pt(x, 0), pt(x, 300), gridPaint);
+    }
+    for (double y = 0; y <= 300; y += 24) {
+      canvas.drawLine(pt(0, y), pt(360, y), gridPaint);
+    }
+
+    // Road vectors
+    final roadPath = Path()
+      ..moveTo(0, 118 * sy)
+      ..quadraticBezierTo(140 * sx, 96 * sy, 245 * sx, 128 * sy)
+      ..quadraticBezierTo(302 * sx, 144 * sy, 360 * sx, 110 * sy);
+    canvas.drawPath(
+      roadPath,
+      Paint()
+        ..color = const Color(0xFFDAD7F1)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final minorPaint = Paint()
+      ..color = const Color(0xFFE2E0FA)
+      ..strokeWidth = 3;
+    canvas.drawLine(pt(178, 0), pt(178, 300), minorPaint);
+    canvas.drawLine(pt(0, 212), pt(360, 212), minorPaint);
+
+    // Route legs
+    for (int i = 0; i < legs.length; i++) {
+      final leg = legs[i];
+      final isCurrent = i == activeLegIdx;
+      final p1 = pt(leg.from.coord.dx, leg.from.coord.dy);
+      final p2 = pt(leg.to.coord.dx, leg.to.coord.dy);
+      final linePaint = Paint()
+        ..color = isCurrent
+            ? FuntaColors.primary
+            : const Color(0xFF8B80FF).withValues(alpha: 0.55)
+        ..strokeWidth = isCurrent ? 4.0 : 2.2
+        ..strokeCap = StrokeCap.round;
+
+      if (leg.isReturn) {
+        final dist = (p2 - p1).distance;
+        const dash = 5.0;
+        const gap = 4.0;
+        double d = 0;
+        while (d < dist) {
+          final start = Offset.lerp(p1, p2, d / dist)!;
+          final end = Offset.lerp(p1, p2, math.min(d + dash, dist) / dist)!;
+          canvas.drawLine(start, end, linePaint);
+          d += dash + gap;
+        }
+      } else {
+        canvas.drawLine(p1, p2, linePaint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SingleDayRoutePainter oldDelegate) {
+    return oldDelegate.activeLegIdx != activeLegIdx || oldDelegate.legs != legs;
+  }
+}

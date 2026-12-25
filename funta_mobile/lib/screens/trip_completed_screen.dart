@@ -1,0 +1,821 @@
+import 'package:material_ui/material_ui.dart';
+import '../theme/funta_theme.dart';
+import 'active_multi_day_trip_screen.dart';
+
+const List<ActiveTripDayPlan> _kFallbackCompletedPlans = [
+  ActiveTripDayPlan(
+    day: 1,
+    theme: 'Heart of Jakarta',
+    distKm: 12.4,
+    transitMin: 32,
+    stops: [
+      ActiveTripStop(
+        id: 'monas',
+        name: 'Monas',
+        area: 'Central Jakarta',
+        durationMin: 120,
+        hours: '08:00 – 22:00',
+        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+        mapCoord: Offset(185, 132),
+      ),
+      ActiveTripStop(
+        id: 'istiqlal',
+        name: 'Istiqlal Mosque',
+        area: 'Central Jakarta',
+        durationMin: 90,
+        hours: '06:00 – 21:00',
+        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+        mapCoord: Offset(222, 118),
+      ),
+      ActiveTripStop(
+        id: 'grand-indo',
+        name: 'Grand Indonesia',
+        area: 'Thamrin',
+        durationMin: 150,
+        hours: '10:00 – 22:00',
+        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
+        mapCoord: Offset(168, 220),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 2,
+    theme: 'Old Town & Waterfront',
+    distKm: 18.2,
+    transitMin: 47,
+    stops: [
+      ActiveTripStop(
+        id: 'kota-tua',
+        name: 'Kota Tua',
+        area: 'West Jakarta',
+        durationMin: 150,
+        hours: '08:00 – 20:00',
+        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
+        mapCoord: Offset(118, 74),
+      ),
+      ActiveTripStop(
+        id: 'glodok',
+        name: 'Glodok Chinatown',
+        area: 'West Jakarta',
+        durationMin: 105,
+        hours: '07:00 – 19:00',
+        imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
+        mapCoord: Offset(135, 98),
+      ),
+      ActiveTripStop(
+        id: 'ancol',
+        name: 'Ancol Waterfront',
+        area: 'North Jakarta',
+        durationMin: 255,
+        hours: '06:00 – 21:00',
+        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
+        mapCoord: Offset(235, 56),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 3,
+    theme: 'Culture & Modern Skyline',
+    distKm: 21.0,
+    transitMin: 55,
+    stops: [
+      ActiveTripStop(
+        id: 'tmii',
+        name: 'Taman Mini',
+        area: 'East Jakarta',
+        durationMin: 240,
+        hours: '08:00 – 17:00',
+        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
+        mapCoord: Offset(288, 264),
+      ),
+      ActiveTripStop(
+        id: 'scbd',
+        name: 'SCBD & Senopati',
+        area: 'South Jakarta',
+        durationMin: 270,
+        hours: '10:00 – 23:00',
+        imageAsset: 'assets/images/dest_scbd_ashta_jakarta.jpg',
+        mapCoord: Offset(128, 262),
+      ),
+    ],
+  ),
+];
+
+const List<String> _kHighlightOptions = [
+  'Zero Backtracking',
+  'Great Timing',
+  'Easy Transit',
+  'Great Food Stops',
+];
+
+class TripCompletedScreen extends StatefulWidget {
+  final String tripName;
+  final String hotel;
+  final List<ActiveTripDayPlan>? dayPlans;
+  final Map<String, bool>? visitedMap;
+  final VoidCallback? onBack;
+  final VoidCallback? onMyTrips;
+  final VoidCallback? onPlanNextTrip;
+
+  const TripCompletedScreen({
+    super.key,
+    this.tripName = 'Jakarta Adventure',
+    this.hotel = 'Thamrin Skyline Hotel, Jakarta',
+    this.dayPlans,
+    this.visitedMap,
+    this.onBack,
+    this.onMyTrips,
+    this.onPlanNextTrip,
+  });
+
+  @override
+  State<TripCompletedScreen> createState() => _TripCompletedScreenState();
+}
+
+class _TripCompletedScreenState extends State<TripCompletedScreen> {
+  int _rating = 5;
+  final Set<String> _selectedHighlights = <String>{
+    'Zero Backtracking',
+    'Great Timing',
+  };
+
+  List<ActiveTripDayPlan> get _plans =>
+      (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
+          ? widget.dayPlans!
+          : _kFallbackCompletedPlans;
+
+  int get _totalStops => _plans.fold<int>(0, (acc, p) => acc + p.stops.length);
+
+  int get _visitedStops {
+    final map = widget.visitedMap;
+    if (map == null || map.isEmpty) return _totalStops;
+    int count = 0;
+    for (int d = 0; d < _plans.length; d++) {
+      for (final stop in _plans[d].stops) {
+        if (map['$d-${stop.id}'] == true) count++;
+      }
+    }
+    return count == 0 ? _totalStops : count;
+  }
+
+  double get _totalDistance =>
+      _plans.fold<double>(0, (acc, p) => acc + p.distKm);
+
+  void _handleBack() {
+    if (widget.onBack != null) {
+      widget.onBack!();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    return Scaffold(
+      backgroundColor: FuntaColors.surface,
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              // Sticky Header
+              Container(
+                decoration: BoxDecoration(
+                  color: FuntaColors.surface.withValues(alpha: 0.95),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: _handleBack,
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            size: 22,
+                            color: FuntaColors.onSurface,
+                          ),
+                          tooltip: 'Back to Active Trip',
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              const Text(
+                                'Trip Completed',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: FuntaColors.onSurface,
+                                ),
+                              ),
+                              Text(
+                                '${widget.tripName} · Recap',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: FuntaColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: widget.onMyTrips ?? _handleBack,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: FuntaColors.onSurface,
+                          ),
+                          tooltip: 'Close trip recap',
+                          style: IconButton.styleFrom(
+                            backgroundColor: FuntaColors.surfaceContainerLow,
+                            minimumSize: const Size(40, 40),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Main Content
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 110 + bottomInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Celebration Hero Card
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: FuntaColors.primary,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x14202033),
+                              blurRadius: 32,
+                              offset: Offset(0, 12),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: const BoxDecoration(
+                                color: FuntaColors.tertiaryFixed,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(0x14202033),
+                                    blurRadius: 20,
+                                    offset: Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.emoji_events_rounded,
+                                size: 30,
+                                color: FuntaColors.onTertiaryFixed,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: FuntaColors.surfaceContainerLowest
+                                        .withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'Circular Route Complete',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.onPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: FuntaColors.tertiaryFixed,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 13,
+                                        color: FuntaColors.onTertiaryFixed,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Done',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: FuntaColors.onTertiaryFixed,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${widget.tripName} Complete!',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: FuntaColors.onPrimary,
+                                letterSpacing: -0.35,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Safe return to ${widget.hotel} with zero backtracking.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: FuntaColors.onPrimary
+                                    .withValues(alpha: 0.9),
+                                height: 1.38,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 2x2 Trip Stats Grid
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStatCard(
+                              icon: Icons.calendar_month_rounded,
+                              iconColor: FuntaColors.primary,
+                              value: '${_plans.length} Days',
+                              label: 'Multi-Day Loop',
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildStatCard(
+                              icon: Icons.where_to_vote_rounded,
+                              iconColor: FuntaColors.primary,
+                              value: '$_visitedStops / $_totalStops',
+                              label: 'Stops Visited',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStatCard(
+                              icon: Icons.route_rounded,
+                              iconColor: FuntaColors.primary,
+                              value: '${_totalDistance.toStringAsFixed(1)} km',
+                              label: 'Total Distance',
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildStatCard(
+                              icon: Icons.bolt_rounded,
+                              iconColor: FuntaColors.tertiaryContainer,
+                              value: '1h 52m',
+                              label: 'Transit Time Saved',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Day-by-Day Recap Header
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Day-by-Day Recap',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: FuntaColors.onSurface,
+                              ),
+                            ),
+                            Text(
+                              'Saved to History',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: FuntaColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      for (int i = 0; i < _plans.length; i++) ...[
+                        _buildRecapDayCard(_plans[i]),
+                        if (i != _plans.length - 1) const SizedBox(height: 10),
+                      ],
+                      const SizedBox(height: 20),
+
+                      // Quick Trip Rating & Highlights
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: FuntaColors.outlineVariant
+                                .withValues(alpha: 0.2),
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0F202033),
+                              blurRadius: 24,
+                              offset: Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Rate This Curated Route',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: FuntaColors.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  '$_rating / 5 Stars',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: FuntaColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                for (int star = 1; star <= 5; star++)
+                                  IconButton(
+                                    onPressed: () =>
+                                        setState(() => _rating = star),
+                                    padding: const EdgeInsets.all(6),
+                                    constraints: const BoxConstraints(),
+                                    icon: Icon(
+                                      star <= _rating
+                                          ? Icons.star_rounded
+                                          : Icons.star_outline_rounded,
+                                      size: 28,
+                                      color: star <= _rating
+                                          ? FuntaColors.tertiaryFixedDim
+                                          : FuntaColors.outlineVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: _kHighlightOptions.map((label) {
+                                final active =
+                                    _selectedHighlights.contains(label);
+                                return GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      if (active) {
+                                        _selectedHighlights.remove(label);
+                                      } else {
+                                        _selectedHighlights.add(label);
+                                      }
+                                    });
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: active
+                                          ? FuntaColors.primary
+                                          : FuntaColors.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: active
+                                            ? FuntaColors.onPrimary
+                                            : FuntaColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Sticky Bottom Action Bar
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
+              decoration: BoxDecoration(
+                color: FuntaColors.surface.withValues(alpha: 0.95),
+                border: Border(
+                  top: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Material(
+                    color: FuntaColors.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      onTap: widget.onMyTrips ?? _handleBack,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: FuntaColors.outlineVariant
+                                .withValues(alpha: 0.5),
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0F202033),
+                              blurRadius: 24,
+                              offset: Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.luggage_rounded,
+                              size: 18,
+                              color: FuntaColors.primary,
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'My Trips',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: FuntaColors.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: widget.onPlanNextTrip ?? widget.onMyTrips,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: FuntaColors.primaryContainer,
+                        foregroundColor: FuntaColors.onPrimaryContainer,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        shape: const StadiumBorder(),
+                        elevation: 4,
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Plan Next Trip',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Icon(Icons.add_circle_rounded, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required IconData icon,
+    required Color iconColor,
+    required String value,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F202033),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: iconColor),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: FuntaColors.onSurface,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecapDayCard(ActiveTripDayPlan plan) {
+    final stops = plan.stops;
+    final stackWidth = stops.isEmpty ? 36.0 : 36.0 + (stops.length - 1) * 26.0;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F202033),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Day ${plan.day} · ${plan.theme}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: FuntaColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${stops.length} stops · ${plan.distKm} km',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: stackWidth,
+            height: 36,
+            child: Stack(
+              children: [
+                for (int i = 0; i < stops.length; i++)
+                  Positioned(
+                    left: i * 26.0,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: FuntaColors.surfaceContainerLowest,
+                          width: 2,
+                        ),
+                        color: FuntaColors.surfaceContainer,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          stops[i].imageAsset,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.place_rounded,
+                            size: 16,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

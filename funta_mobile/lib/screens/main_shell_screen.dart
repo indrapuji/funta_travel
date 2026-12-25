@@ -55,6 +55,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   String _exploreLocation = funtaDefaultLocations.first;
   String _exploreCategory = 'All';
   bool _preloadedCatalog = false;
+  bool _hasUserTrips = false;
 
   @override
   void initState() {
@@ -317,6 +318,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
         ),
         onOpenMyTripsTab: () => _switchToTab('trips'),
         onOpenProfileTab: () => _switchToTab('profile'),
+        onHasTripsChanged: (hasTrips) {
+          if (_hasUserTrips != hasTrips) {
+            setState(() => _hasUserTrips = hasTrips);
+          }
+        },
       );
     }
 
@@ -366,7 +372,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 }
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const PlanFirstTripScreen(),
+                    builder: (_) =>
+                        PlanFirstTripScreen(isFirstTrip: !_hasUserTrips),
                   ),
                 );
               },
