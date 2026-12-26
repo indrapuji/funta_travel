@@ -328,44 +328,313 @@ String _formatIdrAmount(int amount) {
   return 'Rp $buf';
 }
 
-bool _isPublicTransitMode(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') ||
-      m.contains('walk') ||
-      m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('drive') ||
-      m.contains('ride') ||
-      m.contains('taxi') ||
-      m.contains('cycl')) {
-    return false;
-  }
-  return true;
-}
+enum _ItineraryTransportKey { driving, transit, cycling, walking }
 
-IconData _modeTransportIcon(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') || m.contains('drive') || m.contains('rental')) {
-    return Icons.directions_car_rounded;
+_ItineraryTransportKey _resolveItineraryTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') ||
+      m.contains('foot') ||
+      m.contains('jalan') ||
+      m.contains('pedestrian')) {
+    return _ItineraryTransportKey.walking;
   }
-  if (m.contains('ride') ||
+  if (m.contains('cycl') ||
+      m.contains('bike') ||
+      m.contains('bicycle') ||
+      m.contains('sepeda')) {
+    return _ItineraryTransportKey.cycling;
+  }
+  if (m.contains('transit') ||
+      m.contains('public') ||
+      m.contains('mrt') ||
+      m.contains('transjakarta') ||
+      m.contains('bus') ||
+      m.contains('train') ||
+      m.contains('rail') ||
+      m.contains('krl') ||
+      m.contains('lrt') ||
+      m.contains('commuter') ||
+      m.contains('shuttle')) {
+    return _ItineraryTransportKey.transit;
+  }
+  if (m.contains('driv') ||
+      RegExp(r'\bcar\b').hasMatch(m) ||
+      m.contains('rental') ||
+      m.contains('mobil') ||
       m.contains('taxi') ||
       m.contains('grab') ||
-      m.contains('gojek')) {
-    return Icons.local_taxi_rounded;
+      m.contains('gojek') ||
+      m.contains('ride')) {
+    return _ItineraryTransportKey.driving;
   }
-  if (m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('cycle')) {
-    return Icons.two_wheeler_rounded;
-  }
-  if (m.contains('walk') || m.contains('foot')) {
-    return Icons.directions_walk_rounded;
-  }
-  return Icons.directions_transit_rounded;
+  return _ItineraryTransportKey.transit;
 }
+
+class _SingleDayModeLegGuide {
+  final String title;
+  final String subtitle;
+  final String price;
+  final int priceAmount;
+  final int minutes;
+  final bool isWalk;
+
+  const _SingleDayModeLegGuide({
+    required this.title,
+    required this.subtitle,
+    required this.price,
+    required this.priceAmount,
+    required this.minutes,
+    this.isWalk = false,
+  });
+}
+
+const Map<String, _SingleDayModeLegGuide> _kDrivingLegGuides = {
+  'monas': _SingleDayModeLegGuide(
+    title: 'Via Jl. M. H. Thamrin',
+    subtitle: 'Park at IRTI Monas',
+    price: 'Rp 10.000',
+    priceAmount: 10000,
+    minutes: 9,
+  ),
+  'istiqlal': _SingleDayModeLegGuide(
+    title: 'Via Jl. Medan Merdeka',
+    subtitle: 'Istiqlal East Gate Parking',
+    price: 'Rp 10.000',
+    priceAmount: 10000,
+    minutes: 15,
+  ),
+  'cathedral': _SingleDayModeLegGuide(
+    title: 'Cross Jl. Katedral',
+    subtitle: 'Cathedral Courtyard Parking',
+    price: 'Rp 5.000',
+    priceAmount: 5000,
+    minutes: 9,
+  ),
+  'grand-indo': _SingleDayModeLegGuide(
+    title: 'Via Jl. Medan Merdeka',
+    subtitle: 'Grand Indonesia B1 / Valet',
+    price: 'Rp 15.000',
+    priceAmount: 15000,
+    minutes: 13,
+  ),
+  'return': _SingleDayModeLegGuide(
+    title: 'Via Jl. M. H. Thamrin',
+    subtitle: 'Hotel Basement Parking',
+    price: 'Included',
+    priceAmount: 0,
+    minutes: 13,
+  ),
+};
+
+const Map<String, _SingleDayModeLegGuide> _kCyclingLegGuides = {
+  'monas': _SingleDayModeLegGuide(
+    title: 'Thamrin Protected Bike Lane',
+    subtitle: 'Bike racks at Monas North Gate · Flat +4m',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 10,
+  ),
+  'istiqlal': _SingleDayModeLegGuide(
+    title: 'Medan Merdeka Bike Path',
+    subtitle: 'Shaded lane · Lock near Istiqlal Gate',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 13,
+  ),
+  'cathedral': _SingleDayModeLegGuide(
+    title: 'Jl. Katedral Bike Lane',
+    subtitle: '2 min roll across · Courtyard bike stand',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 10,
+  ),
+  'grand-indo': _SingleDayModeLegGuide(
+    title: 'Sudirman–Thamrin Bike Lane',
+    subtitle: 'East Mall lobby bike parking & water refill',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 13,
+  ),
+  'return': _SingleDayModeLegGuide(
+    title: 'Thamrin Protected Bike Lane',
+    subtitle: 'Return to hotel lobby bike storage',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 12,
+  ),
+};
+
+const Map<String, _SingleDayModeLegGuide> _kWalkingLegGuides = {
+  'monas': _SingleDayModeLegGuide(
+    title: 'Thamrin Shaded Sidewalk',
+    subtitle: '~2,400 steps · Wide pedestrian boulevard',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 22,
+    isWalk: true,
+  ),
+  'istiqlal': _SingleDayModeLegGuide(
+    title: 'Merdeka Timur Walk',
+    subtitle: '~2,800 steps · Shaded park crossing',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 30,
+    isWalk: true,
+  ),
+  'cathedral': _SingleDayModeLegGuide(
+    title: 'Tunnel of Friendship',
+    subtitle: '~350 steps · Air-conditioned underpass',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 4,
+    isWalk: true,
+  ),
+  'grand-indo': _SingleDayModeLegGuide(
+    title: 'Thamrin Skybridge Walk',
+    subtitle: '~3,200 steps · Covered pedestrian bridges',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 30,
+    isWalk: true,
+  ),
+  'return': _SingleDayModeLegGuide(
+    title: 'Bundaran HI Promenade',
+    subtitle: '~1,600 steps · Return to hotel lobby',
+    price: 'Free',
+    priceAmount: 0,
+    minutes: 18,
+    isWalk: true,
+  ),
+};
+
+bool _isPublicTransitMode(String mode) =>
+    _resolveItineraryTransport(mode) == _ItineraryTransportKey.transit;
+
+IconData _modeTransportIcon(String mode) {
+  switch (_resolveItineraryTransport(mode)) {
+    case _ItineraryTransportKey.driving:
+      return Icons.directions_car_rounded;
+    case _ItineraryTransportKey.cycling:
+      return Icons.directions_bike_rounded;
+    case _ItineraryTransportKey.walking:
+      return Icons.directions_walk_rounded;
+    case _ItineraryTransportKey.transit:
+      return Icons.directions_transit_rounded;
+  }
+}
+
+class _ItineraryModeMeta {
+  final _ItineraryTransportKey key;
+  final String displayLabel;
+  final String headerTitle;
+  final String headerSubtitleSuffix;
+  final IconData heroBadgeIcon;
+  final String heroBadgeLabel;
+  final String heroStopsSubtitle;
+  final String heroTravelLabel;
+  final double baseDistKm;
+  final double distPerStopKm;
+  final int heroTravelBaseMin;
+  final int heroTravelPerStopMin;
+  final String costSubtitle;
+  final IconData costTileIcon;
+  final String costTileLabel;
+  final String readyLabel;
+
+  const _ItineraryModeMeta({
+    required this.key,
+    required this.displayLabel,
+    required this.headerTitle,
+    required this.headerSubtitleSuffix,
+    required this.heroBadgeIcon,
+    required this.heroBadgeLabel,
+    required this.heroStopsSubtitle,
+    required this.heroTravelLabel,
+    required this.baseDistKm,
+    required this.distPerStopKm,
+    required this.heroTravelBaseMin,
+    required this.heroTravelPerStopMin,
+    required this.costSubtitle,
+    required this.costTileIcon,
+    required this.costTileLabel,
+    required this.readyLabel,
+  });
+}
+
+const Map<_ItineraryTransportKey, _ItineraryModeMeta> _kItineraryModeMeta = {
+  _ItineraryTransportKey.driving: _ItineraryModeMeta(
+    key: _ItineraryTransportKey.driving,
+    displayLabel: 'Driving',
+    headerTitle: 'Your 1-Day Custom Trip',
+    headerSubtitleSuffix: 'Driving',
+    heroBadgeIcon: Icons.directions_car_rounded,
+    heroBadgeLabel: 'Driving 1-Day Loop',
+    heroStopsSubtitle: 'Custom Route',
+    heroTravelLabel: 'Est. Travel',
+    baseDistKm: 4.8,
+    distPerStopKm: 2.4,
+    heroTravelBaseMin: 11,
+    heroTravelPerStopMin: 7,
+    costSubtitle: 'Entry tickets + est. parking',
+    costTileIcon: Icons.local_parking_rounded,
+    costTileLabel: 'Parking',
+    readyLabel: 'Ready to go',
+  ),
+  _ItineraryTransportKey.transit: _ItineraryModeMeta(
+    key: _ItineraryTransportKey.transit,
+    displayLabel: 'Transit',
+    headerTitle: 'Your 1-Day Transit Trip',
+    headerSubtitleSuffix: '1 Day',
+    heroBadgeIcon: Icons.verified_rounded,
+    heroBadgeLabel: 'Transit 1-Day Loop',
+    heroStopsSubtitle: 'Transit Route',
+    heroTravelLabel: 'Est. Travel',
+    baseDistKm: 4.8,
+    distPerStopKm: 2.4,
+    heroTravelBaseMin: 18,
+    heroTravelPerStopMin: 7,
+    costSubtitle: 'Entry tickets + public transit',
+    costTileIcon: Icons.directions_transit_rounded,
+    costTileLabel: 'Transit',
+    readyLabel: 'Ready to go',
+  ),
+  _ItineraryTransportKey.cycling: _ItineraryModeMeta(
+    key: _ItineraryTransportKey.cycling,
+    displayLabel: 'Cycling',
+    headerTitle: 'Your 1-Day Custom Trip',
+    headerSubtitleSuffix: 'Cycling',
+    heroBadgeIcon: Icons.directions_bike_rounded,
+    heroBadgeLabel: 'Cycling 1-Day Loop',
+    heroStopsSubtitle: 'Custom Route',
+    heroTravelLabel: 'Est. Ride',
+    baseDistKm: 4.4,
+    distPerStopKm: 2.2,
+    heroTravelBaseMin: 16,
+    heroTravelPerStopMin: 9,
+    costSubtitle: 'Entry tickets · Rp 0 cycling',
+    costTileIcon: Icons.directions_bike_rounded,
+    costTileLabel: 'Cycling',
+    readyLabel: 'Ready to ride',
+  ),
+  _ItineraryTransportKey.walking: _ItineraryModeMeta(
+    key: _ItineraryTransportKey.walking,
+    displayLabel: 'Walking',
+    headerTitle: 'Your 1-Day Custom Trip',
+    headerSubtitleSuffix: 'Walking',
+    heroBadgeIcon: Icons.directions_walk_rounded,
+    heroBadgeLabel: 'Walking 1-Day Loop',
+    heroStopsSubtitle: 'Custom Route',
+    heroTravelLabel: 'Est. Walk',
+    baseDistKm: 2.4,
+    distPerStopKm: 1.8,
+    heroTravelBaseMin: 15,
+    heroTravelPerStopMin: 25,
+    costSubtitle: 'Entry tickets · Rp 0 walking',
+    costTileIcon: Icons.directions_walk_rounded,
+    costTileLabel: 'Walking',
+    readyLabel: 'Ready to walk',
+  ),
+};
 
 class SingleDayItineraryResultScreen extends StatefulWidget {
   final SingleDayTripDraft draft;
@@ -403,14 +672,85 @@ class _SingleDayItineraryResultScreenState
         : kSingleDayJakartaCatalog.take(4).toList();
   }
 
-  double get _totalDistKm => 4.8 + _stops.length * 2.4;
+  @override
+  void didUpdateWidget(covariant SingleDayItineraryResultScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.draft != widget.draft ||
+        oldWidget.selectedStops != widget.selectedStops) {
+      setState(() {
+        _draft = widget.draft;
+        _stops =
+            (widget.selectedStops != null && widget.selectedStops!.isNotEmpty)
+                ? List<SingleDayDestinationItem>.from(widget.selectedStops!)
+                : kSingleDayJakartaCatalog.take(4).toList();
+      });
+    }
+  }
 
-  int get _totalTransitMin => 18 + _stops.length * 7;
+  int _legMinutesForIndex(int index) {
+    if (_modeKey == _ItineraryTransportKey.transit) {
+      return 10 + (index % 2) * 5;
+    }
+    return _nonTransitGuideForStop(_stops[index].id).minutes;
+  }
+
+  _ItineraryTransportKey get _modeKey =>
+      _resolveItineraryTransport(_draft.transport);
+
+  _ItineraryModeMeta get _modeMeta => _kItineraryModeMeta[_modeKey]!;
+
+  double get _totalDistKm =>
+      _modeMeta.baseDistKm + _stops.length * _modeMeta.distPerStopKm;
+
+  int get _totalTransitMin =>
+      _modeMeta.heroTravelBaseMin +
+      _stops.length * _modeMeta.heroTravelPerStopMin;
 
   int get _departStartMin =>
       _draft.departureTime.hour * 60 + _draft.departureTime.minute;
 
   String get _departStr => _fmtTimeMin(_departStartMin);
+
+  _SingleDayModeLegGuide _nonTransitGuideForStop(String stopId) {
+    switch (_modeKey) {
+      case _ItineraryTransportKey.driving:
+        return _kDrivingLegGuides[stopId] ??
+            const _SingleDayModeLegGuide(
+              title: 'City Arterial Route',
+              subtitle: 'Designated stop parking',
+              price: 'Rp 10.000',
+              priceAmount: 10000,
+              minutes: 12,
+            );
+      case _ItineraryTransportKey.cycling:
+        return _kCyclingLegGuides[stopId] ??
+            const _SingleDayModeLegGuide(
+              title: 'Protected Bike Lane',
+              subtitle: 'Secure bike rack at stop',
+              price: 'Free',
+              priceAmount: 0,
+              minutes: 11,
+            );
+      case _ItineraryTransportKey.walking:
+        return _kWalkingLegGuides[stopId] ??
+            const _SingleDayModeLegGuide(
+              title: 'Shaded Pedestrian Walk',
+              subtitle: '~1,800 steps · Sidewalk route',
+              price: 'Free',
+              priceAmount: 0,
+              minutes: 18,
+              isWalk: true,
+            );
+      case _ItineraryTransportKey.transit:
+        return const _SingleDayModeLegGuide(
+          title: 'TransJakarta / MRT',
+          subtitle: 'Direct transit link',
+          price: 'Rp 3.500',
+          priceAmount: 3500,
+          minutes: 12,
+        );
+    }
+  }
 
   ({int tickets, int transit}) _calcCostBreakdown() {
     int tickets = 0;
@@ -418,11 +758,19 @@ class _SingleDayItineraryResultScreenState
     for (final s in _stops) {
       final det = _kSingleStopDetails[s.id];
       tickets += _parseIdrAmount(det?.fee ?? s.fee);
-      final guide = _kSinglePublicTransitGuides[s.id] ??
-          _kSinglePublicTransitGuides['return']!;
-      transit += _parseIdrAmount(guide.price);
+      if (_modeKey == _ItineraryTransportKey.transit) {
+        final guide = _kSinglePublicTransitGuides[s.id] ??
+            _kSinglePublicTransitGuides['return']!;
+        transit += _parseIdrAmount(guide.price);
+      } else {
+        transit += _nonTransitGuideForStop(s.id).priceAmount;
+      }
     }
-    transit += _parseIdrAmount(_kSinglePublicTransitGuides['return']!.price);
+    if (_modeKey == _ItineraryTransportKey.transit) {
+      transit += _parseIdrAmount(_kSinglePublicTransitGuides['return']!.price);
+    } else {
+      transit += _nonTransitGuideForStop('return').priceAmount;
+    }
     return (tickets: tickets, transit: transit);
   }
 
@@ -431,9 +779,14 @@ class _SingleDayItineraryResultScreenState
     final result = <SingleDayStopItem>[];
     for (int i = 0; i < _stops.length; i++) {
       final s = _stops[i];
-      final legMin = 10 + (i % 2) * 5;
+      final legMin = _legMinutesForIndex(i);
       final legKm = (1.8 + (i % 3) * 0.9).toStringAsFixed(1);
-      curMin += legMin;
+      if (_modeKey == _ItineraryTransportKey.driving ||
+          _modeKey == _ItineraryTransportKey.transit) {
+        curMin += (i == 0 || i == 2) ? 10 : 15;
+      } else {
+        curMin += legMin;
+      }
       final arr = curMin;
       final dep = curMin + s.durationMin;
       curMin = dep;
@@ -443,6 +796,7 @@ class _SingleDayItineraryResultScreenState
       result.add(
         SingleDayStopItem(
           id: s.id,
+          guideKey: s.id,
           name: s.name,
           area: det?.area ?? s.address,
           time: '${_fmtTimeMin(arr)} – ${_fmtTimeMin(dep)}',
@@ -922,22 +1276,28 @@ class _SingleDayItineraryResultScreenState
   @override
   Widget build(BuildContext context) {
     final cost = _calcCostBreakdown();
-    final transportBadge =
-        _draft.transport.replaceAll('Public Transportation', 'Transit');
 
     int curMin = _departStartMin;
     final legMins = <int>[];
     final stopWindows = <String>[];
     for (int i = 0; i < _stops.length; i++) {
-      final leg = 10 + (i % 2) * 5;
+      final leg = _legMinutesForIndex(i);
       legMins.add(leg);
-      curMin += leg;
+      if (_modeKey == _ItineraryTransportKey.driving ||
+          _modeKey == _ItineraryTransportKey.transit) {
+        curMin += (i == 0 || i == 2) ? 10 : 15;
+      } else {
+        curMin += leg;
+      }
       final arr = curMin;
       final dep = curMin + _stops[i].durationMin;
       curMin = dep;
       stopWindows.add('${_fmtTimeMin(arr)} – ${_fmtTimeMin(dep)}');
     }
-    final returnTimeStr = _fmtTimeMin(curMin + 15);
+    final returnLegMin = _modeKey == _ItineraryTransportKey.transit
+        ? 15
+        : _nonTransitGuideForStop('return').minutes;
+    final returnTimeStr = _fmtTimeMin(curMin + returnLegMin);
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -992,12 +1352,12 @@ class _SingleDayItineraryResultScreenState
                                         horizontal: 6),
                                     child: Column(
                                       children: [
-                                        const Text(
-                                          'Your 1-Day Custom Trip',
+                                        Text(
+                                          _modeMeta.headerTitle,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             fontSize: 16,
                                             height: 1.3,
                                             fontWeight: FontWeight.w700,
@@ -1005,7 +1365,7 @@ class _SingleDayItineraryResultScreenState
                                           ),
                                         ),
                                         Text(
-                                          '${_draft.tripName} · 1 Day',
+                                          '${_draft.tripName} · ${_modeMeta.headerSubtitleSuffix}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           textAlign: TextAlign.center,
@@ -1067,12 +1427,13 @@ class _SingleDayItineraryResultScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _buildHeroCard(transportBadge),
+                          _buildHeroCard(_modeMeta.displayLabel),
                           const SizedBox(height: 16),
                           _buildCostSummaryCard(cost),
                           const SizedBox(height: 20),
                           _buildTimelineSection(
                             legMins: legMins,
+                            returnLegMin: returnLegMin,
                             stopWindows: stopWindows,
                             returnTimeStr: returnTimeStr,
                           ),
@@ -1128,18 +1489,18 @@ class _SingleDayItineraryResultScreenState
                   color: FuntaColors.surfaceContainerLowest,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.verified_rounded,
+                      _modeMeta.heroBadgeIcon,
                       size: 14,
                       color: FuntaColors.primary,
                     ),
-                    SizedBox(width: 5),
+                    const SizedBox(width: 5),
                     Text(
-                      'Custom 1-Day Loop',
-                      style: TextStyle(
+                      _modeMeta.heroBadgeLabel,
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: FuntaColors.primary,
@@ -1204,7 +1565,10 @@ class _SingleDayItineraryResultScreenState
           Row(
             children: [
               Expanded(
-                child: _heroStatTile('${_stops.length} Stops', 'Custom Route'),
+                child: _heroStatTile(
+                  '${_stops.length} Stops',
+                  _modeMeta.heroStopsSubtitle,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1215,7 +1579,7 @@ class _SingleDayItineraryResultScreenState
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _heroStatTile(transitValue, 'Est. Travel'),
+                child: _heroStatTile(transitValue, _modeMeta.heroTravelLabel),
               ),
             ],
           ),
@@ -1261,10 +1625,7 @@ class _SingleDayItineraryResultScreenState
   }
 
   Widget _buildCostSummaryCard(({int tickets, int transit}) cost) {
-    final isPublic = _isPublicTransitMode(_draft.transport);
-    final subtitle = isPublic
-        ? 'Entry tickets + public transit'
-        : 'Entry tickets + est. ${_draft.transport.toLowerCase()} transit';
+    final subtitle = _modeMeta.costSubtitle;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1366,8 +1727,8 @@ class _SingleDayItineraryResultScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _costMiniTile(
-                  icon: Icons.directions_transit_rounded,
-                  label: isPublic ? 'Transit' : 'Est. Transit',
+                  icon: _modeMeta.costTileIcon,
+                  label: _modeMeta.costTileLabel,
                   amount: _formatIdrAmount(cost.transit),
                 ),
               ),
@@ -1430,6 +1791,7 @@ class _SingleDayItineraryResultScreenState
 
   Widget _buildTimelineSection({
     required List<int> legMins,
+    required int returnLegMin,
     required List<String> stopWindows,
     required String returnTimeStr,
   }) {
@@ -1501,6 +1863,7 @@ class _SingleDayItineraryResultScreenState
             timeText: '${legMins[i]} min',
             guide: _kSinglePublicTransitGuides[_stops[i].id] ??
                 _kSinglePublicTransitGuides['return']!,
+            modeGuide: _nonTransitGuideForStop(_stops[i].id),
           ),
           const SizedBox(height: 10),
           _buildStopCard(
@@ -1514,8 +1877,9 @@ class _SingleDayItineraryResultScreenState
         const SizedBox(height: 10),
         _buildTransitConnector(
           labelText: 'Stop ${_stops.length} → Return',
-          timeText: '15 min',
+          timeText: '$returnLegMin min',
           guide: _kSinglePublicTransitGuides['return']!,
+          modeGuide: _nonTransitGuideForStop('return'),
         ),
         const SizedBox(height: 10),
         _buildAnchorCard(
@@ -1655,10 +2019,16 @@ class _SingleDayItineraryResultScreenState
     required String labelText,
     required String timeText,
     required _SingleDayTransitGuide guide,
+    required _SingleDayModeLegGuide modeGuide,
   }) {
     final mode = _draft.transport;
-    final icon = _modeTransportIcon(mode);
     final showPublic = _isPublicTransitMode(mode);
+    final isWalkTransitLeg = showPublic &&
+        guide.how != null &&
+        guide.how!.toLowerCase().startsWith('walk');
+    final icon = (isWalkTransitLeg || modeGuide.isWalk)
+        ? Icons.directions_walk_rounded
+        : _modeTransportIcon(mode);
 
     Widget content;
     if (showPublic && guide.rides != null && guide.rides!.length > 1) {
@@ -1887,33 +2257,55 @@ class _SingleDayItineraryResultScreenState
       );
     } else {
       content = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: FuntaColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
           ),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                '$labelText · $mode',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onSurface,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$labelText · ${modeGuide.title}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: FuntaColors.primary,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 6),
+                _miniBadge(
+                  modeGuide.price,
+                  FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                  FuntaColors.onTertiaryFixed,
+                ),
+                const SizedBox(width: 4),
+                _miniBadge(
+                  timeText,
+                  FuntaColors.primaryFixed,
+                  FuntaColors.onPrimaryFixedVariant,
+                ),
+              ],
             ),
-            const SizedBox(width: 6),
-            _miniBadge(
-              timeText,
-              FuntaColors.primaryFixed,
-              FuntaColors.onPrimaryFixedVariant,
+            const SizedBox(height: 3),
+            Text(
+              modeGuide.subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: FuntaColors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -2291,7 +2683,7 @@ class _SingleDayItineraryResultScreenState
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            _isSaved ? 'Saved' : 'Ready to go',
+                            _isSaved ? 'Saved' : _modeMeta.readyLabel,
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

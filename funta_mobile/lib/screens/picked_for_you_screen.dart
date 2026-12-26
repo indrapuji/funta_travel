@@ -515,48 +515,208 @@ const Map<String, Offset> _kCuratedCoords = {
   'scbd-alt': Offset(172, 262),
 };
 
-bool _isPublicTransport(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') ||
-      m.contains('walk') ||
-      m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('drive') ||
-      m.contains('ride') ||
-      m.contains('taxi')) {
-    return false;
-  }
-  return true;
+enum _PickedTransportKey { transit, driving, cycling, walking }
+
+class _PickedTransportMeta {
+  final _PickedTransportKey key;
+  final String headerLabel;
+  final String footerLabel;
+  final String shortLabel;
+  final String costSubtitle;
+  final IconData costTileIcon;
+  final String costTileLabel;
+  final IconData connectorIcon;
+
+  const _PickedTransportMeta({
+    required this.key,
+    required this.headerLabel,
+    required this.footerLabel,
+    required this.shortLabel,
+    required this.costSubtitle,
+    required this.costTileIcon,
+    required this.costTileLabel,
+    required this.connectorIcon,
+  });
 }
 
-IconData _getTransportIcon(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') || m.contains('drive') || m.contains('rental')) {
-    return Icons.directions_car_rounded;
+const Map<_PickedTransportKey, _PickedTransportMeta> _kPickedTransportMeta = {
+  _PickedTransportKey.transit: _PickedTransportMeta(
+    key: _PickedTransportKey.transit,
+    headerLabel: 'Transit',
+    footerLabel: 'Public Transportation',
+    shortLabel: 'Transit',
+    costSubtitle: 'Entry tickets + public transit',
+    costTileIcon: Icons.directions_transit_rounded,
+    costTileLabel: 'Public Transit',
+    connectorIcon: Icons.directions_transit_rounded,
+  ),
+  _PickedTransportKey.driving: _PickedTransportMeta(
+    key: _PickedTransportKey.driving,
+    headerLabel: 'Drive',
+    footerLabel: 'Private Car',
+    shortLabel: 'Driving',
+    costSubtitle: 'Entry tickets + est. parking',
+    costTileIcon: Icons.local_parking_rounded,
+    costTileLabel: 'Parking',
+    connectorIcon: Icons.directions_car_rounded,
+  ),
+  _PickedTransportKey.cycling: _PickedTransportMeta(
+    key: _PickedTransportKey.cycling,
+    headerLabel: 'Cycling',
+    footerLabel: 'Cycling',
+    shortLabel: 'Cycling',
+    costSubtitle: 'Entry tickets · Rp 0 cycling',
+    costTileIcon: Icons.directions_bike_rounded,
+    costTileLabel: 'Cycling',
+    connectorIcon: Icons.directions_bike_rounded,
+  ),
+  _PickedTransportKey.walking: _PickedTransportMeta(
+    key: _PickedTransportKey.walking,
+    headerLabel: 'Walking',
+    footerLabel: 'Walking',
+    shortLabel: 'Walking',
+    costSubtitle: 'Entry tickets · Rp 0 walking',
+    costTileIcon: Icons.directions_walk_rounded,
+    costTileLabel: 'Walking',
+    connectorIcon: Icons.directions_walk_rounded,
+  ),
+};
+
+class _DrivingLegGuide {
+  final String via;
+  final String parking;
+  final String price;
+  final int minutes;
+
+  const _DrivingLegGuide({
+    required this.via,
+    required this.parking,
+    required this.price,
+    required this.minutes,
+  });
+}
+
+const Map<String, _DrivingLegGuide> _kSingleDayDrivingGuides = {
+  'monas': _DrivingLegGuide(
+    via: 'Via Jl. M. H. Thamrin',
+    parking: 'Park at IRTI Monas',
+    price: 'Rp 10.000',
+    minutes: 9,
+  ),
+  'monas-alt': _DrivingLegGuide(
+    via: 'Via Jl. Medan Merdeka Barat',
+    parking: 'Museum Nasional Parking Lot',
+    price: 'Rp 10.000',
+    minutes: 9,
+  ),
+  'istiqlal': _DrivingLegGuide(
+    via: 'Via Jl. Medan Merdeka',
+    parking: 'Istiqlal North Gate Parking',
+    price: 'Rp 10.000',
+    minutes: 7,
+  ),
+  'istiqlal-alt': _DrivingLegGuide(
+    via: 'Via Jl. Pejambon',
+    parking: 'Lapangan Banteng Parking',
+    price: 'Rp 10.000',
+    minutes: 8,
+  ),
+  'kota-tua': _DrivingLegGuide(
+    via: 'Via Jl. Gajah Mada',
+    parking: 'Fatahillah Public Lot',
+    price: 'Rp 10.000',
+    minutes: 15,
+  ),
+  'kota-tua-alt': _DrivingLegGuide(
+    via: 'Via Jl. Hayam Wuruk',
+    parking: 'Glodok Chinatown Parking',
+    price: 'Rp 10.000',
+    minutes: 14,
+  ),
+  'grand-indo': _DrivingLegGuide(
+    via: 'Via Jl. M. H. Thamrin',
+    parking: 'Grand Indonesia B1 / Valet',
+    price: 'Rp 15.000',
+    minutes: 17,
+  ),
+  'grand-indo-alt': _DrivingLegGuide(
+    via: 'Via Jl. Jend. Sudirman',
+    parking: 'Ashta District 8 Basement',
+    price: 'Rp 15.000',
+    minutes: 19,
+  ),
+  'return': _DrivingLegGuide(
+    via: 'Via Jl. M. H. Thamrin',
+    parking: 'Hotel Basement Parking',
+    price: 'Included',
+    minutes: 13,
+  ),
+};
+
+_PickedTransportKey _resolvePickedTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') ||
+      m.contains('foot') ||
+      m.contains('jalan') ||
+      m.contains('pedestrian')) {
+    return _PickedTransportKey.walking;
   }
-  if (m.contains('ride') ||
+  if (m.contains('cycl') ||
+      m.contains('bike') ||
+      m.contains('bicycle') ||
+      m.contains('sepeda')) {
+    return _PickedTransportKey.cycling;
+  }
+  if (m.contains('transit') ||
+      m.contains('public') ||
+      m.contains('mrt') ||
+      m.contains('transjakarta') ||
+      m.contains('bus') ||
+      m.contains('train') ||
+      m.contains('rail') ||
+      m.contains('krl') ||
+      m.contains('lrt') ||
+      m.contains('commuter') ||
+      m.contains('shuttle')) {
+    return _PickedTransportKey.transit;
+  }
+  if (m.contains('driv') ||
+      RegExp(r'\bcar\b').hasMatch(m) ||
+      m.contains('rental') ||
+      m.contains('mobil') ||
+      m.contains('motor') ||
+      m.contains('scooter') ||
       m.contains('taxi') ||
       m.contains('grab') ||
-      m.contains('gojek')) {
-    return Icons.local_taxi_rounded;
+      m.contains('gojek') ||
+      m.contains('ride')) {
+    return _PickedTransportKey.driving;
   }
-  if (m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('cycle')) {
-    return Icons.two_wheeler_rounded;
-  }
-  if (m.contains('walk') || m.contains('foot')) {
-    return Icons.directions_walk_rounded;
-  }
-  return Icons.directions_transit_rounded;
+  return _PickedTransportKey.transit;
 }
 
-String _extractLegTime(String transitStr) {
+int _extractBaseLegMinutes(String transitStr) {
   final match =
-      RegExp(r'(\d+\s*min)', caseSensitive: false).firstMatch(transitStr);
-  return match?.group(1) ?? '12 min';
+      RegExp(r'(\d+)\s*min', caseSensitive: false).firstMatch(transitStr);
+  return int.tryParse(match?.group(1) ?? '') ?? 12;
+}
+
+String _legTimeForPickedMode({
+  required _PickedTransportKey modeKey,
+  required String detailKey,
+  required int baseMinutes,
+}) {
+  switch (modeKey) {
+    case _PickedTransportKey.driving:
+      final mapped = _kSingleDayDrivingGuides[detailKey]?.minutes;
+      return '${mapped ?? (baseMinutes * 0.85).round()} min';
+    case _PickedTransportKey.cycling:
+      return '${(baseMinutes * 1.35).round()} min';
+    case _PickedTransportKey.walking:
+      return '${(baseMinutes * 2.5).round()} min';
+    case _PickedTransportKey.transit:
+      return '$baseMinutes min';
+  }
 }
 
 int _parseRupiah(String? value) {
@@ -651,10 +811,25 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     return _kPublicTransitGuides[detailKey] ?? _kPublicTransitGuides['return']!;
   }
 
+  _PickedTransportKey get _modeKey => _resolvePickedTransport(widget.transport);
+
+  _PickedTransportMeta get _modeMeta => _kPickedTransportMeta[_modeKey]!;
+
+  _DrivingLegGuide _getDrivingGuide(String detailKey) {
+    return _kSingleDayDrivingGuides[detailKey] ??
+        const _DrivingLegGuide(
+          via: 'City Arterial Route',
+          parking: 'Designated Stop Parking',
+          price: 'Rp 10.000',
+          minutes: 12,
+        );
+  }
+
   ({int tickets, int transit, int total}) _calcDayCost(
     List<_CuratedStop> stops,
     int dayIdx,
   ) {
+    final modeKey = _modeKey;
     int tickets = 0;
     int transit = 0;
     for (final stop in stops) {
@@ -662,10 +837,16 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       final key = isSwapped ? '${stop.id}-alt' : stop.id;
       final detail = _kStopDetails[key];
       tickets += _parseRupiah(detail?.fee);
-      final guide = _getTransitGuide(key);
-      transit += _parseRupiah(guide.price);
+      if (modeKey == _PickedTransportKey.transit) {
+        final guide = _getTransitGuide(key);
+        transit += _parseRupiah(guide.price);
+      } else if (modeKey == _PickedTransportKey.driving) {
+        transit += _parseRupiah(_getDrivingGuide(key).price);
+      }
     }
-    transit += _parseRupiah(_kPublicTransitGuides['return']?.price);
+    if (modeKey == _PickedTransportKey.transit) {
+      transit += _parseRupiah(_kPublicTransitGuides['return']?.price);
+    }
     return (tickets: tickets, transit: transit, total: tickets + transit);
   }
 
@@ -1265,7 +1446,9 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     final dayPlan = _activeDayPlan;
     final dayCost = _calcDayCost(dayPlan.stops, _activeDayIdx);
     final grandTotal = _calcGrandTotalCost();
-    final showPublic = _isPublicTransport(widget.transport);
+    final modeMeta = _modeMeta;
+    final modeKey = modeMeta.key;
+    final showPublic = modeKey == _PickedTransportKey.transit;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -1316,7 +1499,9 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · Optimized',
+                                widget.isMulti
+                                    ? '${widget.tripName} · Optimized'
+                                    : '${widget.tripName} · ${modeMeta.headerLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1360,7 +1545,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       _buildCostSummaryCard(
                         dayCost: dayCost,
                         grandTotal: grandTotal,
-                        showPublic: showPublic,
+                        modeMeta: modeMeta,
                       ),
                       const SizedBox(height: 20),
 
@@ -1436,17 +1621,29 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       // Stops + Transit Connectors
                       for (int i = 0; i < dayPlan.stops.length; i++) ...[
                         const SizedBox(height: 10),
-                        _buildTransitConnector(
-                          labelText: i == 0
-                              ? 'Stay → Stop 1'
-                              : 'Stop $i → Stop ${i + 1}',
-                          timeText: _extractLegTime(dayPlan.stops[i].transit),
-                          guide: _getTransitGuide(
-                            _swappedKeys.contains(
-                                    '$_activeDayIdx-${dayPlan.stops[i].id}')
-                                ? '${dayPlan.stops[i].id}-alt'
-                                : dayPlan.stops[i].id,
-                          ),
+                        Builder(
+                          builder: (_) {
+                            final stop = dayPlan.stops[i];
+                            final detailKey = _swappedKeys
+                                    .contains('$_activeDayIdx-${stop.id}')
+                                ? '${stop.id}-alt'
+                                : stop.id;
+                            return _buildTransitConnector(
+                              labelText: i == 0
+                                  ? 'Stay → Stop 1'
+                                  : 'Stop $i → Stop ${i + 1}',
+                              timeText: _legTimeForPickedMode(
+                                modeKey: modeKey,
+                                detailKey: detailKey,
+                                baseMinutes:
+                                    _extractBaseLegMinutes(stop.transit),
+                              ),
+                              guide: _getTransitGuide(detailKey),
+                              drivingGuide: _getDrivingGuide(detailKey),
+                              modeMeta: modeMeta,
+                              showPublic: showPublic,
+                            );
+                          },
                         ),
                         const SizedBox(height: 10),
                         _buildStopCard(i, dayPlan.stops[i]),
@@ -1456,8 +1653,15 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       const SizedBox(height: 10),
                       _buildTransitConnector(
                         labelText: 'Stop ${dayPlan.stops.length} → Return',
-                        timeText: '15 min',
+                        timeText: _legTimeForPickedMode(
+                          modeKey: modeKey,
+                          detailKey: 'return',
+                          baseMinutes: 15,
+                        ),
                         guide: _kPublicTransitGuides['return']!,
+                        drivingGuide: _getDrivingGuide('return'),
+                        modeMeta: modeMeta,
+                        showPublic: showPublic,
                       ),
                       const SizedBox(height: 10),
 
@@ -1493,7 +1697,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${dayPlan.stops.length} stops · ${dayPlan.distance} · ${widget.transport}',
+                          '${dayPlan.stops.length} stops · ${dayPlan.distance} · ${widget.isMulti ? widget.transport : modeMeta.footerLabel}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1791,7 +1995,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   Widget _buildCostSummaryCard({
     required ({int tickets, int transit, int total}) dayCost,
     required int grandTotal,
-    required bool showPublic,
+    required _PickedTransportMeta modeMeta,
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1842,9 +2046,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       ),
                     ),
                     Text(
-                      showPublic
-                          ? 'Entry tickets + public transit'
-                          : 'Entry tickets + est. ${widget.transport.toLowerCase()} transit',
+                      modeMeta.costSubtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1896,8 +2098,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: _buildCostMiniTile(
-                  icon: Icons.directions_transit_rounded,
-                  label: showPublic ? 'Public Transit' : 'Est. Transit',
+                  icon: modeMeta.costTileIcon,
+                  label: modeMeta.costTileLabel,
                   amount: _formatRupiah(dayCost.transit),
                 ),
               ),
@@ -2316,9 +2518,11 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     required String labelText,
     required String timeText,
     required _TransitGuide guide,
+    required _DrivingLegGuide drivingGuide,
+    required _PickedTransportMeta modeMeta,
+    required bool showPublic,
   }) {
-    final icon = _getTransportIcon(widget.transport);
-    final showPublic = _isPublicTransport(widget.transport);
+    final icon = modeMeta.connectorIcon;
     final rides = guide.rides;
 
     Widget card;
@@ -2543,9 +2747,56 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
           ],
         ),
       );
+    } else if (modeMeta.key == _PickedTransportKey.driving) {
+      card = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: FuntaColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$labelText · ${drivingGuide.via}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: FuntaColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _buildFareBadge(drivingGuide.price),
+                const SizedBox(width: 6),
+                _buildTimeBadge(timeText),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              drivingGuide.parking,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: FuntaColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
     } else {
       card = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: FuntaColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(999),
@@ -2556,19 +2807,40 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                '$labelText · ${widget.transport}',
+              child: RichText(
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onSurface,
+                text: TextSpan(
+                  children: [
+                    TextSpan(
+                      text: labelText,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onSurface,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' · ${modeMeta.shortLabel}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            _buildTimeBadge(timeText),
+            const SizedBox(width: 8),
+            Text(
+              timeText,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: FuntaColors.primary,
+              ),
+            ),
           ],
         ),
       );

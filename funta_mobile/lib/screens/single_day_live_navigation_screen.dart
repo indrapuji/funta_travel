@@ -279,20 +279,115 @@ const Map<String, _NavTransitGuide> _kCustomNavTransitGuides = {
   ),
 };
 
-bool _isNavPublicTransport(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') ||
-      m.contains('walk') ||
+enum _LiveNavTransportKey { driving, walking, cycling, transit }
+
+class _LiveNavTransportMeta {
+  final _LiveNavTransportKey key;
+  final String headerTitle;
+  final String loopLabel;
+  final IconData pillIcon;
+  final String viaLabel;
+  final String legsSuffix;
+
+  const _LiveNavTransportMeta({
+    required this.key,
+    required this.headerTitle,
+    required this.loopLabel,
+    required this.pillIcon,
+    required this.viaLabel,
+    required this.legsSuffix,
+  });
+}
+
+const Map<_LiveNavTransportKey, _LiveNavTransportMeta> _kLiveNavTransportMeta =
+    {
+  _LiveNavTransportKey.driving: _LiveNavTransportMeta(
+    key: _LiveNavTransportKey.driving,
+    headerTitle: 'Live Drive Navigation',
+    loopLabel: 'Drive Loop',
+    pillIcon: Icons.directions_car_rounded,
+    viaLabel: 'Driving',
+    legsSuffix: 'Driving',
+  ),
+  _LiveNavTransportKey.walking: _LiveNavTransportMeta(
+    key: _LiveNavTransportKey.walking,
+    headerTitle: 'Live Walking Navigation',
+    loopLabel: 'Walking Loop',
+    pillIcon: Icons.directions_walk_rounded,
+    viaLabel: 'Walking',
+    legsSuffix: 'Walking',
+  ),
+  _LiveNavTransportKey.cycling: _LiveNavTransportMeta(
+    key: _LiveNavTransportKey.cycling,
+    headerTitle: 'Live Cycling Navigation',
+    loopLabel: 'Cycling Loop',
+    pillIcon: Icons.directions_bike_rounded,
+    viaLabel: 'Cycling',
+    legsSuffix: 'Cycling',
+  ),
+  _LiveNavTransportKey.transit: _LiveNavTransportMeta(
+    key: _LiveNavTransportKey.transit,
+    headerTitle: 'Live Transit Navigation',
+    loopLabel: 'Transit Loop',
+    pillIcon: Icons.navigation_rounded,
+    viaLabel: 'Public Transportation',
+    legsSuffix: 'Public Transportation',
+  ),
+};
+
+_LiveNavTransportKey _resolveLiveNavTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') ||
+      m.contains('foot') ||
+      m.contains('jalan') ||
+      m.contains('pedestrian')) {
+    return _LiveNavTransportKey.walking;
+  }
+  if (m.contains('cycl') ||
       m.contains('bike') ||
+      m.contains('bicycle') ||
+      m.contains('sepeda')) {
+    return _LiveNavTransportKey.cycling;
+  }
+  if (m.contains('transit') ||
+      m.contains('public') ||
+      m.contains('mrt') ||
+      m.contains('transjakarta') ||
+      m.contains('bus') ||
+      m.contains('train') ||
+      m.contains('rail') ||
+      m.contains('krl') ||
+      m.contains('lrt') ||
+      m.contains('commuter') ||
+      m.contains('shuttle')) {
+    return _LiveNavTransportKey.transit;
+  }
+  if (m.contains('driv') ||
+      RegExp(r'\bcar\b').hasMatch(m) ||
+      m.contains('rental') ||
+      m.contains('mobil') ||
       m.contains('motor') ||
       m.contains('scooter') ||
-      m.contains('drive') ||
-      m.contains('ride') ||
       m.contains('taxi') ||
-      m.contains('cycl')) {
-    return false;
+      m.contains('grab') ||
+      m.contains('gojek') ||
+      m.contains('ride')) {
+    return _LiveNavTransportKey.driving;
   }
-  return true;
+  return _LiveNavTransportKey.transit;
+}
+
+int _legMinutesForNavMode(int baseMins, _LiveNavTransportKey modeKey) {
+  switch (modeKey) {
+    case _LiveNavTransportKey.driving:
+      return math.max(4, (baseMins * 0.8).round());
+    case _LiveNavTransportKey.walking:
+      return math.max(10, (baseMins * 2.2).round());
+    case _LiveNavTransportKey.cycling:
+      return math.max(6, (baseMins * 1.33).round());
+    case _LiveNavTransportKey.transit:
+      return baseMins;
+  }
 }
 
 class SingleDayLiveNavigationScreen extends StatefulWidget {
@@ -336,6 +431,11 @@ class _SingleDayLiveNavigationScreenState
     _activeLegIdx = widget.initialLegIdx < 0 ? 0 : widget.initialLegIdx;
   }
 
+  _LiveNavTransportKey get _modeKey =>
+      _resolveLiveNavTransport(widget.transport);
+
+  _LiveNavTransportMeta get _modeMeta => _kLiveNavTransportMeta[_modeKey]!;
+
   ({List<_RouteNode> nodes, List<_RouteLeg> legs}) _buildRoute() {
     final activeStops =
         widget.stops.isNotEmpty ? widget.stops : _kFallbackNavStops;
@@ -366,6 +466,7 @@ class _SingleDayLiveNavigationScreenState
       ),
     ];
 
+    final modeKey = _modeKey;
     final legs = <_RouteLeg>[];
     for (int i = 0; i < nodes.length - 1; i++) {
       final from = nodes[i];
@@ -373,7 +474,8 @@ class _SingleDayLiveNavigationScreenState
       final dx = to.coord.dx - from.coord.dx;
       final dy = to.coord.dy - from.coord.dy;
       final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
-      final mins = math.max(6, (km * 3.2).round());
+      final baseMins = math.max(6, (km * 3.2).round());
+      final mins = _legMinutesForNavMode(baseMins, modeKey);
       legs.add(
         _RouteLeg(
           idx: i,
@@ -427,7 +529,8 @@ class _SingleDayLiveNavigationScreenState
     final safeLegIdx =
         legs.isEmpty ? 0 : _activeLegIdx.clamp(0, legs.length - 1);
     final cur = legs[safeLegIdx];
-    final showPublic = _isNavPublicTransport(widget.transport);
+    final modeMeta = _modeMeta;
+    final showPublic = modeMeta.key == _LiveNavTransportKey.transit;
     final curGuide = _getLegGuide(cur);
     String? curEntryFee;
     if (!cur.isReturn && cur.to.id != 'hotel') {
@@ -479,20 +582,18 @@ class _SingleDayLiveNavigationScreenState
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
-                                'Live Route & Navigation',
+                              Text(
+                                modeMeta.headerTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                   color: FuntaColors.onSurface,
                                 ),
                               ),
                               Text(
-                                widget.isCustom
-                                    ? '${widget.tripName} · Custom Loop'
-                                    : '${widget.tripName} · Circular Loop',
+                                '${widget.tripName} · ${modeMeta.loopLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -535,12 +636,13 @@ class _SingleDayLiveNavigationScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildMapCard(nodes, legs, safeLegIdx),
+                      _buildMapCard(nodes, legs, safeLegIdx, modeMeta),
                       const SizedBox(height: 16),
                       _buildGuidanceCard(
                         cur: cur,
                         legsCount: legs.length,
                         legIdx: safeLegIdx,
+                        modeMeta: modeMeta,
                         showPublic: showPublic,
                         guide: curGuide,
                         entryFee: curEntryFee,
@@ -558,7 +660,7 @@ class _SingleDayLiveNavigationScreenState
                             ),
                           ),
                           Text(
-                            '${legs.length} legs · ${widget.transport}',
+                            '${legs.length} legs · ${modeMeta.legsSuffix}',
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -705,6 +807,7 @@ class _SingleDayLiveNavigationScreenState
     List<_RouteNode> nodes,
     List<_RouteLeg> legs,
     int activeLegIdx,
+    _LiveNavTransportMeta modeMeta,
   ) {
     final activeTargetName = legs[activeLegIdx].to.name;
     return Container(
@@ -834,7 +937,7 @@ class _SingleDayLiveNavigationScreenState
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '1-Day Loop · ${widget.distLabel}',
+                              '${modeMeta.loopLabel} · ${widget.distLabel}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -878,6 +981,7 @@ class _SingleDayLiveNavigationScreenState
     required _RouteLeg cur,
     required int legsCount,
     required int legIdx,
+    required _LiveNavTransportMeta modeMeta,
     required bool showPublic,
     required _NavTransitGuide guide,
     required String? entryFee,
@@ -912,8 +1016,8 @@ class _SingleDayLiveNavigationScreenState
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.navigation_rounded,
+                    Icon(
+                      modeMeta.pillIcon,
                       size: 14,
                       color: FuntaColors.primary,
                     ),
@@ -1106,8 +1210,8 @@ class _SingleDayLiveNavigationScreenState
               showPublic
                   ? (guide.how ?? '')
                   : (cur.isReturn
-                      ? 'Final circular leg back to ${widget.hotel} (${cur.mins} min via ${widget.transport}).'
-                      : 'Head toward ${cur.to.name} (${cur.mins} min via ${widget.transport}).'),
+                      ? 'Final circular leg back to ${widget.hotel} (${cur.mins} min via ${modeMeta.viaLabel}).'
+                      : 'Head toward ${cur.to.name} (${cur.mins} min via ${modeMeta.viaLabel}).'),
               style: TextStyle(
                 fontSize: 13,
                 color: FuntaColors.onPrimary.withValues(alpha: 0.9),

@@ -13,23 +13,6 @@ const int _kMinDurationMin = 30;
 const int _kMaxDurationMin = 240;
 const int _kDurationStep = 15;
 
-class _SingleTransportOption {
-  final String value;
-  final String label;
-
-  const _SingleTransportOption({
-    required this.value,
-    required this.label,
-  });
-}
-
-const List<_SingleTransportOption> _kSingleTransportOptions = [
-  _SingleTransportOption(value: 'Public Transportation', label: 'Public Transit'),
-  _SingleTransportOption(value: 'Driving', label: 'Driving'),
-  _SingleTransportOption(value: 'Walking', label: 'Walking'),
-  _SingleTransportOption(value: 'Cycling', label: 'Cycling'),
-];
-
 class EditSingleDayTripResult {
   final SingleDayTripDraft draft;
   final List<SingleDayDestinationItem> stops;
@@ -58,29 +41,14 @@ class EditSingleDayTripScreen extends StatefulWidget {
 }
 
 class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
-  late TimeOfDay _departureTime;
-  late String _transport;
   late List<SingleDayDestinationItem> _stops;
 
   @override
   void initState() {
     super.initState();
-    _departureTime = widget.draft.departureTime;
-    _transport = _normalizeTransport(widget.draft.transport);
     _stops = (widget.stops != null && widget.stops!.isNotEmpty)
         ? List<SingleDayDestinationItem>.from(widget.stops!)
         : kSingleDayJakartaCatalog.take(4).toList();
-  }
-
-  String _normalizeTransport(String raw) {
-    for (final opt in _kSingleTransportOptions) {
-      if (opt.value == raw) return opt.value;
-    }
-    final lower = raw.toLowerCase();
-    if (lower.contains('driv') || lower.contains('car')) return 'Driving';
-    if (lower.contains('walk')) return 'Walking';
-    if (lower.contains('cycl') || lower.contains('bike')) return 'Cycling';
-    return 'Public Transportation';
   }
 
   String get _shortHotelName {
@@ -90,16 +58,9 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
     return first.isEmpty ? 'Thamrin Skyline Hotel' : first;
   }
 
-  String _formatTimeOfDay(TimeOfDay tod) {
-    final hh = tod.hour.toString().padLeft(2, '0');
-    final mm = tod.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
-  }
-
   String _formatDuration(int min) {
     final h = min ~/ 60;
     final m = min % 60;
-    if (h == 0) return '${m}m';
     return m > 0 ? '${h}h ${m}m' : '${h}h';
   }
 
@@ -140,17 +101,6 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
       cursor = _coordForStop(next, ordered.length);
     }
     return ordered;
-  }
-
-  Future<void> _pickDepartureTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _departureTime,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _departureTime = picked;
-    });
   }
 
   void _adjustStopDuration(int index, int delta) {
@@ -206,7 +156,8 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
     if (_stops.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please keep at least 1 destination in your 1-day loop.'),
+          content:
+              Text('Please keep at least 1 destination in your 1-day loop.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -352,12 +303,8 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
     if (confirmed != true || !mounted) return;
 
     final optimizedStops = _computeNearestLoop(_stops);
-    final updatedDraft = widget.draft.copyWith(
-      departureTime: _departureTime,
-      transport: _transport,
-    );
     final result = EditSingleDayTripResult(
-      draft: updatedDraft,
+      draft: widget.draft,
       stops: List<SingleDayDestinationItem>.unmodifiable(optimizedStops),
     );
 
@@ -387,8 +334,6 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _buildSettingsCard(),
-                          const SizedBox(height: 16),
                           _buildStopsEditorCard(),
                         ],
                       ),
@@ -497,157 +442,6 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.20),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Start Time',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 14 / 11,
-                    letterSpacing: 0.22,
-                    fontWeight: FontWeight.w600,
-                    color: FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Material(
-                  color: FuntaColors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    onTap: _pickDepartureTime,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.30),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _formatTimeOfDay(_departureTime),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                height: 18 / 13,
-                                fontWeight: FontWeight.w700,
-                                color: FuntaColors.onSurface,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ),
-                          const Icon(
-                            Icons.schedule_rounded,
-                            size: 16,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Transport Mode',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 14 / 11,
-                    letterSpacing: 0.22,
-                    fontWeight: FontWeight.w600,
-                    color: FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: FuntaColors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color:
-                          FuntaColors.outlineVariant.withValues(alpha: 0.30),
-                    ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _transport,
-                      isExpanded: true,
-                      borderRadius: BorderRadius.circular(16),
-                      dropdownColor: FuntaColors.surfaceContainerLowest,
-                      icon: const Icon(
-                        Icons.expand_more_rounded,
-                        size: 18,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 18 / 13,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                      items: _kSingleTransportOptions
-                          .map(
-                            (opt) => DropdownMenuItem<String>(
-                              value: opt.value,
-                              child: Text(
-                                opt.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() {
-                          _transport = value;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -836,7 +630,7 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
           ),
           const SizedBox(width: 6),
           SizedBox(
-            width: 48,
+            width: 52,
             child: Text(
               _formatDuration(stop.durationMin),
               textAlign: TextAlign.center,

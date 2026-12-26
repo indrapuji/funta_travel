@@ -194,17 +194,45 @@ const Map<String, _SingleTransitGuide> _kSingleTransitGuides = {
     ],
   ),
   'grand-indo': _SingleTransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Kota Tua → Bundaran HI',
     price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
+    rides: [
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 2',
+        route: 'Juanda → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Bundaran HI',
+        fare: 'Included',
+      ),
+    ],
   ),
   'grand-indo-alt': _SingleTransitGuide(
     how: 'Take MRT Jakarta · Bundaran HI → Istora Mandiri',
     price: 'Rp 6.000',
   ),
   'return': _SingleTransitGuide(
-    how: 'Take TransJakarta Koridor 1 / MRT → Bundaran HI',
+    how: 'Take TransJakarta / MRT · Last Stop → Bundaran HI',
     price: 'Rp 3.500',
   ),
+};
+
+const Map<String, int> _kDrivingParkingFees = {
+  'monas': 10000,
+  'istiqlal': 10000,
+  'cathedral': 5000,
+  'grand-indo': 15000,
+  'return': 0,
+};
+
+const Map<String, int> _kDrivingLegMinutes = {
+  'monas': 9,
+  'istiqlal': 15,
+  'cathedral': 9,
+  'grand-indo': 13,
+  'return': 13,
 };
 
 const List<SingleDayStopItem> _kDefaultSingleStops = [
@@ -254,49 +282,115 @@ const List<SingleDayStopItem> _kDefaultSingleStops = [
   ),
 ];
 
-bool _isPublicMode(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') ||
-      m.contains('walk') ||
+enum _ActiveTransportKey { walking, cycling, transit, driving }
+
+class _ActiveTransportMeta {
+  final _ActiveTransportKey key;
+  final String headerTitle;
+  final String heroLoopLabel;
+  final String costSubtitle;
+  final String costTileLabel;
+  final IconData costTileIcon;
+  final String connectorLabel;
+  final IconData connectorIcon;
+
+  const _ActiveTransportMeta({
+    required this.key,
+    required this.headerTitle,
+    required this.heroLoopLabel,
+    required this.costSubtitle,
+    required this.costTileLabel,
+    required this.costTileIcon,
+    required this.connectorLabel,
+    required this.connectorIcon,
+  });
+}
+
+const Map<_ActiveTransportKey, _ActiveTransportMeta> _kActiveTransportMeta = {
+  _ActiveTransportKey.walking: _ActiveTransportMeta(
+    key: _ActiveTransportKey.walking,
+    headerTitle: 'Active Walking Trip',
+    heroLoopLabel: '1-Day Walking Loop',
+    costSubtitle: 'Entry tickets · Free on foot',
+    costTileLabel: 'Walking',
+    costTileIcon: Icons.directions_walk_rounded,
+    connectorLabel: 'Walking',
+    connectorIcon: Icons.directions_walk_rounded,
+  ),
+  _ActiveTransportKey.cycling: _ActiveTransportMeta(
+    key: _ActiveTransportKey.cycling,
+    headerTitle: 'Active Cycling Trip',
+    heroLoopLabel: '1-Day Cycling Loop',
+    costSubtitle: 'Entry tickets · Free by bike',
+    costTileLabel: 'Cycling',
+    costTileIcon: Icons.directions_bike_rounded,
+    connectorLabel: 'Cycling',
+    connectorIcon: Icons.directions_bike_rounded,
+  ),
+  _ActiveTransportKey.transit: _ActiveTransportMeta(
+    key: _ActiveTransportKey.transit,
+    headerTitle: 'Active Transit Trip',
+    heroLoopLabel: '1-Day Transit Loop',
+    costSubtitle: 'Entry tickets + public transit',
+    costTileLabel: 'Transit',
+    costTileIcon: Icons.directions_transit_rounded,
+    connectorLabel: 'Transit',
+    connectorIcon: Icons.directions_transit_rounded,
+  ),
+  _ActiveTransportKey.driving: _ActiveTransportMeta(
+    key: _ActiveTransportKey.driving,
+    headerTitle: 'Active Drive Trip',
+    heroLoopLabel: '1-Day Drive Loop',
+    costSubtitle: 'Entry tickets + est. parking',
+    costTileLabel: 'Parking',
+    costTileIcon: Icons.local_parking_rounded,
+    connectorLabel: 'Driving',
+    connectorIcon: Icons.directions_car_rounded,
+  ),
+};
+
+_ActiveTransportKey _resolveActiveTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') || m.contains('foot') || m.contains('jalan')) {
+    return _ActiveTransportKey.walking;
+  }
+  if (m.contains('cycl') ||
       m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
+      m.contains('bicycle') ||
+      m.contains('sepeda')) {
+    return _ActiveTransportKey.cycling;
+  }
+  if (m.contains('car') ||
       m.contains('drive') ||
-      m.contains('ride') ||
-      m.contains('taxi') ||
-      m.contains('cycl')) {
-    return false;
+      m.contains('driv') ||
+      m.contains('rental') ||
+      m.contains('mobil')) {
+    return _ActiveTransportKey.driving;
   }
-  return true;
+  return _ActiveTransportKey.transit;
 }
 
-IconData _modeIcon(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') || m.contains('drive') || m.contains('rental')) {
-    return Icons.directions_car_rounded;
+String _legTimeForMode({
+  required _ActiveTransportKey modeKey,
+  required String stopKey,
+  required int baseMinutes,
+}) {
+  switch (modeKey) {
+    case _ActiveTransportKey.walking:
+      return '${(baseMinutes * 2.2).round()} min';
+    case _ActiveTransportKey.cycling:
+      return '${(baseMinutes * 1.33).round()} min';
+    case _ActiveTransportKey.driving:
+      final mapped = _kDrivingLegMinutes[stopKey];
+      return '${mapped ?? (baseMinutes * 0.9).round()} min';
+    case _ActiveTransportKey.transit:
+      return '$baseMinutes min';
   }
-  if (m.contains('ride') ||
-      m.contains('taxi') ||
-      m.contains('grab') ||
-      m.contains('gojek')) {
-    return Icons.local_taxi_rounded;
-  }
-  if (m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('cycle')) {
-    return Icons.two_wheeler_rounded;
-  }
-  if (m.contains('walk') || m.contains('foot')) {
-    return Icons.directions_walk_rounded;
-  }
-  return Icons.directions_transit_rounded;
 }
 
-String _extractMinutes(String transitStr) {
-  final match =
-      RegExp(r'(\d+\s*min)', caseSensitive: false).firstMatch(transitStr);
-  return match?.group(1) ?? '12 min';
+int _extractMinuteValue(String transitStr) {
+  final match = RegExp(r'(\d+)').firstMatch(transitStr);
+  return int.tryParse(match?.group(1) ?? '') ?? 10;
 }
 
 int _parseIdr(String? value) {
@@ -398,19 +492,39 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
   int get _progressPct => (_progressRatio * 100).round();
 
-  ({int tickets, int transit, int total}) _calcCost() {
+  _ActiveTransportKey get _modeKey => _resolveActiveTransport(widget.transport);
+
+  _ActiveTransportMeta get _modeMeta => _kActiveTransportMeta[_modeKey]!;
+
+  ({int tickets, int transport, int total}) _calcCost() {
     int tickets = 0;
-    int transit = 0;
+    int transportCost = 0;
     for (final stop in widget.stops) {
       final guideKey = stop.guideKey ?? stop.id;
       tickets += _parseIdr(
           _kSingleStopFees[guideKey] ?? _kSingleStopFees[stop.id] ?? 'Free');
-      final guide =
-          _kSingleTransitGuides[guideKey] ?? _kSingleTransitGuides['return']!;
-      transit += _parseIdr(guide.price);
+      switch (_modeKey) {
+        case _ActiveTransportKey.transit:
+          final guide = _kSingleTransitGuides[guideKey] ??
+              _kSingleTransitGuides['return']!;
+          transportCost += _parseIdr(guide.price);
+          break;
+        case _ActiveTransportKey.driving:
+          transportCost += _kDrivingParkingFees[guideKey] ?? 10000;
+          break;
+        case _ActiveTransportKey.cycling:
+        case _ActiveTransportKey.walking:
+          break;
+      }
     }
-    transit += _parseIdr(_kSingleTransitGuides['return']?.price);
-    return (tickets: tickets, transit: transit, total: tickets + transit);
+    if (_modeKey == _ActiveTransportKey.transit) {
+      transportCost += _parseIdr(_kSingleTransitGuides['return']?.price);
+    }
+    return (
+      tickets: tickets,
+      transport: transportCost,
+      total: tickets + transportCost,
+    );
   }
 
   void _openLiveRoute([int initialLegIdx = 0]) {
@@ -488,6 +602,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         builder: (routeCtx) => SingleDayTripCompletedScreen(
           tripName: widget.tripName,
           hotel: widget.hotel,
+          transport: widget.transport,
           distLabel: widget.distLabel,
           stops: completedStops,
           visitedIds: _visitedIds,
@@ -530,7 +645,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
     final cost = _calcCost();
-    final showPublic = _isPublicMode(widget.transport);
+    final modeMeta = _modeMeta;
+    final showPublic = _modeKey == _ActiveTransportKey.transit;
     final statusText = _justSaved
         ? 'Saved · Resume anytime'
         : _allDone
@@ -577,9 +693,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                widget.isCustom
-                                    ? 'Active Custom Trip'
-                                    : 'Active Single-Day Trip',
+                                modeMeta.headerTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -632,9 +746,9 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildHeroCard(),
+                      _buildHeroCard(modeMeta),
                       const SizedBox(height: 16),
-                      _buildCostSummaryCard(cost, showPublic),
+                      _buildCostSummaryCard(cost, modeMeta),
                       const SizedBox(height: 16),
                       _buildStartAnchor(),
                       const SizedBox(height: 20),
@@ -684,12 +798,24 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                           labelText: i == 0
                               ? 'Stay → Stop 1'
                               : 'Stop $i → Stop ${i + 1}',
-                          timeText: _extractMinutes(widget.stops[i].transit),
+                          timeText: _legTimeForMode(
+                            modeKey: _modeKey,
+                            stopKey:
+                                widget.stops[i].guideKey ?? widget.stops[i].id,
+                            baseMinutes: showPublic
+                                ? _extractMinuteValue(widget.stops[i].transit)
+                                : (i % 2 == 0 ? 10 : 15),
+                          ),
                           guide: _kSingleTransitGuides[
                                   widget.stops[i].guideKey ??
                                       widget.stops[i].id] ??
                               _kSingleTransitGuides['return']!,
+                          isWalkLeg: showPublic &&
+                              (widget.stops[i].guideKey ??
+                                      widget.stops[i].id) ==
+                                  'cathedral',
                           showPublic: showPublic,
+                          modeMeta: modeMeta,
                         ),
                         const SizedBox(height: 10),
                         _buildStopCard(i, widget.stops[i]),
@@ -698,9 +824,15 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
                       _buildTransitConnector(
                         labelText: 'Stop ${widget.stops.length} → Return',
-                        timeText: '15 min',
+                        timeText: _legTimeForMode(
+                          modeKey: _modeKey,
+                          stopKey: 'return',
+                          baseMinutes: 15,
+                        ),
                         guide: _kSingleTransitGuides['return']!,
+                        isWalkLeg: false,
                         showPublic: showPublic,
+                        modeMeta: modeMeta,
                       ),
                       const SizedBox(height: 12),
                       _buildReturnAnchor(),
@@ -776,7 +908,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                         iconColor: FuntaColors.onSurfaceVariant,
                         onTap: _handleSaveExit,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       _buildFooterChipButton(
                         icon: Icons.map_outlined,
                         label: 'Route Map',
@@ -784,7 +916,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                         iconColor: FuntaColors.primary,
                         onTap: () => _openLiveRoute(),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: ElevatedButton(
                           onPressed: _handleFinishTrip,
@@ -792,8 +924,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                             backgroundColor: FuntaColors.primaryContainer,
                             foregroundColor: FuntaColors.onPrimaryContainer,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
+                              horizontal: 10,
+                              vertical: 11,
                             ),
                             shape: const StadiumBorder(),
                             elevation: 4,
@@ -807,13 +939,13 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
-                              SizedBox(width: 5),
-                              Icon(Icons.check_circle_rounded, size: 18),
+                              SizedBox(width: 4),
+                              Icon(Icons.check_circle_rounded, size: 17),
                             ],
                           ),
                         ),
@@ -829,7 +961,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
     );
   }
 
-  Widget _buildHeroCard() {
+  Widget _buildHeroCard(_ActiveTransportMeta modeMeta) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -866,9 +998,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      widget.isCustom
-                          ? '1-Day Custom Loop'
-                          : '1-Day Circular Loop',
+                      modeMeta.heroLoopLabel,
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -1020,8 +1150,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
   }
 
   Widget _buildCostSummaryCard(
-    ({int tickets, int transit, int total}) cost,
-    bool showPublic,
+    ({int tickets, int transport, int total}) cost,
+    _ActiveTransportMeta modeMeta,
   ) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1072,9 +1202,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                       ),
                     ),
                     Text(
-                      showPublic
-                          ? 'Entry tickets + public transit'
-                          : 'Entry tickets + est. ${widget.transport.toLowerCase()} transit',
+                      modeMeta.costSubtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1124,9 +1252,9 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: _buildCostMiniTile(
-                  icon: Icons.directions_transit_rounded,
-                  label: showPublic ? 'Public Transit' : 'Est. Transit',
-                  amount: _formatIdr(cost.transit),
+                  icon: modeMeta.costTileIcon,
+                  label: modeMeta.costTileLabel,
+                  amount: _formatIdr(cost.transport),
                 ),
               ),
             ],
@@ -1142,7 +1270,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
     required String amount,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
@@ -1150,7 +1278,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
       child: Row(
         children: [
           Icon(icon, size: 14, color: FuntaColors.primary),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           Expanded(
             child: Text(
               label,
@@ -1167,7 +1295,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
           Text(
             amount,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: FontWeight.w800,
               color: FuntaColors.onSurface,
             ),
@@ -1326,9 +1454,12 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
     required String labelText,
     required String timeText,
     required _SingleTransitGuide guide,
+    required bool isWalkLeg,
     required bool showPublic,
+    required _ActiveTransportMeta modeMeta,
   }) {
-    final icon = _modeIcon(widget.transport);
+    final icon =
+        isWalkLeg ? Icons.directions_walk_rounded : modeMeta.connectorIcon;
     final rides = guide.rides;
 
     Widget card;
@@ -1570,14 +1701,22 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
             Icon(icon, size: 15, color: FuntaColors.primary),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(
-                '$labelText · ${widget.transport}',
+              child: RichText(
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onSurface,
+                text: TextSpan(
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: FuntaColors.onSurface,
+                  ),
+                  children: [
+                    TextSpan(text: labelText),
+                    TextSpan(
+                      text: ' · ${modeMeta.connectorLabel}',
+                      style: const TextStyle(color: FuntaColors.primary),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1936,7 +2075,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
@@ -1946,7 +2085,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: iconColor),
+              Icon(icon, size: 16, color: iconColor),
               const SizedBox(width: 4),
               Text(
                 label,

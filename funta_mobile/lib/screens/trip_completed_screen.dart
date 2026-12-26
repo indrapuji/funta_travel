@@ -241,16 +241,105 @@ const List<ActiveTripDayPlan> _kCustomFallbackCompletedPlans = [
   ),
 ];
 
-const List<String> _kHighlightOptions = [
-  'Zero Backtracking',
-  'Great Timing',
-  'Easy Transit',
-  'Great Food Stops',
-];
+enum _CompletedTransportKey {
+  transit,
+  driving,
+  walking,
+  cycling,
+}
+
+class _CompletedTransportMeta {
+  final _CompletedTransportKey key;
+  final String recapLabel;
+  final String heroBadge;
+  final String savedLabel;
+  final List<String> highlights;
+
+  const _CompletedTransportMeta({
+    required this.key,
+    required this.recapLabel,
+    required this.heroBadge,
+    required this.savedLabel,
+    required this.highlights,
+  });
+}
+
+const Map<_CompletedTransportKey, _CompletedTransportMeta>
+    _kCompletedTransportMeta = {
+  _CompletedTransportKey.transit: _CompletedTransportMeta(
+    key: _CompletedTransportKey.transit,
+    recapLabel: 'Transit Recap',
+    heroBadge: 'Circular Transit Complete',
+    savedLabel: 'Transit Time Saved',
+    highlights: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Easy Transit',
+      'Great Food Stops',
+    ],
+  ),
+  _CompletedTransportKey.driving: _CompletedTransportMeta(
+    key: _CompletedTransportKey.driving,
+    recapLabel: 'Drive Recap',
+    heroBadge: 'Circular Drive Complete',
+    savedLabel: 'Drive Time Saved',
+    highlights: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Smooth Drive',
+      'Great Food Stops',
+    ],
+  ),
+  _CompletedTransportKey.walking: _CompletedTransportMeta(
+    key: _CompletedTransportKey.walking,
+    recapLabel: 'Walking Recap',
+    heroBadge: 'Circular Walking Complete',
+    savedLabel: 'Walk Time Saved',
+    highlights: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Scenic Walks',
+      'Great Food Stops',
+    ],
+  ),
+  _CompletedTransportKey.cycling: _CompletedTransportMeta(
+    key: _CompletedTransportKey.cycling,
+    recapLabel: 'Cycling Recap',
+    heroBadge: 'Circular Cycling Complete',
+    savedLabel: 'Ride Time Saved',
+    highlights: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Great Bike Lanes',
+      'Great Food Stops',
+    ],
+  ),
+};
+
+_CompletedTransportKey _resolveCompletedTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') || m.contains('foot')) {
+    return _CompletedTransportKey.walking;
+  }
+  if (m.contains('cycl') || m.contains('bicycle') || m.contains('bike')) {
+    return _CompletedTransportKey.cycling;
+  }
+  if (m.contains('driv') ||
+      m.contains('car') ||
+      m.contains('rental') ||
+      m.contains('ride') ||
+      m.contains('taxi') ||
+      m.contains('grab') ||
+      m.contains('gojek')) {
+    return _CompletedTransportKey.driving;
+  }
+  return _CompletedTransportKey.transit;
+}
 
 class TripCompletedScreen extends StatefulWidget {
   final String tripName;
   final String hotel;
+  final String transport;
   final List<ActiveTripDayPlan>? dayPlans;
   final Map<String, bool>? visitedMap;
   final bool isCustomTrip;
@@ -262,6 +351,7 @@ class TripCompletedScreen extends StatefulWidget {
     super.key,
     this.tripName = 'Jakarta Adventure',
     this.hotel = 'Thamrin Skyline Hotel, Jakarta',
+    this.transport = 'Public Transportation',
     this.dayPlans,
     this.visitedMap,
     this.isCustomTrip = false,
@@ -323,9 +413,13 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     }
   }
 
+  _CompletedTransportMeta get _transportMeta =>
+      _kCompletedTransportMeta[_resolveCompletedTransport(widget.transport)]!;
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final modeMeta = _transportMeta;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -375,7 +469,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · Recap',
+                                '${widget.tripName} · ${modeMeta.recapLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -469,7 +563,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                                   child: Text(
                                     widget.isCustomTrip
                                         ? 'Custom Loop Complete'
-                                        : 'Circular Route Complete',
+                                        : modeMeta.heroBadge,
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
@@ -578,7 +672,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                               icon: Icons.bolt_rounded,
                               iconColor: FuntaColors.tertiaryContainer,
                               value: '1h 52m',
-                              label: 'Transit Time Saved',
+                              label: modeMeta.savedLabel,
                             ),
                           ),
                         ],
@@ -687,7 +781,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
-                              children: _kHighlightOptions.map((label) {
+                              children: modeMeta.highlights.map((label) {
                                 final active =
                                     _selectedHighlights.contains(label);
                                 return GestureDetector(

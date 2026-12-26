@@ -50,16 +50,152 @@ const List<SingleDayCompletedStop> _kFallbackSingleCompletedStops = [
   ),
 ];
 
-const List<String> _kSingleHighlightOptions = [
-  'Zero Backtracking',
-  'Great Timing',
-  'Easy Transit',
-  'Great Food Stops',
-];
+enum _CompletedTransportKey { driving, walking, cycling, transit }
+
+class _CompletedTransportMeta {
+  final _CompletedTransportKey key;
+  final String recapSubtitle;
+  final IconData transportIcon;
+  final String loopCompleteLabel;
+  final String hotelReturnLead;
+  final String modeStatLabel;
+  final String timeSavedValue;
+  final String timeSavedLabel;
+  final String rateTitle;
+  final List<String> highlightOptions;
+
+  const _CompletedTransportMeta({
+    required this.key,
+    required this.recapSubtitle,
+    required this.transportIcon,
+    required this.loopCompleteLabel,
+    required this.hotelReturnLead,
+    required this.modeStatLabel,
+    required this.timeSavedValue,
+    required this.timeSavedLabel,
+    required this.rateTitle,
+    required this.highlightOptions,
+  });
+}
+
+const Map<_CompletedTransportKey, _CompletedTransportMeta>
+    _kCompletedTransportMeta = {
+  _CompletedTransportKey.transit: _CompletedTransportMeta(
+    key: _CompletedTransportKey.transit,
+    recapSubtitle: 'Transit Recap',
+    transportIcon: Icons.directions_transit_rounded,
+    loopCompleteLabel: 'Transit Loop Complete',
+    hotelReturnLead: 'Smooth transit return to',
+    modeStatLabel: 'Single-Day Transit',
+    timeSavedValue: '38 min',
+    timeSavedLabel: 'Transit Time Saved',
+    rateTitle: 'Rate Your Transit Route',
+    highlightOptions: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Easy Transit',
+      'Great Food Stops',
+    ],
+  ),
+  _CompletedTransportKey.driving: _CompletedTransportMeta(
+    key: _CompletedTransportKey.driving,
+    recapSubtitle: 'Drive Recap',
+    transportIcon: Icons.directions_car_rounded,
+    loopCompleteLabel: 'Drive Loop Complete',
+    hotelReturnLead: 'Safe drive back to',
+    modeStatLabel: 'Single-Day Drive',
+    timeSavedValue: '42 min',
+    timeSavedLabel: 'Drive Time Saved',
+    rateTitle: 'Rate Your Drive Route',
+    highlightOptions: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Smooth Parking',
+      'Great Food Stops',
+    ],
+  ),
+  _CompletedTransportKey.cycling: _CompletedTransportMeta(
+    key: _CompletedTransportKey.cycling,
+    recapSubtitle: 'Cycling Recap',
+    transportIcon: Icons.directions_bike_rounded,
+    loopCompleteLabel: 'Cycling Loop Complete',
+    hotelReturnLead: 'Scenic ride back to',
+    modeStatLabel: 'Single-Day Cycling',
+    timeSavedValue: '28 min',
+    timeSavedLabel: 'Cycling Time Saved',
+    rateTitle: 'Rate Your Cycling Route',
+    highlightOptions: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Bike-Friendly Lanes',
+      'Great Food Stops',
+    ],
+  ),
+  _CompletedTransportKey.walking: _CompletedTransportMeta(
+    key: _CompletedTransportKey.walking,
+    recapSubtitle: 'Walking Recap',
+    transportIcon: Icons.directions_walk_rounded,
+    loopCompleteLabel: 'Walking Loop Complete',
+    hotelReturnLead: 'Relaxed walk back to',
+    modeStatLabel: 'Single-Day Walking',
+    timeSavedValue: '22 min',
+    timeSavedLabel: 'Walking Time Saved',
+    rateTitle: 'Rate Your Walking Route',
+    highlightOptions: [
+      'Zero Backtracking',
+      'Great Timing',
+      'Walkable Paths',
+      'Great Food Stops',
+    ],
+  ),
+};
+
+_CompletedTransportKey _resolveCompletedTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') ||
+      m.contains('foot') ||
+      m.contains('jalan') ||
+      m.contains('pedestrian')) {
+    return _CompletedTransportKey.walking;
+  }
+  if (m.contains('cycl') ||
+      m.contains('bike') ||
+      m.contains('bicycle') ||
+      m.contains('sepeda')) {
+    return _CompletedTransportKey.cycling;
+  }
+  if (m.contains('transit') ||
+      m.contains('public') ||
+      m.contains('mrt') ||
+      m.contains('transjakarta') ||
+      m.contains('bus') ||
+      m.contains('train') ||
+      m.contains('rail') ||
+      m.contains('krl') ||
+      m.contains('lrt') ||
+      m.contains('commuter') ||
+      m.contains('shuttle')) {
+    return _CompletedTransportKey.transit;
+  }
+  if (m.contains('driv') ||
+      RegExp(r'\bcar\b').hasMatch(m) ||
+      m.contains('rental') ||
+      m.contains('mobil') ||
+      m.contains('motor') ||
+      m.contains('scooter') ||
+      m.contains('taxi') ||
+      m.contains('grab') ||
+      m.contains('gojek') ||
+      m.contains('ride')) {
+    return _CompletedTransportKey.driving;
+  }
+  return _CompletedTransportKey.transit;
+}
 
 class SingleDayTripCompletedScreen extends StatefulWidget {
   final String tripName;
   final String hotel;
+  final String transport;
   final String distLabel;
   final List<SingleDayCompletedStop>? stops;
   final Set<String>? visitedIds;
@@ -72,6 +208,7 @@ class SingleDayTripCompletedScreen extends StatefulWidget {
     super.key,
     this.tripName = 'Jakarta Day Trip',
     this.hotel = 'Thamrin Skyline Hotel, Jakarta',
+    this.transport = 'Public Transportation',
     this.distLabel = '14.8 km',
     this.stops,
     this.visitedIds,
@@ -93,6 +230,11 @@ class _SingleDayTripCompletedScreenState
     'Zero Backtracking',
     'Great Timing',
   };
+
+  _CompletedTransportKey get _modeKey =>
+      _resolveCompletedTransport(widget.transport);
+
+  _CompletedTransportMeta get _modeMeta => _kCompletedTransportMeta[_modeKey]!;
 
   @override
   void initState() {
@@ -150,6 +292,7 @@ class _SingleDayTripCompletedScreenState
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final modeMeta = _modeMeta;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -199,7 +342,7 @@ class _SingleDayTripCompletedScreenState
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · Recap',
+                                '${widget.tripName} · ${modeMeta.recapSubtitle}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -290,15 +433,24 @@ class _SingleDayTripCompletedScreenState
                                         .withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
-                                  child: Text(
-                                    widget.isCustom
-                                        ? 'Custom Loop Complete'
-                                        : 'Circular Route Complete',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.onPrimary,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        modeMeta.transportIcon,
+                                        size: 13,
+                                        color: FuntaColors.onPrimary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        modeMeta.loopCompleteLabel,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: FuntaColors.onPrimary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 Container(
@@ -346,7 +498,7 @@ class _SingleDayTripCompletedScreenState
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Safe return to ${widget.hotel} with zero backtracking.',
+                              '${modeMeta.hotelReturnLead} ${widget.hotel} with zero backtracking.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -366,10 +518,10 @@ class _SingleDayTripCompletedScreenState
                         children: [
                           Expanded(
                             child: _buildStatCard(
-                              icon: Icons.today_rounded,
+                              icon: modeMeta.transportIcon,
                               iconColor: FuntaColors.primary,
                               value: '1 Day',
-                              label: 'Single-Day Loop',
+                              label: modeMeta.modeStatLabel,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -399,8 +551,8 @@ class _SingleDayTripCompletedScreenState
                             child: _buildStatCard(
                               icon: Icons.bolt_rounded,
                               iconColor: FuntaColors.tertiaryContainer,
-                              value: '38 min',
-                              label: 'Transit Time Saved',
+                              value: modeMeta.timeSavedValue,
+                              label: modeMeta.timeSavedLabel,
                             ),
                           ),
                         ],
@@ -464,16 +616,19 @@ class _SingleDayTripCompletedScreenState
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  widget.isCustom
-                                      ? 'Rate Your Custom Route'
-                                      : 'Rate This Curated Route',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: FuntaColors.onSurface,
+                                Expanded(
+                                  child: Text(
+                                    modeMeta.rateTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.onSurface,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   '$_rating / 5 Stars',
                                   style: const TextStyle(
@@ -509,7 +664,7 @@ class _SingleDayTripCompletedScreenState
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
-                              children: _kSingleHighlightOptions.map((label) {
+                              children: modeMeta.highlightOptions.map((label) {
                                 final active =
                                     _selectedHighlights.contains(label);
                                 return GestureDetector(

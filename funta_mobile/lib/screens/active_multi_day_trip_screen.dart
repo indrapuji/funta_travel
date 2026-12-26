@@ -559,42 +559,95 @@ const List<ActiveTripDayPlan> _kCustomDefaultPlans = [
   ),
 ];
 
-IconData _getTransportIcon(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') || m.contains('drive') || m.contains('rental')) {
-    return Icons.directions_car_rounded;
+enum _MultiActiveTransportKey {
+  transit,
+  driving,
+  walking,
+  cycling,
+}
+
+class _MultiActiveTransportMeta {
+  final _MultiActiveTransportKey key;
+  final String headerLabel;
+  final String costSubtitle;
+  final String costLabel;
+  final String connectorLabel;
+  final IconData icon;
+  final double timeMultiplier;
+
+  const _MultiActiveTransportMeta({
+    required this.key,
+    required this.headerLabel,
+    required this.costSubtitle,
+    required this.costLabel,
+    required this.connectorLabel,
+    required this.icon,
+    required this.timeMultiplier,
+  });
+}
+
+const Map<_MultiActiveTransportKey, _MultiActiveTransportMeta>
+    _kMultiActiveTransportMeta = {
+  _MultiActiveTransportKey.transit: _MultiActiveTransportMeta(
+    key: _MultiActiveTransportKey.transit,
+    headerLabel: 'Transit',
+    costSubtitle: 'Entry tickets + public transit',
+    costLabel: 'Public Transit',
+    connectorLabel: 'Public Transit',
+    icon: Icons.directions_transit_rounded,
+    timeMultiplier: 1.0,
+  ),
+  _MultiActiveTransportKey.driving: _MultiActiveTransportMeta(
+    key: _MultiActiveTransportKey.driving,
+    headerLabel: 'Drive',
+    costSubtitle: 'Entry tickets + est. fuel & parking',
+    costLabel: 'Fuel & Parking',
+    connectorLabel: 'Private Car',
+    icon: Icons.directions_car_rounded,
+    timeMultiplier: 0.85,
+  ),
+  _MultiActiveTransportKey.walking: _MultiActiveTransportMeta(
+    key: _MultiActiveTransportKey.walking,
+    headerLabel: 'Walking',
+    costSubtitle: 'Entry tickets · Rp 0 walking',
+    costLabel: 'Walking',
+    connectorLabel: 'Walking',
+    icon: Icons.directions_walk_rounded,
+    timeMultiplier: 2.5,
+  ),
+  _MultiActiveTransportKey.cycling: _MultiActiveTransportMeta(
+    key: _MultiActiveTransportKey.cycling,
+    headerLabel: 'Cycling',
+    costSubtitle: 'Entry tickets · Rp 0 cycling',
+    costLabel: 'Cycling',
+    connectorLabel: 'Cycling',
+    icon: Icons.directions_bike_rounded,
+    timeMultiplier: 1.35,
+  ),
+};
+
+_MultiActiveTransportKey _resolveMultiActiveTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') || m.contains('foot')) {
+    return _MultiActiveTransportKey.walking;
   }
-  if (m.contains('ride') ||
+  if (m.contains('cycl') || m.contains('bicycle') || m.contains('bike')) {
+    return _MultiActiveTransportKey.cycling;
+  }
+  if (m.contains('driv') ||
+      m.contains('car') ||
+      m.contains('rental') ||
+      m.contains('ride') ||
       m.contains('taxi') ||
       m.contains('grab') ||
       m.contains('gojek')) {
-    return Icons.local_taxi_rounded;
+    return _MultiActiveTransportKey.driving;
   }
-  if (m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('cycle')) {
-    return Icons.two_wheeler_rounded;
-  }
-  if (m.contains('walk') || m.contains('foot')) {
-    return Icons.directions_walk_rounded;
-  }
-  return Icons.directions_transit_rounded;
+  return _MultiActiveTransportKey.transit;
 }
 
-bool _isPublicTransport(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') ||
-      m.contains('walk') ||
-      m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('drive') ||
-      m.contains('ride') ||
-      m.contains('taxi')) {
-    return false;
-  }
-  return true;
+_MultiActiveTransportMeta _getTransportMeta(String mode) {
+  return _kMultiActiveTransportMeta[_resolveMultiActiveTransport(mode)]!;
 }
 
 String _formatDuration(int mins) {
@@ -801,17 +854,30 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     );
   }
 
+  _MultiActiveTransportMeta get _transportMeta =>
+      _getTransportMeta(widget.transport);
+
+  int _scaleLegMinutes(int baseMins) =>
+      (baseMins * _transportMeta.timeMultiplier).round().clamp(4, 180);
+
   ({int tickets, int transit, int total}) _calcPlanCost(
     ActiveTripDayPlan plan,
   ) {
+    final modeKey = _transportMeta.key;
     int tickets = 0;
     int transit = 0;
     for (final s in plan.stops) {
       tickets += _parseRupiah(_stopFee(s.id));
-      final guide = _transitGuide(s.id);
-      transit += _parseRupiah(guide.price);
+      if (modeKey == _MultiActiveTransportKey.transit) {
+        final guide = _transitGuide(s.id);
+        transit += _parseRupiah(guide.price);
+      }
     }
-    transit += _parseRupiah(_transitGuide('return').price);
+    if (modeKey == _MultiActiveTransportKey.transit) {
+      transit += _parseRupiah(_transitGuide('return').price);
+    } else if (modeKey == _MultiActiveTransportKey.driving) {
+      transit = 12000 * (plan.stops.length + 1);
+    }
     return (tickets: tickets, transit: transit, total: tickets + transit);
   }
 
@@ -872,6 +938,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         builder: (completedCtx) => TripCompletedScreen(
           tripName: widget.tripName,
           hotel: widget.hotel,
+          transport: widget.transport,
           dayPlans: _plans,
           visitedMap: Map<String, bool>.from(_visitedMap),
           isCustomTrip: widget.isCustomTrip,
@@ -1168,8 +1235,11 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         .where((s) => _visitedMap['$_activeDayIdx-${s.id}'] == true)
         .length;
     final allDayDone = _isDayComplete(_activeDayIdx);
-    final legMins =
-        ((plan.transitMin) / (plan.stops.length + 1)).round().clamp(7, 90);
+    final baseLegMins =
+        (plan.transitMin ~/ (plan.stops.length + 1)).clamp(7, 90);
+    final legMins = _scaleLegMinutes(baseLegMins);
+    final returnMins = _scaleLegMinutes(14);
+    final modeMeta = _transportMeta;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -1224,7 +1294,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · Live',
+                                '${widget.tripName} · ${modeMeta.headerLabel} · Live',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1357,7 +1427,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       const SizedBox(height: 12),
                       _buildTransitConnector(
                         labelText: 'Stop ${plan.stops.length} → Return',
-                        timeText: '14 min',
+                        timeText: '$returnMins min',
                         guide: _transitGuide('return'),
                       ),
                       const SizedBox(height: 20),
@@ -1736,7 +1806,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       0,
       (sum, p) => sum + _calcPlanCost(p).total,
     );
-    final isPublic = _isPublicTransport(widget.transport);
+    final modeMeta = _transportMeta;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1787,9 +1857,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       ),
                     ),
                     Text(
-                      isPublic
-                          ? 'Entry tickets + public transit'
-                          : 'Entry tickets + est. ${widget.transport.toLowerCase()} transit',
+                      modeMeta.costSubtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1885,15 +1953,15 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.directions_transit_outlined,
+                      Icon(
+                        modeMeta.icon,
                         size: 14,
                         color: FuntaColors.primary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          isPublic ? 'Public Transit' : 'Est. Transit',
+                          modeMeta.costLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -2122,8 +2190,9 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     required String timeText,
     required _TransitGuide guide,
   }) {
-    final icon = _getTransportIcon(widget.transport);
-    final showPublicDetails = _isPublicTransport(widget.transport);
+    final modeMeta = _transportMeta;
+    final icon = modeMeta.icon;
+    final showPublicDetails = modeMeta.key == _MultiActiveTransportKey.transit;
     final rides = guide.rides;
     final hasMultiRides =
         showPublicDetails && rides != null && rides.length > 1;
@@ -2457,29 +2526,33 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                             children: [
                               Icon(icon, size: 15, color: FuntaColors.primary),
                               const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  labelText,
+                              Expanded(
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: labelText,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: FuntaColors.onSurface,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: ' · ${modeMeta.connectorLabel}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: FuntaColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: FuntaColors.onSurface,
-                                  ),
                                 ),
                               ),
-                              Text(
-                                ' · ${widget.transport}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: FuntaColors.primary,
-                                ),
-                              ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               Text(
                                 timeText,
                                 style: const TextStyle(

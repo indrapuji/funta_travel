@@ -314,19 +314,88 @@ const Map<String, _NavTransitGuide> _kCustomNavTransitGuides = {
   ),
 };
 
-bool _isNavPublicTransport(String mode) {
-  final m = mode.toLowerCase();
-  if (m.contains('car') ||
-      m.contains('walk') ||
-      m.contains('bike') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
-      m.contains('drive') ||
-      m.contains('ride') ||
-      m.contains('taxi')) {
-    return false;
+enum _NavTransportKey {
+  transit,
+  driving,
+  walking,
+  cycling,
+}
+
+class _NavTransportMeta {
+  final _NavTransportKey key;
+  final String headerLoopLabel;
+  final String displayLabel;
+  final String legsHeaderLabel;
+  final IconData icon;
+  final double timeMultiplier;
+
+  const _NavTransportMeta({
+    required this.key,
+    required this.headerLoopLabel,
+    required this.displayLabel,
+    required this.legsHeaderLabel,
+    required this.icon,
+    required this.timeMultiplier,
+  });
+}
+
+const Map<_NavTransportKey, _NavTransportMeta> _kNavTransportMeta = {
+  _NavTransportKey.transit: _NavTransportMeta(
+    key: _NavTransportKey.transit,
+    headerLoopLabel: 'Transit Loop',
+    displayLabel: 'Transit',
+    legsHeaderLabel: 'Public Transportation',
+    icon: Icons.directions_transit_rounded,
+    timeMultiplier: 1.0,
+  ),
+  _NavTransportKey.driving: _NavTransportMeta(
+    key: _NavTransportKey.driving,
+    headerLoopLabel: 'Drive Loop',
+    displayLabel: 'Private Car',
+    legsHeaderLabel: 'Private Car',
+    icon: Icons.directions_car_rounded,
+    timeMultiplier: 0.85,
+  ),
+  _NavTransportKey.walking: _NavTransportMeta(
+    key: _NavTransportKey.walking,
+    headerLoopLabel: 'Walking Loop',
+    displayLabel: 'Walking',
+    legsHeaderLabel: 'Walking',
+    icon: Icons.directions_walk_rounded,
+    timeMultiplier: 2.5,
+  ),
+  _NavTransportKey.cycling: _NavTransportMeta(
+    key: _NavTransportKey.cycling,
+    headerLoopLabel: 'Cycling Loop',
+    displayLabel: 'Cycling',
+    legsHeaderLabel: 'Cycling',
+    icon: Icons.directions_bike_rounded,
+    timeMultiplier: 1.35,
+  ),
+};
+
+_NavTransportKey _resolveNavTransport(String mode) {
+  final m = mode.trim().toLowerCase();
+  if (m.contains('walk') || m.contains('foot')) {
+    return _NavTransportKey.walking;
   }
-  return true;
+  if (m.contains('cycl') || m.contains('bicycle') || m.contains('bike')) {
+    return _NavTransportKey.cycling;
+  }
+  if (m.contains('driv') ||
+      m.contains('car') ||
+      m.contains('rental') ||
+      m.contains('ride') ||
+      m.contains('taxi') ||
+      m.contains('grab') ||
+      m.contains('gojek')) {
+    return _NavTransportKey.driving;
+  }
+  return _NavTransportKey.transit;
+}
+
+_NavTransportMeta _getNavTransportMeta(String mode) {
+  return _kNavTransportMeta[_resolveNavTransport(mode)]!;
 }
 
 _NavTransitGuide _getNavLegGuide(
@@ -690,7 +759,13 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     return nodes;
   }
 
-  List<_NavRouteLeg> _buildLegs(List<_NavRouteNode> nodes) {
+  _NavTransportMeta get _transportMeta =>
+      _getNavTransportMeta(widget.transport);
+
+  List<_NavRouteLeg> _buildLegs(
+    List<_NavRouteNode> nodes,
+    _NavTransportMeta modeMeta,
+  ) {
     final legs = <_NavRouteLeg>[];
     for (int i = 0; i < nodes.length - 1; i++) {
       final from = nodes[i];
@@ -698,7 +773,8 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
       final dx = to.coord.dx - from.coord.dx;
       final dy = to.coord.dy - from.coord.dy;
       final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
-      final mins = math.max(6, (km * 3.2).round());
+      final baseMins = math.max(6, (km * 3.2).round());
+      final mins = math.max(4, (baseMins * modeMeta.timeMultiplier).round());
       legs.add(
         _NavRouteLeg(
           idx: i,
@@ -754,12 +830,13 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
     final plan = _plans[_activeDayIdx.clamp(0, _plans.length - 1)];
+    final modeMeta = _transportMeta;
     final nodes = _buildNodes(plan);
-    final legs = _buildLegs(nodes);
+    final legs = _buildLegs(nodes, modeMeta);
     final safeLegIdx =
         legs.isNotEmpty ? _activeLegIdx.clamp(0, legs.length - 1) : 0;
     final currentLeg = legs.isNotEmpty ? legs[safeLegIdx] : null;
-    final showPublic = _isNavPublicTransport(widget.transport);
+    final showPublic = modeMeta.key == _NavTransportKey.transit;
     final currentGuide = currentLeg != null
         ? _getNavLegGuide(currentLeg, isCustomTrip: widget.isCustomTrip)
         : _kNavPublicTransitGuides['return']!;
@@ -814,7 +891,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                               Text(
                                 widget.isCustomTrip
                                     ? '${widget.tripName} · Custom Loop'
-                                    : '${widget.tripName} · Circular Loop',
+                                    : '${widget.tripName} · ${modeMeta.headerLoopLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1002,6 +1079,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                           legIndex: safeLegIdx,
                           totalLegs: legs.length,
                           showPublic: showPublic,
+                          modeMeta: modeMeta,
                           guide: currentGuide,
                         ),
                       const SizedBox(height: 16),
@@ -1022,7 +1100,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                             ),
                             Flexible(
                               child: Text(
-                                '${legs.length} legs · ${widget.transport}',
+                                '${legs.length} legs · ${modeMeta.legsHeaderLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1238,6 +1316,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     required int legIndex,
     required int totalLegs,
     required bool showPublic,
+    required _NavTransportMeta modeMeta,
     required _NavTransitGuide guide,
   }) {
     return Container(
@@ -1271,8 +1350,8 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.navigation_rounded,
+                    Icon(
+                      modeMeta.icon,
                       size: 14,
                       color: FuntaColors.primary,
                     ),
@@ -1291,7 +1370,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
               Text(
                 showPublic
                     ? '${guide.price} · ${leg.mins} min'
-                    : '${leg.mins} min',
+                    : '${leg.mins} min · ${modeMeta.displayLabel}',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1476,8 +1555,8 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
               showPublic
                   ? (guide.how ?? '')
                   : (leg.isReturn
-                      ? 'Final circular leg back to ${widget.hotel} (${leg.mins} min via ${widget.transport}).'
-                      : 'Head toward ${leg.to.name} (${leg.mins} min via ${widget.transport}).'),
+                      ? 'Final circular leg back to ${widget.hotel} (${leg.mins} min via ${modeMeta.displayLabel}).'
+                      : 'Head toward ${leg.to.name} (${leg.mins} min via ${modeMeta.displayLabel}).'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
