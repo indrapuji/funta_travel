@@ -87,6 +87,26 @@ class TripModel {
     );
   }
 
+  TripModel copyWith({
+    String? id,
+    String? title,
+    String? city,
+    String? dateRange,
+    int? destinationCount,
+    double? totalDistanceKm,
+    String? status,
+  }) {
+    return TripModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      city: city ?? this.city,
+      dateRange: dateRange ?? this.dateRange,
+      destinationCount: destinationCount ?? this.destinationCount,
+      totalDistanceKm: totalDistanceKm ?? this.totalDistanceKm,
+      status: status ?? this.status,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,

@@ -1244,10 +1244,12 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
           distLabel: _activeDayPlan.distance,
           stops: builtSingleStops,
           onBack: () => Navigator.of(routeContext).pop(),
-          onSaveExit: () {
-            Navigator.of(routeContext).pop();
-            widget.onClose?.call();
-          },
+          onSaveExit: widget.onClose != null
+              ? () {
+                  Navigator.of(routeContext).pop();
+                  widget.onClose!();
+                }
+              : null,
           onFinishTrip: () {
             Navigator.of(routeContext).pop();
             widget.onStartTrip?.call();

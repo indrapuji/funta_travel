@@ -78,6 +78,12 @@ const Map<String, Offset> _kDefaultNavCoords = {
   'tmii-alt': Offset(188, 286),
   'scbd': Offset(128, 262),
   'scbd-alt': Offset(168, 220),
+  'cathedral': Offset(234, 132),
+  'museum-macan': Offset(78, 168),
+  'taman-mini': Offset(288, 264),
+  'ragunan': Offset(192, 286),
+  'gbk-senayan': Offset(128, 256),
+  'pik-cove': Offset(64, 54),
 };
 
 const Map<String, String> _kNavStopFees = {
@@ -97,6 +103,29 @@ const Map<String, String> _kNavStopFees = {
   'tmii-alt': 'Rp 15.000',
   'scbd': 'Free',
   'scbd-alt': 'Free',
+  'cathedral': 'Free',
+  'museum-macan': 'Rp 70.000',
+  'taman-mini': 'Rp 35.000',
+  'ragunan': 'Rp 4.000',
+  'gbk-senayan': 'Free',
+  'pik-cove': 'Free',
+};
+
+const Map<String, String> _kCustomNavStopFees = {
+  'monas': 'Rp 15.000',
+  'istiqlal': 'Free',
+  'cathedral': 'Free',
+  'grand-indo': 'Free',
+  'kota-tua': 'Free',
+  'glodok': 'Free',
+  'museum-macan': 'Rp 70.000',
+  'ancol': 'Rp 30.000',
+  'taman-mini': 'Rp 35.000',
+  'tmii': 'Rp 35.000',
+  'ragunan': 'Rp 4.000',
+  'gbk-senayan': 'Free',
+  'pik-cove': 'Free',
+  'scbd': 'Free',
 };
 
 const Map<String, _NavTransitGuide> _kNavPublicTransitGuides = {
@@ -200,8 +229,87 @@ const Map<String, _NavTransitGuide> _kNavPublicTransitGuides = {
     how: 'Take MRT Jakarta · Istora → Bundaran HI',
     price: 'Rp 5.000',
   ),
+  'cathedral': _NavTransitGuide(
+    how: 'Walk 3 min via Tunnel of Friendship · Juanda → Cathedral',
+    price: 'Free',
+  ),
+  'museum-macan': _NavTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer at Halte Harmoni (walk 3 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Glodok → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 3 / 8',
+        route: 'Harmoni → Kebon Jeruk',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'taman-mini': _NavTransitGuide(
+    price: 'Rp 8.500',
+    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'MRT Jakarta',
+        route: 'Bundaran HI → Dukuh Atas',
+        fare: 'Rp 5.000',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 7D',
+        route: 'Cawang → TMII Gate',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
+  'gbk-senayan': _NavTransitGuide(
+    how: 'Take MRT Jakarta · Dukuh Atas → Istora Mandiri (GBK)',
+    price: 'Rp 5.000',
+  ),
+  'pik-cove': _NavTransitGuide(
+    price: 'Rp 7.000',
+    transferNote: 'Transfer at Halte Monas to PIK shuttle (walk 3 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Senayan → Monas',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta 1A',
+        route: 'Monas → PIK Avenue',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
   'return': _NavTransitGuide(
     how: 'Take TransJakarta Koridor 1 / MRT → Bundaran HI',
+    price: 'Rp 3.500',
+  ),
+};
+
+const Map<String, _NavTransitGuide> _kCustomNavTransitGuides = {
+  'ancol': _NavTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Kota',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 5',
+        route: 'Kota → Ancol',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'return': _NavTransitGuide(
+    how: 'Take TransJakarta / MRT · Last Stop → Bundaran HI',
     price: 'Rp 3.500',
   ),
 };
@@ -221,10 +329,22 @@ bool _isNavPublicTransport(String mode) {
   return true;
 }
 
-_NavTransitGuide _getNavLegGuide(_NavRouteLeg leg) {
-  if (leg.isReturn) return _kNavPublicTransitGuides['return']!;
+_NavTransitGuide _getNavLegGuide(
+  _NavRouteLeg leg, {
+  bool isCustomTrip = false,
+}) {
+  if (leg.isReturn) {
+    return isCustomTrip
+        ? _kCustomNavTransitGuides['return']!
+        : _kNavPublicTransitGuides['return']!;
+  }
+  if (isCustomTrip && _kCustomNavTransitGuides.containsKey(leg.to.id)) {
+    return _kCustomNavTransitGuides[leg.to.id]!;
+  }
   return _kNavPublicTransitGuides[leg.to.id] ??
-      _kNavPublicTransitGuides['return']!;
+      (isCustomTrip
+          ? _kCustomNavTransitGuides['return']!
+          : _kNavPublicTransitGuides['return']!);
 }
 
 String _getNavLegSummaryText(_NavTransitGuide guide) {
@@ -336,6 +456,145 @@ const List<ActiveTripDayPlan> _kFallbackNavPlans = [
   ),
 ];
 
+const List<ActiveTripDayPlan> _kCustomFallbackNavPlans = [
+  ActiveTripDayPlan(
+    day: 1,
+    theme: 'Central & Heritage',
+    distKm: 14.2,
+    transitMin: 44,
+    stops: [
+      ActiveTripStop(
+        id: 'monas',
+        name: 'Monas (National Monument)',
+        area: 'Central Jakarta',
+        durationMin: 90,
+        hours: '08:00–16:00',
+        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+        mapCoord: Offset(185, 132),
+      ),
+      ActiveTripStop(
+        id: 'istiqlal',
+        name: 'Istiqlal Mosque',
+        area: 'Central Jakarta',
+        durationMin: 60,
+        hours: '04:00–22:00',
+        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+        mapCoord: Offset(222, 118),
+      ),
+      ActiveTripStop(
+        id: 'cathedral',
+        name: 'Jakarta Cathedral',
+        area: 'Pasar Baru · Central',
+        durationMin: 45,
+        hours: '06:00–18:00',
+        imageAsset:
+            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+        mapCoord: Offset(234, 132),
+      ),
+      ActiveTripStop(
+        id: 'grand-indo',
+        name: 'Grand Indonesia',
+        area: 'Thamrin · Central',
+        durationMin: 120,
+        hours: '10:00–22:00',
+        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
+        mapCoord: Offset(168, 220),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 2,
+    theme: 'Old Town & North Coast',
+    distKm: 24.6,
+    transitMin: 64,
+    stops: [
+      ActiveTripStop(
+        id: 'kota-tua',
+        name: 'Kota Tua (Old Town)',
+        area: 'West Jakarta',
+        durationMin: 120,
+        hours: '08:00–21:00',
+        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
+        mapCoord: Offset(118, 74),
+      ),
+      ActiveTripStop(
+        id: 'glodok',
+        name: 'Glodok Chinatown',
+        area: 'West Jakarta',
+        durationMin: 90,
+        hours: '09:00–21:00',
+        imageAsset:
+            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+        mapCoord: Offset(135, 98),
+      ),
+      ActiveTripStop(
+        id: 'museum-macan',
+        name: 'Museum MACAN',
+        area: 'West Jakarta',
+        durationMin: 90,
+        hours: '10:00–18:00',
+        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+        mapCoord: Offset(78, 168),
+      ),
+      ActiveTripStop(
+        id: 'ancol',
+        name: 'Ancol Dreamland',
+        area: 'North Jakarta',
+        durationMin: 150,
+        hours: '06:00–22:00',
+        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
+        mapCoord: Offset(235, 56),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 3,
+    theme: 'South & Culture',
+    distKm: 32.8,
+    transitMin: 78,
+    stops: [
+      ActiveTripStop(
+        id: 'taman-mini',
+        name: 'Taman Mini Indonesia',
+        area: 'East Jakarta',
+        durationMin: 150,
+        hours: '06:00–18:00',
+        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
+        mapCoord: Offset(288, 264),
+      ),
+      ActiveTripStop(
+        id: 'ragunan',
+        name: 'Ragunan Zoo & Park',
+        area: 'South Jakarta',
+        durationMin: 120,
+        hours: '07:00–16:00',
+        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
+        mapCoord: Offset(192, 286),
+      ),
+      ActiveTripStop(
+        id: 'gbk-senayan',
+        name: 'Senayan & GBK Park',
+        area: 'Senayan · South',
+        durationMin: 90,
+        hours: '06:00–22:00',
+        imageAsset:
+            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+        mapCoord: Offset(128, 256),
+      ),
+      ActiveTripStop(
+        id: 'pik-cove',
+        name: 'PIK Avenue & Cove',
+        area: 'North Coast',
+        durationMin: 90,
+        hours: '10:00–22:00',
+        imageAsset:
+            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+        mapCoord: Offset(64, 54),
+      ),
+    ],
+  ),
+];
+
 class LiveRouteNavigationScreen extends StatefulWidget {
   final String tripName;
   final String hotel;
@@ -343,6 +602,7 @@ class LiveRouteNavigationScreen extends StatefulWidget {
   final List<ActiveTripDayPlan>? dayPlans;
   final int initialDayIdx;
   final int initialLegIdx;
+  final bool isCustomTrip;
   final VoidCallback? onBack;
   final void Function(int dayIdx, String stopId)? onCheckInStop;
   final void Function(int dayIdx, int legIdx)? onSelectionChanged;
@@ -356,6 +616,7 @@ class LiveRouteNavigationScreen extends StatefulWidget {
     this.dayPlans,
     this.initialDayIdx = 0,
     this.initialLegIdx = 0,
+    this.isCustomTrip = false,
     this.onBack,
     this.onCheckInStop,
     this.onSelectionChanged,
@@ -371,10 +632,17 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
   late int _activeDayIdx;
   late int _activeLegIdx;
 
-  List<ActiveTripDayPlan> get _plans =>
-      (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
-          ? widget.dayPlans!
-          : _kFallbackNavPlans;
+  List<ActiveTripDayPlan> get _plans => (widget.dayPlans != null &&
+          widget.dayPlans!.isNotEmpty)
+      ? widget.dayPlans!
+      : (widget.isCustomTrip ? _kCustomFallbackNavPlans : _kFallbackNavPlans);
+
+  String _navStopFee(String id) {
+    if (widget.isCustomTrip && _kCustomNavStopFees.containsKey(id)) {
+      return _kCustomNavStopFees[id]!;
+    }
+    return _kNavStopFees[id] ?? 'Free';
+  }
 
   @override
   void initState() {
@@ -493,7 +761,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     final currentLeg = legs.isNotEmpty ? legs[safeLegIdx] : null;
     final showPublic = _isNavPublicTransport(widget.transport);
     final currentGuide = currentLeg != null
-        ? _getNavLegGuide(currentLeg)
+        ? _getNavLegGuide(currentLeg, isCustomTrip: widget.isCustomTrip)
         : _kNavPublicTransitGuides['return']!;
 
     return Scaffold(
@@ -544,7 +812,9 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · Circular Loop',
+                                widget.isCustomTrip
+                                    ? '${widget.tripName} · Custom Loop'
+                                    : '${widget.tripName} · Circular Loop',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1058,7 +1328,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Entry: ${_kNavStopFees[leg.to.id] ?? 'Free'}',
+                    'Entry: ${_navStopFee(leg.to.id)}',
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -1292,7 +1562,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     required bool isCurrent,
     required bool showPublic,
   }) {
-    final guide = _getNavLegGuide(leg);
+    final guide = _getNavLegGuide(leg, isCustomTrip: widget.isCustomTrip);
     return Material(
       color: isCurrent
           ? FuntaColors.primaryFixed.withValues(alpha: 0.5)

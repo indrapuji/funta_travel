@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'live_route_navigation_screen.dart';
 import 'plan_first_trip_screen.dart';
@@ -85,6 +86,29 @@ const Map<String, String> _kStopFees = {
   'tmii-alt': 'Rp 15.000',
   'scbd': 'Free',
   'scbd-alt': 'Free',
+  'cathedral': 'Free',
+  'museum-macan': 'Rp 70.000',
+  'taman-mini': 'Rp 35.000',
+  'ragunan': 'Rp 4.000',
+  'gbk-senayan': 'Free',
+  'pik-cove': 'Free',
+};
+
+const Map<String, String> _kCustomStopFees = {
+  'monas': 'Rp 15.000',
+  'istiqlal': 'Free',
+  'cathedral': 'Free',
+  'grand-indo': 'Free',
+  'kota-tua': 'Free',
+  'glodok': 'Free',
+  'museum-macan': 'Rp 70.000',
+  'ancol': 'Rp 30.000',
+  'taman-mini': 'Rp 35.000',
+  'tmii': 'Rp 35.000',
+  'ragunan': 'Rp 4.000',
+  'gbk-senayan': 'Free',
+  'pik-cove': 'Free',
+  'scbd': 'Free',
 };
 
 const Map<String, _TransitGuide> _kPublicTransitGuides = {
@@ -212,8 +236,87 @@ const Map<String, _TransitGuide> _kPublicTransitGuides = {
     how: 'Take MRT Jakarta · Istora → Bundaran HI',
     price: 'Rp 5.000',
   ),
+  'cathedral': _TransitGuide(
+    how: 'Walk 3 min via Tunnel of Friendship · Juanda → Cathedral',
+    price: 'Free',
+  ),
+  'museum-macan': _TransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer at Halte Harmoni (walk 3 min)',
+    rides: [
+      _TransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Glodok → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _TransitRide(
+        line: 'TransJakarta Koridor 3 / 8',
+        route: 'Harmoni → Kebon Jeruk',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'taman-mini': _TransitGuide(
+    price: 'Rp 8.500',
+    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
+    rides: [
+      _TransitRide(
+        line: 'MRT Jakarta',
+        route: 'Bundaran HI → Dukuh Atas',
+        fare: 'Rp 5.000',
+      ),
+      _TransitRide(
+        line: 'TransJakarta Koridor 7D',
+        route: 'Cawang → TMII Gate',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
+  'gbk-senayan': _TransitGuide(
+    how: 'Take MRT Jakarta · Dukuh Atas → Istora Mandiri (GBK)',
+    price: 'Rp 5.000',
+  ),
+  'pik-cove': _TransitGuide(
+    price: 'Rp 7.000',
+    transferNote: 'Transfer at Halte Monas to PIK shuttle (walk 3 min)',
+    rides: [
+      _TransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Senayan → Monas',
+        fare: 'Rp 3.500',
+      ),
+      _TransitRide(
+        line: 'TransJakarta 1A',
+        route: 'Monas → PIK Avenue',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
   'return': _TransitGuide(
     how: 'Take TransJakarta Koridor 1 / MRT → Bundaran HI',
+    price: 'Rp 3.500',
+  ),
+};
+
+const Map<String, _TransitGuide> _kCustomTransitGuides = {
+  'ancol': _TransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
+    rides: [
+      _TransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Kota',
+        fare: 'Rp 3.500',
+      ),
+      _TransitRide(
+        line: 'TransJakarta Koridor 5',
+        route: 'Kota → Ancol',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'return': _TransitGuide(
+    how: 'Take TransJakarta / MRT · Last Stop → Bundaran HI',
     price: 'Rp 3.500',
   ),
 };
@@ -317,6 +420,145 @@ const List<ActiveTripDayPlan> _kDefaultPlans = [
   ),
 ];
 
+const List<ActiveTripDayPlan> _kCustomDefaultPlans = [
+  ActiveTripDayPlan(
+    day: 1,
+    theme: 'Central & Heritage',
+    distKm: 14.2,
+    transitMin: 44,
+    stops: [
+      ActiveTripStop(
+        id: 'monas',
+        name: 'Monas (National Monument)',
+        area: 'Central Jakarta',
+        durationMin: 90,
+        hours: '08:00–16:00',
+        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+        mapCoord: Offset(188, 182),
+      ),
+      ActiveTripStop(
+        id: 'istiqlal',
+        name: 'Istiqlal Mosque',
+        area: 'Central Jakarta',
+        durationMin: 60,
+        hours: '04:00–22:00',
+        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+        mapCoord: Offset(215, 162),
+      ),
+      ActiveTripStop(
+        id: 'cathedral',
+        name: 'Jakarta Cathedral',
+        area: 'Pasar Baru · Central',
+        durationMin: 45,
+        hours: '06:00–18:00',
+        imageAsset:
+            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+        mapCoord: Offset(228, 178),
+      ),
+      ActiveTripStop(
+        id: 'grand-indo',
+        name: 'Grand Indonesia',
+        area: 'Thamrin · Central',
+        durationMin: 120,
+        hours: '10:00–22:00',
+        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
+        mapCoord: Offset(172, 262),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 2,
+    theme: 'Old Town & North Coast',
+    distKm: 24.6,
+    transitMin: 64,
+    stops: [
+      ActiveTripStop(
+        id: 'kota-tua',
+        name: 'Kota Tua (Old Town)',
+        area: 'West Jakarta',
+        durationMin: 120,
+        hours: '08:00–21:00',
+        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
+        mapCoord: Offset(158, 108),
+      ),
+      ActiveTripStop(
+        id: 'glodok',
+        name: 'Glodok Chinatown',
+        area: 'West Jakarta',
+        durationMin: 90,
+        hours: '09:00–21:00',
+        imageAsset:
+            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+        mapCoord: Offset(164, 138),
+      ),
+      ActiveTripStop(
+        id: 'museum-macan',
+        name: 'Museum MACAN',
+        area: 'West Jakarta',
+        durationMin: 90,
+        hours: '10:00–18:00',
+        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+        mapCoord: Offset(82, 218),
+      ),
+      ActiveTripStop(
+        id: 'ancol',
+        name: 'Ancol Dreamland',
+        area: 'North Jakarta',
+        durationMin: 150,
+        hours: '06:00–22:00',
+        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
+        mapCoord: Offset(235, 82),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 3,
+    theme: 'South & Culture',
+    distKm: 32.8,
+    transitMin: 78,
+    stops: [
+      ActiveTripStop(
+        id: 'taman-mini',
+        name: 'Taman Mini Indonesia',
+        area: 'East Jakarta',
+        durationMin: 150,
+        hours: '06:00–18:00',
+        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
+        mapCoord: Offset(305, 385),
+      ),
+      ActiveTripStop(
+        id: 'ragunan',
+        name: 'Ragunan Zoo & Park',
+        area: 'South Jakarta',
+        durationMin: 120,
+        hours: '07:00–16:00',
+        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
+        mapCoord: Offset(195, 425),
+      ),
+      ActiveTripStop(
+        id: 'gbk-senayan',
+        name: 'Senayan & GBK Park',
+        area: 'Senayan · South',
+        durationMin: 90,
+        hours: '06:00–22:00',
+        imageAsset:
+            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+        mapCoord: Offset(145, 312),
+      ),
+      ActiveTripStop(
+        id: 'pik-cove',
+        name: 'PIK Avenue & Cove',
+        area: 'North Coast',
+        durationMin: 90,
+        hours: '10:00–22:00',
+        imageAsset:
+            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+        mapCoord: Offset(75, 74),
+      ),
+    ],
+  ),
+];
+
 IconData _getTransportIcon(String mode) {
   final m = mode.toLowerCase();
   if (m.contains('car') || m.contains('drive') || m.contains('rental')) {
@@ -387,6 +629,9 @@ class ActiveMultiDayTripScreen extends StatefulWidget {
   final String transport;
   final String departureTime;
   final List<ActiveTripDayPlan>? dayPlans;
+  final bool isCustomTrip;
+  final int initialDayIdx;
+  final Map<String, bool>? initialVisitedMap;
   final VoidCallback? onBack;
   final VoidCallback? onFinishTrip;
   final VoidCallback? onSaveExit;
@@ -398,6 +643,9 @@ class ActiveMultiDayTripScreen extends StatefulWidget {
     this.transport = 'Public Transportation',
     this.departureTime = '08:00',
     this.dayPlans,
+    this.isCustomTrip = false,
+    this.initialDayIdx = 0,
+    this.initialVisitedMap,
     this.onBack,
     this.onFinishTrip,
     this.onSaveExit,
@@ -414,10 +662,56 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   bool _hasSavedUpdate = false;
   final Map<String, bool> _visitedMap = <String, bool>{};
 
+  @override
+  void initState() {
+    super.initState();
+    if (_plans.isNotEmpty) {
+      _activeDayIdx = widget.initialDayIdx.clamp(0, _plans.length - 1);
+    }
+    if (widget.initialVisitedMap != null) {
+      _visitedMap.addAll(widget.initialVisitedMap!);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _persistProgress();
+      }
+    });
+  }
+
+  void _persistProgress() {
+    ActiveTripProgressService.instance.saveMultiDayProgress(
+      tripName: widget.tripName,
+      hotel: widget.hotel,
+      transport: widget.transport,
+      departureTime: widget.departureTime,
+      dayPlans: _plans,
+      isCustomTrip: widget.isCustomTrip,
+      activeDayIdx: _activeDayIdx,
+      visitedMap: _visitedMap,
+    );
+  }
+
   List<ActiveTripDayPlan> get _plans =>
       (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
           ? widget.dayPlans!
-          : _kDefaultPlans;
+          : (widget.isCustomTrip ? _kCustomDefaultPlans : _kDefaultPlans);
+
+  String _stopFee(String id) {
+    if (widget.isCustomTrip && _kCustomStopFees.containsKey(id)) {
+      return _kCustomStopFees[id]!;
+    }
+    return _kStopFees[id] ?? 'Free';
+  }
+
+  _TransitGuide _transitGuide(String id) {
+    if (widget.isCustomTrip && _kCustomTransitGuides.containsKey(id)) {
+      return _kCustomTransitGuides[id]!;
+    }
+    return _kPublicTransitGuides[id] ??
+        (widget.isCustomTrip
+            ? _kCustomTransitGuides['return']!
+            : _kPublicTransitGuides['return']!);
+  }
 
   ActiveTripDayPlan get _activePlan =>
       _plans[_activeDayIdx.clamp(0, _plans.length - 1)];
@@ -484,6 +778,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       _visitedMap[key] = nextDone;
       _hasSavedUpdate = true;
     });
+    _persistProgress();
     _showToast(
       nextDone ? 'Checked in at ${stop.name}' : 'Marked ${stop.name} upcoming',
     );
@@ -498,6 +793,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       }
       _hasSavedUpdate = true;
     });
+    _persistProgress();
     _showToast(
       allDone
           ? 'Reset Day ${_activePlan.day} stops'
@@ -511,26 +807,26 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     int tickets = 0;
     int transit = 0;
     for (final s in plan.stops) {
-      tickets += _parseRupiah(_kStopFees[s.id] ?? 'Free');
-      final guide =
-          _kPublicTransitGuides[s.id] ?? _kPublicTransitGuides['return']!;
+      tickets += _parseRupiah(_stopFee(s.id));
+      final guide = _transitGuide(s.id);
       transit += _parseRupiah(guide.price);
     }
-    transit += _parseRupiah(_kPublicTransitGuides['return']!.price);
+    transit += _parseRupiah(_transitGuide('return').price);
     return (tickets: tickets, transit: transit, total: tickets + transit);
   }
 
   void _handleSaveAndExit() {
     setState(() => _hasSavedUpdate = true);
+    _persistProgress();
     if (widget.onSaveExit != null) {
       widget.onSaveExit!();
     } else {
-      _showToast('Progress saved! Resume anytime from My Trips.');
+      _showToast('Progress saved! Resume anytime from Home or My Trips.');
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 
-  void _openLiveRouteNav({int focusedLeg = 0}) {
+  void _openLiveRoute({int focusedLeg = 0}) {
     setState(() => _focusedLegIdx = focusedLeg);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -541,18 +837,22 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
           dayPlans: _plans,
           initialDayIdx: _activeDayIdx,
           initialLegIdx: focusedLeg,
+          isCustomTrip: widget.isCustomTrip,
           onSelectionChanged: (dayIdx, legIdx) {
             if (!mounted) return;
             setState(() {
               _activeDayIdx = dayIdx;
               _focusedLegIdx = legIdx;
             });
+            _persistProgress();
           },
           onCheckInStop: (dayIdx, stopId) {
             if (!mounted) return;
             setState(() {
               _visitedMap['$dayIdx-$stopId'] = true;
+              _hasSavedUpdate = true;
             });
+            _persistProgress();
             _showToast('Checked in stop!');
           },
           onBack: () => Navigator.of(routeCtx).pop(),
@@ -566,6 +866,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   }
 
   void _openTripCompleted() {
+    ActiveTripProgressService.instance.markMultiDayCompleted();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (completedCtx) => TripCompletedScreen(
@@ -573,7 +874,13 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
           hotel: widget.hotel,
           dayPlans: _plans,
           visitedMap: Map<String, bool>.from(_visitedMap),
-          onBack: () => Navigator.of(completedCtx).pop(),
+          isCustomTrip: widget.isCustomTrip,
+          onBack: () {
+            Navigator.of(completedCtx).pop();
+            if (mounted) {
+              _persistProgress();
+            }
+          },
           onMyTrips: () {
             Navigator.of(completedCtx).pop();
             if (widget.onFinishTrip != null) {
@@ -598,7 +905,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   }
 
   void _openLiveMap({int focusedLeg = 0}) {
-    _openLiveRouteNav(focusedLeg: focusedLeg);
+    _openLiveRoute(focusedLeg: focusedLeg);
   }
 
   // ignore: unused_element
@@ -896,17 +1203,21 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                             color: FuntaColors.onSurface,
                             size: 22,
                           ),
-                          tooltip: 'Back to Picked For You',
+                          tooltip: widget.isCustomTrip
+                              ? 'Back to Itinerary'
+                              : 'Back to Picked For You',
                           visualDensity: VisualDensity.compact,
                         ),
                         Expanded(
                           child: Column(
                             children: [
-                              const Text(
-                                'Active Multi-Day Trip',
+                              Text(
+                                widget.isCustomTrip
+                                    ? 'Active Custom Trip'
+                                    : 'Active Multi-Day Trip',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                   color: FuntaColors.onSurface,
@@ -998,10 +1309,13 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       ),
                       const SizedBox(height: 8),
                       _buildSegmentedDayBar(
-                        onTap: (idx) => setState(() {
-                          _activeDayIdx = idx;
-                          _hasSavedUpdate = true;
-                        }),
+                        onTap: (idx) {
+                          setState(() {
+                            _activeDayIdx = idx;
+                            _hasSavedUpdate = true;
+                          });
+                          _persistProgress();
+                        },
                       ),
                       const SizedBox(height: 20),
                       _buildStartAnchorCard(),
@@ -1035,8 +1349,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                               ? 'Stay → Stop 1'
                               : 'Stop $i → Stop ${i + 1}',
                           timeText: '$legMins min',
-                          guide: _kPublicTransitGuides[plan.stops[i].id] ??
-                              _kPublicTransitGuides['return']!,
+                          guide: _transitGuide(plan.stops[i].id),
                         ),
                         const SizedBox(height: 12),
                         _buildStopCheckInCard(plan.stops[i], i),
@@ -1045,7 +1358,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       _buildTransitConnector(
                         labelText: 'Stop ${plan.stops.length} → Return',
                         timeText: '14 min',
-                        guide: _kPublicTransitGuides['return']!,
+                        guide: _transitGuide('return'),
                       ),
                       const SizedBox(height: 20),
                       _buildReturnAnchorCard(),
@@ -1258,7 +1571,9 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      '${_plans.length}-Day Circular Loop',
+                      widget.isCustomTrip
+                          ? '${_plans.length}-Day Custom Loop'
+                          : '${_plans.length}-Day Circular Loop',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -2335,9 +2650,9 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            (_kStopFees[stop.id] ?? 'Free') == 'Free'
+                            _stopFee(stop.id) == 'Free'
                                 ? 'Free Entry'
-                                : 'Entry ${_kStopFees[stop.id]}',
+                                : 'Entry ${_stopFee(stop.id)}',
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
@@ -2468,9 +2783,11 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'RETURN LOOP · 19:30',
-                  style: TextStyle(
+                Text(
+                  widget.isCustomTrip
+                      ? 'RETURN LOOP · 18:30'
+                      : 'RETURN LOOP · 19:30',
+                  style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.4,
                     fontWeight: FontWeight.w700,

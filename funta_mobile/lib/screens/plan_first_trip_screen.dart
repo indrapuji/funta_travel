@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import 'multi_day_create_trip_screen.dart';
 import 'picked_for_you_screen.dart';
+import 'single_day_create_trip_screen.dart';
 
 enum _TripMode { single, multi }
 
@@ -857,7 +859,6 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     final resolvedTripName = _tripNameController.text.trim().isNotEmpty
         ? _tripNameController.text.trim()
         : _getDefaultTripName(resolvedCity, _mode);
-    final shortCity = resolvedCity.split(',').first.trim();
 
     if (_planStyle == _PlanStyle.picked) {
       String fmtTime(TimeOfDay t) =>
@@ -877,14 +878,41 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           ),
         ),
       );
+    } else if (_mode == _TripMode.multi) {
+      String fmtTime(TimeOfDay t) =>
+          '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => MultiDayCreateTripScreen(
+            initialDraft: MultiDayTripDraft(
+              tripName: resolvedTripName,
+              city: resolvedCity,
+              hotel: resolvedHotel,
+              checkin: _checkin,
+              checkout: _checkout,
+              days: _days,
+              transport: _transport,
+              pace: _pace,
+              departureTime: fmtTime(_startTime),
+            ),
+          ),
+        ),
+      );
     } else {
-      final msg = _mode == _TripMode.single
-          ? 'Saved $shortCity single-day setup — pick your destinations next.'
-          : 'Saved $shortCity $_days-day setup — pick your destinations next.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          behavior: SnackBarBehavior.floating,
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SingleDayCreateTripScreen(
+            initialDraft: SingleDayTripDraft(
+              tripName: resolvedTripName,
+              city: resolvedCity,
+              hotel: resolvedHotel,
+              tripDate: _tripDate,
+              departureTime: _startTime,
+              returnTime: _returnTime,
+              transport: _transport,
+              pace: _pace,
+            ),
+          ),
         ),
       );
     }
@@ -1287,7 +1315,9 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                               Text(
                                 _planStyle == _PlanStyle.picked
                                     ? "See FUNTA's Picked Route"
-                                    : 'Choose Destinations',
+                                    : _mode == _TripMode.multi
+                                        ? 'Set Up Multi-Day Trip'
+                                        : 'Choose Destinations',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,

@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
+import 'plan_first_trip_screen.dart';
 import 'single_day_live_navigation_screen.dart';
-import 'trip_completed_screen.dart';
+import 'single_day_trip_completed_screen.dart';
 
 class SingleDayStopItem {
   final String id;
@@ -61,8 +62,16 @@ const Map<String, String> _kSingleStopFees = {
   'monas-alt': 'Free',
   'istiqlal': 'Free',
   'istiqlal-alt': 'Free',
+  'cathedral': 'Free',
   'kota-tua': 'Rp 5.000',
   'kota-tua-alt': 'Free',
+  'glodok': 'Free',
+  'museum-macan': 'Rp 70.000',
+  'ancol': 'Rp 30.000',
+  'taman-mini': 'Rp 35.000',
+  'ragunan': 'Rp 4.000',
+  'gbk-senayan': 'Free',
+  'pik-cove': 'Free',
   'grand-indo': 'Free',
   'grand-indo-alt': 'Free',
 };
@@ -84,6 +93,10 @@ const Map<String, _SingleTransitGuide> _kSingleTransitGuides = {
     how: 'Take TransJakarta Koridor 2 · Monas → Lap. Banteng',
     price: 'Rp 3.500',
   ),
+  'cathedral': _SingleTransitGuide(
+    how: 'Walk 3 min via Tunnel of Friendship · Juanda → Cathedral',
+    price: 'Free',
+  ),
   'kota-tua': _SingleTransitGuide(
     price: 'Rp 3.500',
     transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
@@ -103,6 +116,82 @@ const Map<String, _SingleTransitGuide> _kSingleTransitGuides = {
   'kota-tua-alt': _SingleTransitGuide(
     how: 'Take TransJakarta Koridor 1 · Juanda → Glodok',
     price: 'Rp 3.500',
+  ),
+  'glodok': _SingleTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Kota Tua → Glodok',
+    price: 'Rp 3.500',
+  ),
+  'museum-macan': _SingleTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer at Halte Harmoni (walk 3 min)',
+    rides: [
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Glodok → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 3 / 8',
+        route: 'Harmoni → Kebon Jeruk',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'ancol': _SingleTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
+    rides: [
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Kota',
+        fare: 'Rp 3.500',
+      ),
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 5',
+        route: 'Kota → Ancol',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'taman-mini': _SingleTransitGuide(
+    price: 'Rp 8.500',
+    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
+    rides: [
+      _SingleTransitRide(
+        line: 'MRT Jakarta',
+        route: 'Bundaran HI → Dukuh Atas',
+        fare: 'Rp 5.000',
+      ),
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 7D',
+        route: 'Cawang → TMII Gate',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
+  'ragunan': _SingleTransitGuide(
+    how: 'Take TransJakarta Koridor 6 · Dukuh Atas → Ragunan',
+    price: 'Rp 3.500',
+  ),
+  'gbk-senayan': _SingleTransitGuide(
+    how: 'Take MRT Jakarta · Dukuh Atas → Istora Mandiri (GBK)',
+    price: 'Rp 5.000',
+  ),
+  'pik-cove': _SingleTransitGuide(
+    price: 'Rp 7.000',
+    transferNote: 'Transfer at Halte Monas to PIK shuttle (walk 3 min)',
+    rides: [
+      _SingleTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Senayan → Monas',
+        fare: 'Rp 3.500',
+      ),
+      _SingleTransitRide(
+        line: 'TransJakarta 1A',
+        route: 'Monas → PIK Avenue',
+        fare: 'Rp 3.500',
+      ),
+    ],
   ),
   'grand-indo': _SingleTransitGuide(
     how: 'Take TransJakarta Koridor 1 · Kota Tua → Bundaran HI',
@@ -174,7 +263,8 @@ bool _isPublicMode(String mode) {
       m.contains('scooter') ||
       m.contains('drive') ||
       m.contains('ride') ||
-      m.contains('taxi')) {
+      m.contains('taxi') ||
+      m.contains('cycl')) {
     return false;
   }
   return true;
@@ -231,15 +321,6 @@ String _formatIdr(int amount) {
   return 'Rp $buf';
 }
 
-int _parseDurationMin(String text) {
-  final hMatch = RegExp(r'(\d+)\s*h').firstMatch(text);
-  final mMatch = RegExp(r'(\d+)\s*m').firstMatch(text);
-  final h = hMatch != null ? int.tryParse(hMatch.group(1)!) ?? 0 : 0;
-  final m = mMatch != null ? int.tryParse(mMatch.group(1)!) ?? 0 : 0;
-  final total = h * 60 + m;
-  return total > 0 ? total : 90;
-}
-
 class ActiveSingleDayTripScreen extends StatefulWidget {
   final String tripName;
   final String hotel;
@@ -249,6 +330,7 @@ class ActiveSingleDayTripScreen extends StatefulWidget {
   final String distLabel;
   final bool isCustom;
   final List<SingleDayStopItem> stops;
+  final Set<String>? initialVisitedIds;
   final VoidCallback? onBack;
   final VoidCallback? onSaveExit;
   final VoidCallback? onFinishTrip;
@@ -263,6 +345,7 @@ class ActiveSingleDayTripScreen extends StatefulWidget {
     this.distLabel = '14.8 km',
     this.isCustom = false,
     this.stops = _kDefaultSingleStops,
+    this.initialVisitedIds,
     this.onBack,
     this.onSaveExit,
     this.onFinishTrip,
@@ -276,6 +359,33 @@ class ActiveSingleDayTripScreen extends StatefulWidget {
 class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
   final Set<String> _visitedIds = <String>{};
   bool _justSaved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialVisitedIds != null) {
+      _visitedIds.addAll(widget.initialVisitedIds!);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _persistProgress();
+      }
+    });
+  }
+
+  void _persistProgress() {
+    ActiveTripProgressService.instance.saveSingleDayProgress(
+      tripName: widget.tripName,
+      hotel: widget.hotel,
+      transport: widget.transport,
+      departureTime: widget.departureTime,
+      returnTime: widget.returnTime,
+      distLabel: widget.distLabel,
+      isCustom: widget.isCustom,
+      stops: widget.stops,
+      visitedIds: _visitedIds,
+    );
+  }
 
   int get _doneCount =>
       widget.stops.where((s) => _visitedIds.contains(s.id)).length;
@@ -303,33 +413,6 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
     return (tickets: tickets, transit: transit, total: tickets + transit);
   }
 
-  List<ActiveTripDayPlan> _buildNavDayPlan() {
-    final distKm =
-        double.tryParse(widget.distLabel.replaceAll(RegExp(r'[^0-9.]'), '')) ??
-            14.8;
-    return [
-      ActiveTripDayPlan(
-        day: 1,
-        theme: widget.tripName,
-        distKm: distKm,
-        transitMin: 50,
-        stops: widget.stops
-            .map(
-              (s) => ActiveTripStop(
-                id: s.guideKey ?? s.id,
-                name: s.name,
-                area: s.area,
-                durationMin: _parseDurationMin(s.duration),
-                hours: s.openHours,
-                imageAsset: s.imageAsset,
-                mapCoord: s.mapCoord,
-              ),
-            )
-            .toList(),
-      ),
-    ];
-  }
-
   void _openLiveRoute([int initialLegIdx = 0]) {
     final navStops = widget.stops
         .map(
@@ -349,12 +432,14 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
           distLabel: widget.distLabel,
           stops: navStops,
           initialLegIdx: initialLegIdx,
+          isCustom: widget.isCustom,
           onBack: () => Navigator.of(routeCtx).pop(),
           onCheckInStop: (stopId) {
             setState(() {
               _visitedIds.add(stopId);
               _justSaved = true;
             });
+            _persistProgress();
           },
           onFinishTrip: () {
             Navigator.of(routeCtx).pop();
@@ -367,42 +452,74 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
   void _handleSaveExit() {
     setState(() => _justSaved = true);
+    _persistProgress();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('Progress saved. Resume anytime from My Trips.'),
+          content:
+              Text('Progress saved. Resume anytime from Home or My Trips.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
     if (widget.onSaveExit != null) {
       widget.onSaveExit!();
     } else {
-      Navigator.of(context).maybePop();
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 
   void _handleFinishTrip() {
     setState(() => _justSaved = true);
-    final visitedMap = <String, bool>{
-      for (final stop in widget.stops)
-        '0-${stop.guideKey ?? stop.id}': _visitedIds.contains(stop.id),
-    };
+    ActiveTripProgressService.instance.markSingleDayCompleted();
+    final completedStops = widget.stops
+        .map(
+          (stop) => SingleDayCompletedStop(
+            id: stop.id,
+            name: stop.name,
+            area: stop.area,
+            time: stop.time,
+            imageAsset: stop.imageAsset,
+          ),
+        )
+        .toList();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeCtx) => TripCompletedScreen(
+        builder: (routeCtx) => SingleDayTripCompletedScreen(
           tripName: widget.tripName,
           hotel: widget.hotel,
-          dayPlans: _buildNavDayPlan(),
-          visitedMap: visitedMap,
-          onBack: () => Navigator.of(routeCtx).pop(),
+          distLabel: widget.distLabel,
+          stops: completedStops,
+          visitedIds: _visitedIds,
+          isCustom: widget.isCustom,
+          onBack: () {
+            Navigator.of(routeCtx).pop();
+            if (mounted) {
+              _persistProgress();
+            }
+          },
           onMyTrips: () {
             Navigator.of(routeCtx).pop();
-            widget.onFinishTrip?.call();
+            if (widget.onFinishTrip != null) {
+              widget.onFinishTrip!();
+            } else {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            }
           },
           onPlanNextTrip: () {
-            Navigator.of(routeCtx).pop();
-            widget.onFinishTrip?.call();
+            if (widget.onFinishTrip != null) {
+              Navigator.of(routeCtx).pop();
+              widget.onFinishTrip!();
+            } else {
+              Navigator.of(routeCtx).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PlanFirstTripScreen(
+                    isFirstTrip: false,
+                    initialTripName: 'My Next Adventure',
+                  ),
+                ),
+              );
+            }
           },
         ),
       ),
@@ -459,11 +576,13 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
-                                'Active Single-Day Trip',
+                              Text(
+                                widget.isCustom
+                                    ? 'Active Custom Trip'
+                                    : 'Active Single-Day Trip',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                   color: FuntaColors.onSurface,
@@ -544,6 +663,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                                 }
                                 _justSaved = true;
                               });
+                              _persistProgress();
                             },
                             child: Text(
                               _allDone ? 'Reset All' : 'Mark All Done',
@@ -1721,6 +1841,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                                 }
                                 _justSaved = true;
                               });
+                              _persistProgress();
                             },
                             borderRadius: BorderRadius.circular(999),
                             child: Padding(

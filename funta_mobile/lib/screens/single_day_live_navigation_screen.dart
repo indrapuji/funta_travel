@@ -78,9 +78,20 @@ const Map<String, ({Offset coord, String name})> _kNavDefaultCoords = {
   'monas-alt': (coord: Offset(162, 142), name: 'National Museum of Indonesia'),
   'istiqlal': (coord: Offset(224, 114), name: 'Istiqlal Mosque & Cathedral'),
   'istiqlal-alt': (coord: Offset(230, 142), name: 'Lapangan Banteng Park'),
+  'cathedral': (coord: Offset(230, 124), name: 'Jakarta Cathedral'),
   'kota-tua': (coord: Offset(118, 68), name: 'Kota Tua & Cafe Batavia'),
   'kota-tua-alt': (coord: Offset(135, 94), name: 'Glodok Chinatown Culinary'),
-  'grand-indo': (coord: Offset(168, 226), name: 'Grand Indonesia & Bundaran HI'),
+  'glodok': (coord: Offset(160, 96), name: 'Glodok Chinatown'),
+  'museum-macan': (coord: Offset(82, 154), name: 'Museum MACAN'),
+  'ancol': (coord: Offset(232, 56), name: 'Ancol Dreamland'),
+  'taman-mini': (coord: Offset(298, 248), name: 'Taman Mini Indonesia'),
+  'ragunan': (coord: Offset(192, 266), name: 'Ragunan Zoo & Park'),
+  'gbk-senayan': (coord: Offset(142, 218), name: 'Senayan & GBK Park'),
+  'pik-cove': (coord: Offset(74, 52), name: 'PIK Avenue & Cove'),
+  'grand-indo': (
+    coord: Offset(168, 226),
+    name: 'Grand Indonesia & Bundaran HI'
+  ),
   'grand-indo-alt': (coord: Offset(132, 256), name: 'SCBD District & Ashta'),
 };
 
@@ -96,8 +107,16 @@ const Map<String, String> _kNavStopFees = {
   'monas-alt': 'Free',
   'istiqlal': 'Free',
   'istiqlal-alt': 'Free',
+  'cathedral': 'Free',
   'kota-tua': 'Rp 5.000',
   'kota-tua-alt': 'Free',
+  'glodok': 'Free',
+  'museum-macan': 'Rp 70.000',
+  'ancol': 'Rp 30.000',
+  'taman-mini': 'Rp 35.000',
+  'ragunan': 'Rp 4.000',
+  'gbk-senayan': 'Free',
+  'pik-cove': 'Free',
   'grand-indo': 'Free',
   'grand-indo-alt': 'Free',
 };
@@ -119,6 +138,10 @@ const Map<String, _NavTransitGuide> _kNavTransitGuides = {
     how: 'Take TransJakarta Koridor 2 · Monas → Lap. Banteng',
     price: 'Rp 3.500',
   ),
+  'cathedral': _NavTransitGuide(
+    how: 'Walk 3 min via Tunnel of Friendship · Juanda → Cathedral',
+    price: 'Free',
+  ),
   'kota-tua': _NavTransitGuide(
     price: 'Rp 3.500',
     transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
@@ -139,6 +162,82 @@ const Map<String, _NavTransitGuide> _kNavTransitGuides = {
     how: 'Take TransJakarta Koridor 1 · Juanda → Glodok',
     price: 'Rp 3.500',
   ),
+  'glodok': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Kota Tua → Glodok',
+    price: 'Rp 3.500',
+  ),
+  'museum-macan': _NavTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer at Halte Harmoni (walk 3 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Glodok → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 3 / 8',
+        route: 'Harmoni → Kebon Jeruk',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'ancol': _NavTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Kota',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 5',
+        route: 'Kota → Ancol',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'taman-mini': _NavTransitGuide(
+    price: 'Rp 8.500',
+    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'MRT Jakarta',
+        route: 'Bundaran HI → Dukuh Atas',
+        fare: 'Rp 5.000',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 7D',
+        route: 'Cawang → TMII Gate',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
+  'ragunan': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 6 · Dukuh Atas → Ragunan',
+    price: 'Rp 3.500',
+  ),
+  'gbk-senayan': _NavTransitGuide(
+    how: 'Take MRT Jakarta · Dukuh Atas → Istora Mandiri (GBK)',
+    price: 'Rp 5.000',
+  ),
+  'pik-cove': _NavTransitGuide(
+    price: 'Rp 7.000',
+    transferNote: 'Transfer at Halte Monas to PIK shuttle (walk 3 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Senayan → Monas',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta 1A',
+        route: 'Monas → PIK Avenue',
+        fare: 'Rp 3.500',
+      ),
+    ],
+  ),
   'grand-indo': _NavTransitGuide(
     how: 'Take TransJakarta Koridor 1 · Kota Tua → Bundaran HI',
     price: 'Rp 3.500',
@@ -153,6 +252,33 @@ const Map<String, _NavTransitGuide> _kNavTransitGuides = {
   ),
 };
 
+const Map<String, _NavTransitGuide> _kCustomNavTransitGuides = {
+  'grand-indo': _NavTransitGuide(
+    price: 'Rp 3.500',
+    transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
+    rides: [
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 2',
+        route: 'Juanda → Harmoni',
+        fare: 'Rp 3.500',
+      ),
+      _NavTransitRide(
+        line: 'TransJakarta Koridor 1',
+        route: 'Harmoni → Bundaran HI',
+        fare: 'Included',
+      ),
+    ],
+  ),
+  'kota-tua': _NavTransitGuide(
+    how: 'Take TransJakarta Koridor 1 · Thamrin → Kota Tua',
+    price: 'Rp 3.500',
+  ),
+  'return': _NavTransitGuide(
+    how: 'Take TransJakarta / MRT · Last Stop → Bundaran HI',
+    price: 'Rp 3.500',
+  ),
+};
+
 bool _isNavPublicTransport(String mode) {
   final m = mode.toLowerCase();
   if (m.contains('car') ||
@@ -162,7 +288,8 @@ bool _isNavPublicTransport(String mode) {
       m.contains('scooter') ||
       m.contains('drive') ||
       m.contains('ride') ||
-      m.contains('taxi')) {
+      m.contains('taxi') ||
+      m.contains('cycl')) {
     return false;
   }
   return true;
@@ -175,6 +302,7 @@ class SingleDayLiveNavigationScreen extends StatefulWidget {
   final String distLabel;
   final List<SingleDayNavStop> stops;
   final int initialLegIdx;
+  final bool isCustom;
   final VoidCallback? onBack;
   final void Function(String stopId)? onCheckInStop;
   final VoidCallback? onFinishTrip;
@@ -187,6 +315,7 @@ class SingleDayLiveNavigationScreen extends StatefulWidget {
     this.distLabel = '14.8 km',
     this.stops = _kFallbackNavStops,
     this.initialLegIdx = 0,
+    this.isCustom = false,
     this.onBack,
     this.onCheckInStop,
     this.onFinishTrip,
@@ -223,9 +352,9 @@ class _SingleDayLiveNavigationScreenState
           guideKey: activeStops[i].guideKey ?? activeStops[i].id,
           label: '${i + 1}',
           coord: (_kNavDefaultCoords[
-                      activeStops[i].guideKey ?? activeStops[i].id] ??
-                  _kNavDefaultCoords[activeStops[i].id])
-              ?.coord ??
+                          activeStops[i].guideKey ?? activeStops[i].id] ??
+                      _kNavDefaultCoords[activeStops[i].id])
+                  ?.coord ??
               const Offset(185, 165),
           name: activeStops[i].name,
         ),
@@ -259,8 +388,21 @@ class _SingleDayLiveNavigationScreenState
   }
 
   _NavTransitGuide _getLegGuide(_RouteLeg leg) {
-    if (leg.isReturn) return _kNavTransitGuides['return']!;
-    return _kNavTransitGuides[leg.to.guideKey] ??
+    if (leg.isReturn) {
+      return widget.isCustom
+          ? _kCustomNavTransitGuides['return']!
+          : _kNavTransitGuides['return']!;
+    }
+    final key = leg.to.guideKey ?? leg.to.id;
+    if (widget.isCustom) {
+      if (_kCustomNavTransitGuides.containsKey(key)) {
+        return _kCustomNavTransitGuides[key]!;
+      }
+      if (_kCustomNavTransitGuides.containsKey(leg.to.id)) {
+        return _kCustomNavTransitGuides[leg.to.id]!;
+      }
+    }
+    return _kNavTransitGuides[key] ??
         _kNavTransitGuides[leg.to.id] ??
         _kNavTransitGuides['return']!;
   }
@@ -287,9 +429,16 @@ class _SingleDayLiveNavigationScreenState
     final cur = legs[safeLegIdx];
     final showPublic = _isNavPublicTransport(widget.transport);
     final curGuide = _getLegGuide(cur);
-    final curEntryFee = (!cur.isReturn && cur.to.id != 'hotel')
-        ? (_kNavStopFees[cur.to.guideKey] ?? _kNavStopFees[cur.to.id] ?? 'Free')
-        : null;
+    String? curEntryFee;
+    if (!cur.isReturn && cur.to.id != 'hotel') {
+      final feeKey = cur.to.guideKey ?? cur.to.id;
+      if (widget.isCustom && feeKey == 'kota-tua') {
+        curEntryFee = 'Free';
+      } else {
+        curEntryFee =
+            _kNavStopFees[feeKey] ?? _kNavStopFees[cur.to.id] ?? 'Free';
+      }
+    }
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -341,7 +490,9 @@ class _SingleDayLiveNavigationScreenState
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · Circular Loop',
+                                widget.isCustom
+                                    ? '${widget.tripName} · Custom Loop'
+                                    : '${widget.tripName} · Circular Loop',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

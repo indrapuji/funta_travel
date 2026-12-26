@@ -56,6 +56,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   String _exploreCategory = 'All';
   bool _preloadedCatalog = false;
   bool _hasUserTrips = false;
+  int _tripsRefreshTick = 0;
 
   @override
   void initState() {
@@ -277,6 +278,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
         key: const ValueKey<String>('trips'),
         showBottomNav: false,
         isGuest: widget.isGuest,
+        authToken: widget.authToken,
+        onTripsChanged: () => setState(() => _tripsRefreshTick++),
         onBackHome: () => _switchToTab('home'),
         onOpenExploreTab: () => _switchToTab('explore'),
         onOpenProfileTab: () => _switchToTab('profile'),
@@ -304,6 +307,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         userName: _profile.name,
         isGuest: widget.isGuest,
         authToken: widget.authToken,
+        tripsRefreshTick: _tripsRefreshTick,
         favoriteIds: _favoriteIds,
         bookmarkedIds: _bookmarkedIds,
         tripIds: _tripIds,
@@ -318,6 +322,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         ),
         onOpenMyTripsTab: () => _switchToTab('trips'),
         onOpenProfileTab: () => _switchToTab('profile'),
+        onTripsChanged: () => setState(() => _tripsRefreshTick++),
         onHasTripsChanged: (hasTrips) {
           if (_hasUserTrips != hasTrips) {
             setState(() => _hasUserTrips = hasTrips);

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 
@@ -101,6 +102,145 @@ const List<ActiveTripDayPlan> _kFallbackCompletedPlans = [
   ),
 ];
 
+const List<ActiveTripDayPlan> _kCustomFallbackCompletedPlans = [
+  ActiveTripDayPlan(
+    day: 1,
+    theme: 'Central & Heritage',
+    distKm: 14.2,
+    transitMin: 44,
+    stops: [
+      ActiveTripStop(
+        id: 'monas',
+        name: 'Monas',
+        area: 'Central Jakarta',
+        durationMin: 90,
+        hours: '08:00–16:00',
+        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+        mapCoord: Offset(188, 182),
+      ),
+      ActiveTripStop(
+        id: 'istiqlal',
+        name: 'Istiqlal Mosque',
+        area: 'Central Jakarta',
+        durationMin: 60,
+        hours: '04:00–22:00',
+        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+        mapCoord: Offset(215, 162),
+      ),
+      ActiveTripStop(
+        id: 'cathedral',
+        name: 'Jakarta Cathedral',
+        area: 'Pasar Baru',
+        durationMin: 45,
+        hours: '06:00–18:00',
+        imageAsset:
+            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+        mapCoord: Offset(228, 178),
+      ),
+      ActiveTripStop(
+        id: 'grand-indo',
+        name: 'Grand Indonesia',
+        area: 'Thamrin',
+        durationMin: 120,
+        hours: '10:00–22:00',
+        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
+        mapCoord: Offset(172, 262),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 2,
+    theme: 'Old Town & North Coast',
+    distKm: 24.6,
+    transitMin: 64,
+    stops: [
+      ActiveTripStop(
+        id: 'kota-tua',
+        name: 'Kota Tua',
+        area: 'West Jakarta',
+        durationMin: 120,
+        hours: '08:00–21:00',
+        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
+        mapCoord: Offset(158, 108),
+      ),
+      ActiveTripStop(
+        id: 'glodok',
+        name: 'Glodok Chinatown',
+        area: 'West Jakarta',
+        durationMin: 90,
+        hours: '09:00–21:00',
+        imageAsset:
+            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+        mapCoord: Offset(164, 138),
+      ),
+      ActiveTripStop(
+        id: 'museum-macan',
+        name: 'Museum MACAN',
+        area: 'West Jakarta',
+        durationMin: 90,
+        hours: '10:00–18:00',
+        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+        mapCoord: Offset(82, 218),
+      ),
+      ActiveTripStop(
+        id: 'ancol',
+        name: 'Ancol Dreamland',
+        area: 'North Jakarta',
+        durationMin: 150,
+        hours: '06:00–22:00',
+        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
+        mapCoord: Offset(235, 82),
+      ),
+    ],
+  ),
+  ActiveTripDayPlan(
+    day: 3,
+    theme: 'South & Culture',
+    distKm: 32.8,
+    transitMin: 78,
+    stops: [
+      ActiveTripStop(
+        id: 'taman-mini',
+        name: 'Taman Mini',
+        area: 'East Jakarta',
+        durationMin: 150,
+        hours: '06:00–18:00',
+        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
+        mapCoord: Offset(305, 385),
+      ),
+      ActiveTripStop(
+        id: 'ragunan',
+        name: 'Ragunan Zoo & Park',
+        area: 'South Jakarta',
+        durationMin: 120,
+        hours: '07:00–16:00',
+        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
+        mapCoord: Offset(195, 425),
+      ),
+      ActiveTripStop(
+        id: 'gbk-senayan',
+        name: 'Senayan & GBK Park',
+        area: 'Senayan',
+        durationMin: 90,
+        hours: '06:00–22:00',
+        imageAsset:
+            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+        mapCoord: Offset(145, 312),
+      ),
+      ActiveTripStop(
+        id: 'pik-cove',
+        name: 'PIK Avenue & Cove',
+        area: 'North Coast',
+        durationMin: 90,
+        hours: '10:00–22:00',
+        imageAsset:
+            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+        mapCoord: Offset(75, 74),
+      ),
+    ],
+  ),
+];
+
 const List<String> _kHighlightOptions = [
   'Zero Backtracking',
   'Great Timing',
@@ -113,6 +253,7 @@ class TripCompletedScreen extends StatefulWidget {
   final String hotel;
   final List<ActiveTripDayPlan>? dayPlans;
   final Map<String, bool>? visitedMap;
+  final bool isCustomTrip;
   final VoidCallback? onBack;
   final VoidCallback? onMyTrips;
   final VoidCallback? onPlanNextTrip;
@@ -123,6 +264,7 @@ class TripCompletedScreen extends StatefulWidget {
     this.hotel = 'Thamrin Skyline Hotel, Jakarta',
     this.dayPlans,
     this.visitedMap,
+    this.isCustomTrip = false,
     this.onBack,
     this.onMyTrips,
     this.onPlanNextTrip,
@@ -139,10 +281,22 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     'Great Timing',
   };
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ActiveTripProgressService.instance.markMultiDayCompleted();
+      }
+    });
+  }
+
   List<ActiveTripDayPlan> get _plans =>
       (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
           ? widget.dayPlans!
-          : _kFallbackCompletedPlans;
+          : (widget.isCustomTrip
+              ? _kCustomFallbackCompletedPlans
+              : _kFallbackCompletedPlans);
 
   int get _totalStops => _plans.fold<int>(0, (acc, p) => acc + p.stops.length);
 
@@ -312,9 +466,11 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                                         .withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
-                                  child: const Text(
-                                    'Circular Route Complete',
-                                    style: TextStyle(
+                                  child: Text(
+                                    widget.isCustomTrip
+                                        ? 'Custom Loop Complete'
+                                        : 'Circular Route Complete',
+                                    style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: FuntaColors.onPrimary,
@@ -389,7 +545,9 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                               icon: Icons.calendar_month_rounded,
                               iconColor: FuntaColors.primary,
                               value: '${_plans.length} Days',
-                              label: 'Multi-Day Loop',
+                              label: widget.isCustomTrip
+                                  ? 'Custom Multi-Day'
+                                  : 'Multi-Day Loop',
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -484,9 +642,11 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Rate This Curated Route',
-                                  style: TextStyle(
+                                Text(
+                                  widget.isCustomTrip
+                                      ? 'Rate Your Custom Route'
+                                      : 'Rate This Curated Route',
+                                  style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: FuntaColors.onSurface,

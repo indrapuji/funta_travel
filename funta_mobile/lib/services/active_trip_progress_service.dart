@@ -1,0 +1,295 @@
+import 'package:material_ui/material_ui.dart';
+import '../screens/active_multi_day_trip_screen.dart';
+import '../screens/active_single_day_trip_screen.dart';
+
+class MultiDayProgressSnapshot {
+  final String tripName;
+  final String hotel;
+  final String transport;
+  final String departureTime;
+  final List<ActiveTripDayPlan> dayPlans;
+  final bool isCustomTrip;
+  final int activeDayIdx;
+  final Map<String, bool> visitedMap;
+  final bool isCompleted;
+  final int savedAtMs;
+
+  const MultiDayProgressSnapshot({
+    required this.tripName,
+    required this.hotel,
+    required this.transport,
+    required this.departureTime,
+    required this.dayPlans,
+    required this.isCustomTrip,
+    required this.activeDayIdx,
+    required this.visitedMap,
+    this.isCompleted = false,
+    required this.savedAtMs,
+  });
+
+  int get dayCount => dayPlans.length;
+
+  int get totalStops =>
+      dayPlans.fold<int>(0, (sum, plan) => sum + plan.stops.length);
+
+  int get doneStops {
+    int count = 0;
+    for (int d = 0; d < dayPlans.length; d++) {
+      for (final stop in dayPlans[d].stops) {
+        if (visitedMap['$d-${stop.id}'] == true) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  double get progressRatio {
+    final total = totalStops;
+    if (total <= 0) return 0.0;
+    return (doneStops / total).clamp(0.0, 1.0);
+  }
+
+  int get progressPct => (progressRatio * 100).round();
+
+  int get safeActiveDayNumber {
+    if (dayPlans.isEmpty) return 1;
+    return activeDayIdx.clamp(0, dayPlans.length - 1) + 1;
+  }
+
+  String get typeLabel => '${dayPlans.length}-Day Trip';
+
+  String get metaLabel =>
+      'Day $safeActiveDayNumber of ${dayPlans.length} · $doneStops of $totalStops stops visited';
+
+  MultiDayProgressSnapshot copyWith({
+    String? tripName,
+    String? hotel,
+    String? transport,
+    String? departureTime,
+    List<ActiveTripDayPlan>? dayPlans,
+    bool? isCustomTrip,
+    int? activeDayIdx,
+    Map<String, bool>? visitedMap,
+    bool? isCompleted,
+    int? savedAtMs,
+  }) {
+    return MultiDayProgressSnapshot(
+      tripName: tripName ?? this.tripName,
+      hotel: hotel ?? this.hotel,
+      transport: transport ?? this.transport,
+      departureTime: departureTime ?? this.departureTime,
+      dayPlans: dayPlans ?? this.dayPlans,
+      isCustomTrip: isCustomTrip ?? this.isCustomTrip,
+      activeDayIdx: activeDayIdx ?? this.activeDayIdx,
+      visitedMap: visitedMap ?? this.visitedMap,
+      isCompleted: isCompleted ?? this.isCompleted,
+      savedAtMs: savedAtMs ?? this.savedAtMs,
+    );
+  }
+}
+
+class SingleDayProgressSnapshot {
+  final String tripName;
+  final String hotel;
+  final String transport;
+  final String departureTime;
+  final String returnTime;
+  final String distLabel;
+  final bool isCustom;
+  final List<SingleDayStopItem> stops;
+  final Set<String> visitedIds;
+  final bool isCompleted;
+  final int savedAtMs;
+
+  const SingleDayProgressSnapshot({
+    required this.tripName,
+    required this.hotel,
+    required this.transport,
+    required this.departureTime,
+    required this.returnTime,
+    required this.distLabel,
+    required this.isCustom,
+    required this.stops,
+    required this.visitedIds,
+    this.isCompleted = false,
+    required this.savedAtMs,
+  });
+
+  int get totalStops => stops.length;
+
+  int get doneStops => stops.where((s) => visitedIds.contains(s.id)).length;
+
+  double get progressRatio {
+    final total = totalStops;
+    if (total <= 0) return 0.0;
+    return (doneStops / total).clamp(0.0, 1.0);
+  }
+
+  int get progressPct => (progressRatio * 100).round();
+
+  String get typeLabel => '1-Day Trip';
+
+  String get metaLabel => '$doneStops of $totalStops stops visited';
+
+  SingleDayProgressSnapshot copyWith({
+    String? tripName,
+    String? hotel,
+    String? transport,
+    String? departureTime,
+    String? returnTime,
+    String? distLabel,
+    bool? isCustom,
+    List<SingleDayStopItem>? stops,
+    Set<String>? visitedIds,
+    bool? isCompleted,
+    int? savedAtMs,
+  }) {
+    return SingleDayProgressSnapshot(
+      tripName: tripName ?? this.tripName,
+      hotel: hotel ?? this.hotel,
+      transport: transport ?? this.transport,
+      departureTime: departureTime ?? this.departureTime,
+      returnTime: returnTime ?? this.returnTime,
+      distLabel: distLabel ?? this.distLabel,
+      isCustom: isCustom ?? this.isCustom,
+      stops: stops ?? this.stops,
+      visitedIds: visitedIds ?? this.visitedIds,
+      isCompleted: isCompleted ?? this.isCompleted,
+      savedAtMs: savedAtMs ?? this.savedAtMs,
+    );
+  }
+}
+
+class ActiveInProgressTrip {
+  final MultiDayProgressSnapshot? multiDay;
+  final SingleDayProgressSnapshot? singleDay;
+
+  const ActiveInProgressTrip._({
+    this.multiDay,
+    this.singleDay,
+  });
+
+  factory ActiveInProgressTrip.multi(MultiDayProgressSnapshot snapshot) =>
+      ActiveInProgressTrip._(multiDay: snapshot);
+
+  factory ActiveInProgressTrip.single(SingleDayProgressSnapshot snapshot) =>
+      ActiveInProgressTrip._(singleDay: snapshot);
+
+  bool get isMultiDay => multiDay != null;
+
+  String get title =>
+      isMultiDay ? multiDay!.tripName : singleDay!.tripName;
+
+  String get typeLabel =>
+      isMultiDay ? multiDay!.typeLabel : singleDay!.typeLabel;
+
+  String get metaLabel =>
+      isMultiDay ? multiDay!.metaLabel : singleDay!.metaLabel;
+
+  int get progressPct =>
+      isMultiDay ? multiDay!.progressPct : singleDay!.progressPct;
+
+  double get progressRatio =>
+      isMultiDay ? multiDay!.progressRatio : singleDay!.progressRatio;
+}
+
+class ActiveTripProgressService extends ChangeNotifier {
+  ActiveTripProgressService._();
+
+  static final ActiveTripProgressService instance =
+      ActiveTripProgressService._();
+
+  MultiDayProgressSnapshot? _multiDay;
+  SingleDayProgressSnapshot? _singleDay;
+
+  MultiDayProgressSnapshot? get multiDaySnapshot => _multiDay;
+  SingleDayProgressSnapshot? get singleDaySnapshot => _singleDay;
+
+  ActiveInProgressTrip? get latestInProgressTrip {
+    final multiActive =
+        (_multiDay != null && !_multiDay!.isCompleted) ? _multiDay : null;
+    final singleActive =
+        (_singleDay != null && !_singleDay!.isCompleted) ? _singleDay : null;
+
+    if (multiActive != null &&
+        (singleActive == null ||
+            multiActive.savedAtMs >= singleActive.savedAtMs)) {
+      return ActiveInProgressTrip.multi(multiActive);
+    }
+    if (singleActive != null) {
+      return ActiveInProgressTrip.single(singleActive);
+    }
+    return null;
+  }
+
+  void saveMultiDayProgress({
+    required String tripName,
+    required String hotel,
+    required String transport,
+    required String departureTime,
+    required List<ActiveTripDayPlan> dayPlans,
+    required bool isCustomTrip,
+    required int activeDayIdx,
+    required Map<String, bool> visitedMap,
+  }) {
+    _multiDay = MultiDayProgressSnapshot(
+      tripName: tripName,
+      hotel: hotel,
+      transport: transport,
+      departureTime: departureTime,
+      dayPlans: List<ActiveTripDayPlan>.from(dayPlans),
+      isCustomTrip: isCustomTrip,
+      activeDayIdx: activeDayIdx,
+      visitedMap: Map<String, bool>.from(visitedMap),
+      isCompleted: false,
+      savedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    notifyListeners();
+  }
+
+  void markMultiDayCompleted() {
+    if (_multiDay == null || _multiDay!.isCompleted) return;
+    _multiDay = _multiDay!.copyWith(
+      isCompleted: true,
+      savedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    notifyListeners();
+  }
+
+  void saveSingleDayProgress({
+    required String tripName,
+    required String hotel,
+    required String transport,
+    required String departureTime,
+    required String returnTime,
+    required String distLabel,
+    required bool isCustom,
+    required List<SingleDayStopItem> stops,
+    required Set<String> visitedIds,
+  }) {
+    _singleDay = SingleDayProgressSnapshot(
+      tripName: tripName,
+      hotel: hotel,
+      transport: transport,
+      departureTime: departureTime,
+      returnTime: returnTime,
+      distLabel: distLabel,
+      isCustom: isCustom,
+      stops: List<SingleDayStopItem>.from(stops),
+      visitedIds: Set<String>.from(visitedIds),
+      isCompleted: false,
+      savedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    notifyListeners();
+  }
+
+  void markSingleDayCompleted() {
+    if (_singleDay == null || _singleDay!.isCompleted) return;
+    _singleDay = _singleDay!.copyWith(
+      isCompleted: true,
+      savedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    notifyListeners();
+  }
+}

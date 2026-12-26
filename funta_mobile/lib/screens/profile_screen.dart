@@ -556,7 +556,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => MyTripsScreen(isGuest: widget.isGuest),
+                        builder: (_) => MyTripsScreen(
+                          isGuest: widget.isGuest,
+                          authToken: widget.authToken,
+                        ),
                       ),
                     );
                   },

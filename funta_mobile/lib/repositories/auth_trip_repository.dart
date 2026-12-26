@@ -47,7 +47,8 @@ class AuthTripRepository {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw AuthTripApiException(
         statusCode: response.statusCode,
-        message: (decoded['message'] as String?) ?? 'Gagal melakukan autentikasi',
+        message:
+            (decoded['message'] as String?) ?? 'Gagal melakukan autentikasi',
       );
     }
 
@@ -76,7 +77,8 @@ class AuthTripRepository {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw AuthTripApiException(
         statusCode: response.statusCode,
-        message: (decoded['message'] as String?) ?? 'Gagal memuat daftar perjalanan',
+        message:
+            (decoded['message'] as String?) ?? 'Gagal memuat daftar perjalanan',
       );
     }
 
@@ -89,6 +91,48 @@ class AuthTripRepository {
         .whereType<Map<String, dynamic>>()
         .map(TripModel.fromJson)
         .toList();
+  }
+
+  Future<TripModel> createTrip({
+    required String token,
+    required TripModel trip,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/trips');
+    final response = await _client.post(
+      uri,
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'title': trip.title.trim(),
+        'city': trip.city.trim(),
+        'date_range': trip.dateRange.trim(),
+        'destination_count': trip.destinationCount,
+        'total_distance_km': trip.totalDistanceKm,
+        'status': trip.status.trim(),
+      }),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message: (decoded['message'] as String?) ??
+            'Gagal menyimpan rencana perjalanan',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const AuthTripApiException(
+        statusCode: 500,
+        message: 'Format data perjalanan dari server tidak valid',
+      );
+    }
+
+    return TripModel.fromJson(data);
   }
 
   Map<String, dynamic> _decodeJsonMap(String body) {

@@ -11,6 +11,7 @@ import '../widgets/funta_skeleton.dart';
 import '../widgets/home_bottom_nav.dart';
 import '../widgets/home_cards.dart';
 import '../widgets/location_picker_pill.dart';
+import 'add_trip_screen.dart';
 import 'destination_details_screen.dart';
 import 'explore_destinations_screen.dart';
 import 'festival_details_screen.dart';
@@ -60,6 +61,7 @@ class HomeScreen extends StatefulWidget {
   final String userName;
   final bool isGuest;
   final String? authToken;
+  final int tripsRefreshTick;
   final bool showBottomNav;
   final Set<String>? favoriteIds;
   final Set<String>? bookmarkedIds;
@@ -70,6 +72,7 @@ class HomeScreen extends StatefulWidget {
   final void Function(String location, String category)? onOpenExploreTab;
   final VoidCallback? onOpenMyTripsTab;
   final VoidCallback? onOpenProfileTab;
+  final VoidCallback? onTripsChanged;
   final ValueChanged<bool>? onHasTripsChanged;
 
   const HomeScreen({
@@ -77,6 +80,7 @@ class HomeScreen extends StatefulWidget {
     required this.userName,
     this.isGuest = false,
     this.authToken,
+    this.tripsRefreshTick = 0,
     this.showBottomNav = true,
     this.favoriteIds,
     this.bookmarkedIds,
@@ -87,6 +91,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenExploreTab,
     this.onOpenMyTripsTab,
     this.onOpenProfileTab,
+    this.onTripsChanged,
     this.onHasTripsChanged,
   });
 
@@ -304,8 +309,38 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (_) => MyTripsScreen(
           isGuest: widget.isGuest,
+          authToken: widget.authToken,
+          onTripsChanged: widget.onTripsChanged,
           onOpenExploreTab: _openExplore,
           onOpenProfileTab: _openProfile,
+        ),
+      ),
+    );
+  }
+
+  void _openAddTrip() {
+    if (widget.isGuest) {
+      _openLogin();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AddTripScreen(
+          authToken: widget.authToken,
+          isGuest: widget.isGuest,
+          initialCity: _selectedLocation,
+          onSave: (created) {
+            widget.onTripsChanged?.call();
+            if (!mounted) return;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text('Trip "${created.title}" added.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
         ),
       ),
     );
@@ -786,8 +821,10 @@ class _HomeScreenState extends State<HomeScreen> {
           MyTripsSection(
             isGuest: widget.isGuest,
             authToken: widget.authToken,
+            refreshTick: widget.tripsRefreshTick,
             onLoginTap: _openLogin,
             onCreateTrip: _openPlanFirstTrip,
+            onAddTrip: _openAddTrip,
             onViewItinerary: (_) => _openMyTrips(),
             onSeeAll: _openMyTrips,
             onHasTripsChanged: (hasTrips) {

@@ -1,0 +1,1166 @@
+import 'package:material_ui/material_ui.dart';
+import '../theme/funta_theme.dart';
+import 'active_multi_day_trip_screen.dart';
+import 'multi_day_create_trip_screen.dart';
+import 'multi_day_organize_days_screen.dart';
+
+const Color _kInverseSurface = Color(0xFF2F2F42);
+const Color _kInverseOnSurface = Color(0xFFF2EFFF);
+const Color _kTertiary = Color(0xFF7E5200);
+
+class _JakartaCatalogItem {
+  final String id;
+  final String name;
+  final String address;
+  final double rating;
+  final int durationMin;
+  final String hours;
+  final String fee;
+  final String cat;
+  final String area;
+  final String img;
+  final String desc;
+  final Offset mapCoord;
+
+  const _JakartaCatalogItem({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.rating,
+    required this.durationMin,
+    required this.hours,
+    required this.fee,
+    required this.cat,
+    required this.area,
+    required this.img,
+    required this.desc,
+    required this.mapCoord,
+  });
+}
+
+class _CategoryChipData {
+  final String cat;
+  final String label;
+
+  const _CategoryChipData({required this.cat, required this.label});
+}
+
+const List<_JakartaCatalogItem> _kJakartaCatalog = [
+  _JakartaCatalogItem(
+    id: 'monas',
+    name: 'Monas (National Monument)',
+    address: 'Gambir, Central Jakarta',
+    rating: 4.8,
+    durationMin: 90,
+    hours: '08:00–16:00',
+    fee: 'Rp 20.000',
+    cat: 'Heritage',
+    area: 'Central Jakarta',
+    img: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+    desc:
+        'Iconic 132m obelisk symbolizing Indonesian independence, with a history museum and panoramic observation deck.',
+    mapCoord: Offset(185, 215),
+  ),
+  _JakartaCatalogItem(
+    id: 'istiqlal',
+    name: 'Istiqlal Mosque',
+    address: 'Jl. Taman Wijaya Kusuma',
+    rating: 4.9,
+    durationMin: 60,
+    hours: '04:00–22:00',
+    fee: 'Free',
+    cat: 'Heritage',
+    area: 'Central Jakarta',
+    img: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+    desc:
+        'The largest mosque in Southeast Asia, renowned for its modernist dome, grand marble prayer hall, and guided visitor tours.',
+    mapCoord: Offset(192, 198),
+  ),
+  _JakartaCatalogItem(
+    id: 'cathedral',
+    name: 'Jakarta Cathedral',
+    address: 'Jl. Katedral No. 7B, Pasar Baru',
+    rating: 4.8,
+    durationMin: 45,
+    hours: '06:00–18:00',
+    fee: 'Free',
+    cat: 'Heritage',
+    area: 'Central Jakarta',
+    img: 'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+    desc:
+        'Neo-Gothic 1901 landmark directly across from Istiqlal Mosque, featuring twin spires, stained glass, and a heritage museum.',
+    mapCoord: Offset(202, 202),
+  ),
+  _JakartaCatalogItem(
+    id: 'grand-indo',
+    name: 'Grand Indonesia',
+    address: 'Jl. M.H. Thamrin No. 1',
+    rating: 4.7,
+    durationMin: 120,
+    hours: '10:00–22:00',
+    fee: 'Free Entry',
+    cat: 'Markets',
+    area: 'Central Jakarta',
+    img: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
+    desc:
+        'Premier lifestyle mall at Bundaran HI with Indonesian dining, Alun-Alun craft market, and air-conditioned skybridge.',
+    mapCoord: Offset(182, 245),
+  ),
+  _JakartaCatalogItem(
+    id: 'kota-tua',
+    name: 'Kota Tua (Old Town)',
+    address: 'Pinangsia, West Jakarta',
+    rating: 4.7,
+    durationMin: 120,
+    hours: '08:00–21:00',
+    fee: 'Rp 10.000',
+    cat: 'Heritage',
+    area: 'North & West',
+    img: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
+    desc:
+        'Historic Dutch colonial square around Fatahillah Museum, classic cafés, street performers, and vintage bicycle rentals.',
+    mapCoord: Offset(162, 145),
+  ),
+  _JakartaCatalogItem(
+    id: 'glodok',
+    name: 'Glodok Chinatown',
+    address: 'Pancoran, West Jakarta',
+    rating: 4.6,
+    durationMin: 90,
+    hours: '09:00–21:00',
+    fee: 'Free Entry',
+    cat: 'Markets',
+    area: 'North & West',
+    img: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+    desc:
+        'Jakarta’s vibrant historic Chinatown famous for Petak Sembilan street food, traditional herbal shops, and temples.',
+    mapCoord: Offset(160, 166),
+  ),
+  _JakartaCatalogItem(
+    id: 'museum-macan',
+    name: 'Museum MACAN',
+    address: 'Kebon Jeruk, West Jakarta',
+    rating: 4.7,
+    durationMin: 90,
+    hours: '10:00–18:00',
+    fee: 'Rp 70.000',
+    cat: 'Culture',
+    area: 'North & West',
+    img: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+    desc:
+        'Indonesia’s leading modern and contemporary art museum with rotating international exhibitions and infinity installations.',
+    mapCoord: Offset(115, 235),
+  ),
+  _JakartaCatalogItem(
+    id: 'ancol',
+    name: 'Ancol Dreamland',
+    address: 'Pademangan, North Jakarta',
+    rating: 4.6,
+    durationMin: 150,
+    hours: '06:00–22:00',
+    fee: 'Rp 25.000',
+    cat: 'Parks',
+    area: 'North & West',
+    img: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
+    desc:
+        'Breezy waterfront recreation park with seaside boardwalks, sunset beaches, and ferry access to Thousand Islands.',
+    mapCoord: Offset(205, 110),
+  ),
+  _JakartaCatalogItem(
+    id: 'taman-mini',
+    name: 'Taman Mini Indonesia',
+    address: 'Cipayung, East Jakarta',
+    rating: 4.7,
+    durationMin: 150,
+    hours: '06:00–18:00',
+    fee: 'Rp 35.000',
+    cat: 'Culture',
+    area: 'South & East',
+    img: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
+    desc:
+        'Expansive cultural park showcasing traditional architecture, regional pavilions, and heritage from across Indonesia.',
+    mapCoord: Offset(280, 332),
+  ),
+  _JakartaCatalogItem(
+    id: 'ragunan',
+    name: 'Ragunan Zoo & Park',
+    address: 'Pasar Minggu, South Jakarta',
+    rating: 4.6,
+    durationMin: 120,
+    hours: '07:00–16:00',
+    fee: 'Rp 4.000',
+    cat: 'Parks',
+    area: 'South & East',
+    img: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
+    desc:
+        'Lush 140-hectare tropical botanical and wildlife park home to Komodo dragons, Sumatran tigers, and shady walking paths.',
+    mapCoord: Offset(190, 368),
+  ),
+  _JakartaCatalogItem(
+    id: 'gbk-senayan',
+    name: 'Senayan & GBK Park',
+    address: 'Jl. Asia Afrika, Senayan',
+    rating: 4.7,
+    durationMin: 90,
+    hours: '06:00–22:00',
+    fee: 'Free',
+    cat: 'Parks',
+    area: 'South & East',
+    img: 'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+    desc:
+        'Green urban park surrounding Gelora Bung Karno Stadium, ideal for sunset walks, coffee stops, and city skyline views.',
+    mapCoord: Offset(162, 278),
+  ),
+  _JakartaCatalogItem(
+    id: 'pik-cove',
+    name: 'PIK Avenue & Cove',
+    address: 'Pantai Indah Kapuk, North',
+    rating: 4.7,
+    durationMin: 90,
+    hours: '10:00–22:00',
+    fee: 'Free Entry',
+    cat: 'Markets',
+    area: 'South & East',
+    img: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+    desc:
+        'Open-air coastal promenade in North Jakarta lined with waterfront cafés, sunset decks, and dessert spots.',
+    mapCoord: Offset(105, 105),
+  ),
+];
+
+const List<_CategoryChipData> _kCategoryChips = [
+  _CategoryChipData(cat: 'All', label: 'All (12)'),
+  _CategoryChipData(cat: 'Heritage', label: 'Heritage'),
+  _CategoryChipData(cat: 'Markets', label: 'Shopping & Culinary'),
+  _CategoryChipData(cat: 'Parks', label: 'Parks & Coast'),
+  _CategoryChipData(cat: 'Culture', label: 'Culture & Arts'),
+];
+
+String _fmtDur(int min) {
+  final h = min ~/ 60;
+  final m = min % 60;
+  return m > 0 ? '${h}h ${m}m' : '${h}h 00m';
+}
+
+class MultiDayChooseDestinationsScreen extends StatefulWidget {
+  final MultiDayTripDraft draft;
+  final VoidCallback? onBack;
+
+  const MultiDayChooseDestinationsScreen({
+    super.key,
+    required this.draft,
+    this.onBack,
+  });
+
+  @override
+  State<MultiDayChooseDestinationsScreen> createState() =>
+      _MultiDayChooseDestinationsScreenState();
+}
+
+class _MultiDayChooseDestinationsScreenState
+    extends State<MultiDayChooseDestinationsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  late final List<String> _selectedIds;
+  String _activeCat = 'All';
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIds = _kJakartaCatalog.map((item) => item.id).toList();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<_JakartaCatalogItem> get _filteredCatalog {
+    final q = _searchController.text.trim().toLowerCase();
+    return _kJakartaCatalog.where((item) {
+      final matchCat = _activeCat == 'All' || item.cat == _activeCat;
+      final matchQ = q.isEmpty ||
+          item.name.toLowerCase().contains(q) ||
+          item.address.toLowerCase().contains(q);
+      return matchCat && matchQ;
+    }).toList();
+  }
+
+  int get _totalVisitMin {
+    final set = _selectedIds.toSet();
+    int total = 0;
+    for (final item in _kJakartaCatalog) {
+      if (set.contains(item.id)) total += item.durationMin;
+    }
+    return total;
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _openDetailModal(_JakartaCatalogItem item) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: _kInverseSurface.withValues(alpha: 0.6),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 448),
+              decoration: BoxDecoration(
+                color: FuntaColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF202033).withValues(alpha: 0.14),
+                    blurRadius: 28,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 176,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          item.img,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _imageFallback(),
+                        ),
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: Material(
+                            color: FuntaColors.surfaceContainerLowest
+                                .withValues(alpha: 0.9),
+                            shape: const CircleBorder(),
+                            elevation: 2,
+                            child: InkWell(
+                              onTap: () => Navigator.of(sheetContext).pop(),
+                              customBorder: const CircleBorder(),
+                              child: const SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 20,
+                                  color: FuntaColors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 12,
+                          left: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _kInverseSurface.withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              item.area,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: _kInverseOnSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      height: 1.33,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item.address,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: FuntaColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: FuntaColors.tertiaryFixed
+                                    .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 14,
+                                    color: FuntaColors.onTertiaryFixed,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    item.rating.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.onTertiaryFixed,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          item.desc,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.45,
+                            fontWeight: FontWeight.w500,
+                            color: FuntaColors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _detailMetricTile(
+                                label: 'Entry Fee',
+                                value: item.fee,
+                                valueColor: FuntaColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _detailMetricTile(
+                                label: 'Hours',
+                                value: item.hours,
+                                valueColor: FuntaColors.onSurface,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _detailMetricTile(
+                                label: 'Visit',
+                                value: _fmtDur(item.durationMin),
+                                valueColor: FuntaColors.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _detailMetricTile({
+    required String label,
+    required String value,
+    required Color valueColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _handleOrganizeTrip() {
+    final finalIds = _selectedIds.isNotEmpty
+        ? List<String>.from(_selectedIds)
+        : _kJakartaCatalog.take(3).map((item) => item.id).toList();
+
+    final catalogStops = _kJakartaCatalog
+        .map(
+          (item) => ActiveTripStop(
+            id: item.id,
+            name: item.name,
+            area: item.area,
+            durationMin: item.durationMin,
+            hours: item.hours,
+            imageAsset: item.img,
+            mapCoord: item.mapCoord,
+          ),
+        )
+        .toList();
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MultiDayOrganizeDaysScreen(
+          draft: widget.draft,
+          catalog: catalogStops,
+          selectedIds: finalIds,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filteredCatalog;
+    final selectedCount = _selectedIds.length;
+    final totalMin = _totalVisitMin;
+
+    return Scaffold(
+      backgroundColor: FuntaColors.surface,
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              // Sticky Header
+              Container(
+                decoration: BoxDecoration(
+                  color: FuntaColors.surface.withValues(alpha: 0.95),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 14, 24, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: IconButton(
+                                padding: EdgeInsets.zero,
+                                onPressed: widget.onBack ??
+                                    () => Navigator.of(context).maybePop(),
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: FuntaColors.onSurface,
+                                  size: 22,
+                                ),
+                                tooltip: 'Back to Create Trip',
+                              ),
+                            ),
+                            Expanded(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
+                                child: Column(
+                                  children: [
+                                    const Text(
+                                      'Choose Your Destinations',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        height: 1.375,
+                                        fontWeight: FontWeight.w700,
+                                        color: FuntaColors.onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${widget.draft.tripName} · ${widget.draft.days} Day${widget.draft.days == 1 ? '' : 's'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: FuntaColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: FuntaColors.primaryFixed,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                '2 / 5',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: FuntaColors.onPrimaryFixedVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildSearchField(),
+                        const SizedBox(height: 12),
+                        _buildCategoryChipRow(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Destination List
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 128),
+                  child: filtered.isEmpty
+                      ? _buildEmptyState()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < filtered.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 12),
+                              _buildDestinationCard(filtered[i]),
+                            ],
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+
+          // Floating Bottom Selection Bar
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 448),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _kInverseSurface,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              const Color(0xFF202033).withValues(alpha: 0.28),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: FuntaColors.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '$selectedCount',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '$selectedCount Destination${selectedCount == 1 ? '' : 's'} Selected',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w700,
+                                  color: _kInverseOnSurface,
+                                ),
+                              ),
+                              Text(
+                                '${_fmtDur(totalMin)} total visit',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: _kInverseOnSurface.withValues(
+                                      alpha: 0.75),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Material(
+                          color: FuntaColors.primaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            onTap: _handleOrganizeTrip,
+                            borderRadius: BorderRadius.circular(999),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Organize My Trip',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.onPrimary,
+                                    ),
+                                  ),
+                                  SizedBox(width: 6),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 16,
+                                    color: FuntaColors.onPrimary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (_) => setState(() {}),
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: FuntaColors.onSurface,
+      ),
+      decoration: InputDecoration(
+        hintText: 'Search Jakarta landmarks, heritage, parks...',
+        hintStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w400,
+          color: FuntaColors.onSurfaceVariant.withValues(alpha: 0.7),
+        ),
+        filled: true,
+        fillColor: FuntaColors.surfaceContainerLow,
+        isDense: true,
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 18,
+          color: FuntaColors.onSurfaceVariant,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 11,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(
+            color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: FuntaColors.primary,
+            width: 1.5,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryChipRow() {
+    return SizedBox(
+      height: 32,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _kCategoryChips.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, index) {
+          final chip = _kCategoryChips[index];
+          final active = _activeCat == chip.cat;
+          return Material(
+            color:
+                active ? FuntaColors.primary : FuntaColors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: () => setState(() => _activeCat = chip.cat),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                child: Text(
+                  chip.label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                    color: active
+                        ? FuntaColors.onPrimary
+                        : FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.location_off_outlined,
+            size: 32,
+            color: FuntaColors.outline,
+          ),
+          SizedBox(height: 8),
+          Text(
+            'No destinations match your search',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: FuntaColors.onSurface,
+            ),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Try a different keyword or switch back to All (12).',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDestinationCard(_JakartaCatalogItem item) {
+    final isSelected = _selectedIds.contains(item.id);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isSelected
+              ? FuntaColors.primary.withValues(alpha: 0.4)
+              : FuntaColors.outlineVariant.withValues(alpha: 0.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              width: 80,
+              height: 80,
+              child: Image.asset(
+                item.img,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _imageFallback(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: FuntaColors.tertiaryFixedDim,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          item.rating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _kTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.address,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: FuntaColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 13,
+                            color: FuntaColors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _fmtDur(item.durationMin),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: FuntaColors.primaryFixed.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        item.fee,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: FuntaColors.onPrimaryFixedVariant,
+                        ),
+                      ),
+                    ),
+                    Material(
+                      color: FuntaColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        onTap: () => _openDetailModal(item),
+                        borderRadius: BorderRadius.circular(999),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          child: Text(
+                            'Detail',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Material(
+            color: isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: () => _toggleSelection(item.id),
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  isSelected ? Icons.check_rounded : Icons.add_rounded,
+                  size: 20,
+                  color: isSelected
+                      ? FuntaColors.onPrimary
+                      : FuntaColors.onPrimaryFixedVariant,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _imageFallback() {
+    return Container(
+      color: FuntaColors.surfaceContainer,
+      child: const Icon(
+        Icons.place_outlined,
+        color: FuntaColors.primary,
+      ),
+    );
+  }
+}

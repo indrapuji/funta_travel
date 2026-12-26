@@ -76,6 +76,41 @@ class MockRestServer {
     tokenEmptyTrips: <String>[],
   };
 
+  static int _tripIdCounter = 4;
+
+  static final Map<String, List<Map<String, dynamic>>> _tripsByToken = {
+    tokenWithTrips: [
+      {
+        'id': 'trip_001',
+        'title': 'Denpasar Coastal Escape',
+        'city': 'Denpasar, Indonesia',
+        'date_range': '12 – 14 Jan 2027',
+        'destination_count': 6,
+        'total_distance_km': 42.5,
+        'status': 'Optimized',
+      },
+      {
+        'id': 'trip_002',
+        'title': 'Yogyakarta Heritage Trail',
+        'city': 'Yogyakarta, Indonesia',
+        'date_range': '02 – 04 Feb 2027',
+        'destination_count': 5,
+        'total_distance_km': 31.8,
+        'status': 'Upcoming',
+      },
+      {
+        'id': 'trip_003',
+        'title': 'Jakarta Old Town & Bay',
+        'city': 'Jakarta, Indonesia',
+        'date_range': '18 – 19 Feb 2027',
+        'destination_count': 4,
+        'total_distance_km': 19.4,
+        'status': 'Draft',
+      },
+    ],
+    tokenEmptyTrips: <Map<String, dynamic>>[],
+  };
+
   static MockClient createClient({AssetBundle? assetBundle}) {
     final bundle = assetBundle ?? rootBundle;
 
@@ -91,6 +126,10 @@ class MockRestServer {
 
       if (method == 'GET' && path == '/api/v1/trips') {
         return _handleGetTrips(request);
+      }
+
+      if (method == 'POST' && path == '/api/v1/trips') {
+        return _handleCreateTrip(request);
       }
 
       if (method == 'GET' && path == '/api/v1/destinations') {
@@ -431,88 +470,113 @@ class MockRestServer {
   }
 
   static http.Response _handleGetTrips(http.Request request) {
-    final authHeader = _findHeaderIgnoreCase(request.headers, 'authorization');
-    if (authHeader == null || !authHeader.startsWith('Bearer ')) {
-      return _jsonResponse(
-        401,
-        {
-          'status': 'error',
-          'code': 401,
-          'message': 'Unauthorized: header Authorization tidak valid',
-        },
-      );
+    final token = _extractValidToken(request);
+    if (token == null) {
+      return _unauthorizedResponse();
     }
 
-    final token = authHeader.substring('Bearer '.length).trim();
-
-    if (token == tokenWithTrips) {
-      final trips = [
-        {
-          'id': 'trip_001',
-          'title': 'Denpasar Coastal Escape',
-          'city': 'Denpasar, Indonesia',
-          'date_range': '12 – 14 Jan 2027',
-          'destination_count': 6,
-          'total_distance_km': 42.5,
-          'status': 'Optimized',
-        },
-        {
-          'id': 'trip_002',
-          'title': 'Yogyakarta Heritage Trail',
-          'city': 'Yogyakarta, Indonesia',
-          'date_range': '02 – 04 Feb 2027',
-          'destination_count': 5,
-          'total_distance_km': 31.8,
-          'status': 'Upcoming',
-        },
-        {
-          'id': 'trip_003',
-          'title': 'Jakarta Old Town & Bay',
-          'city': 'Jakarta, Indonesia',
-          'date_range': '18 – 19 Feb 2027',
-          'destination_count': 4,
-          'total_distance_km': 19.4,
-          'status': 'Draft',
-        },
-      ];
-
-      return _jsonResponse(
-        200,
-        {
-          'status': 'success',
-          'code': 200,
-          'message': 'Daftar rencana perjalanan berhasil diambil',
-          'meta': {
-            'total': trips.length,
-            'page': 1,
-          },
-          'data': trips,
-        },
-      );
-    }
-
-    if (token == tokenEmptyTrips) {
-      return _jsonResponse(
-        200,
-        {
-          'status': 'success',
-          'code': 200,
-          'message': 'Belum ada rencana perjalanan tersimpan',
-          'meta': {
-            'total': 0,
-            'page': 1,
-          },
-          'data': <Map<String, dynamic>>[],
-        },
-      );
-    }
+    final rawTrips = _tripsByToken[token] ?? <Map<String, dynamic>>[];
+    final trips = rawTrips.map((t) => Map<String, dynamic>.from(t)).toList();
 
     return _jsonResponse(
-      401,
+      200,
       {
-        'status': 'error',
-        'code': 401,
-        'message': 'Unauthorized: token tidak dikenali atau sudah kedaluwarsa',
+        'status': 'success',
+        'code': 200,
+        'message': trips.isEmpty
+            ? 'Belum ada rencana perjalanan tersimpan'
+            : 'Daftar rencana perjalanan berhasil diambil',
+        'meta': {
+          'total': trips.length,
+          'page': 1,
+        },
+        'data': trips,
+      },
+    );
+  }
+
+  static http.Response _handleCreateTrip(http.Request request) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    Map<String, dynamic> payload;
+    try {
+      final decoded = jsonDecode(request.body);
+      if (decoded is! Map<String, dynamic>) {
+        return _jsonResponse(
+          400,
+          {
+            'status': 'error',
+            'code': 400,
+            'message': 'Format JSON tidak valid',
+          },
+        );
+      }
+      payload = decoded;
+    } catch (_) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Body permintaan harus berupa JSON valid',
+        },
+      );
+    }
+
+    final title = (payload['title'] as String? ?? '').trim();
+    final city = (payload['city'] as String? ?? '').trim();
+    if (title.isEmpty) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Judul perjalanan tidak boleh kosong',
+        },
+      );
+    }
+    if (city.isEmpty) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Kota tujuan tidak boleh kosong',
+        },
+      );
+    }
+
+    final dateRange = (payload['date_range'] as String? ?? '').trim();
+    final destCount = (payload['destination_count'] as num?)?.toInt() ?? 4;
+    final totalKm = (payload['total_distance_km'] as num?)?.toDouble() ?? 18.5;
+    final rawStatus = (payload['status'] as String? ?? 'Upcoming').trim();
+    final status = rawStatus.isEmpty ? 'Upcoming' : rawStatus;
+
+    final newId = 'trip_${_tripIdCounter.toString().padLeft(3, '0')}';
+    _tripIdCounter++;
+
+    final created = <String, dynamic>{
+      'id': newId,
+      'title': title,
+      'city': city,
+      'date_range': dateRange.isEmpty ? '15 – 17 Mar 2027' : dateRange,
+      'destination_count': destCount < 1 ? 1 : destCount,
+      'total_distance_km': totalKm < 0 ? 0.0 : totalKm,
+      'status': status,
+    };
+
+    final list =
+        _tripsByToken.putIfAbsent(token, () => <Map<String, dynamic>>[]);
+    list.insert(0, created);
+
+    return _jsonResponse(
+      201,
+      {
+        'status': 'success',
+        'code': 201,
+        'message': 'Rencana perjalanan berhasil ditambahkan',
+        'data': Map<String, dynamic>.from(created),
       },
     );
   }
