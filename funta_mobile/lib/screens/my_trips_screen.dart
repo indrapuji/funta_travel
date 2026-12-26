@@ -325,7 +325,7 @@ const Map<_TripTab, _TripEmptyCopy> _emptyCopyByTab = {
     secondaryLabel: 'View Upcoming Trips',
   ),
   _TripTab.saved: _TripEmptyCopy(
-    imageAsset: 'assets/images/trips_saved_empty_state_hero.png',
+    imageAsset: 'assets/images/trips_saved_empty_state.png',
     kickerIcon: Icons.bookmark_rounded,
     kicker: 'Drafts & Inspiration',
     title: 'No saved trips yet',
