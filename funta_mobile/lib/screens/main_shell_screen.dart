@@ -4,6 +4,7 @@ import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/profile_favorite_repository.dart';
 import '../theme/funta_theme.dart';
+import '../utils/debug_screen_logger.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'explore_destinations_screen.dart';
 import 'home_screen.dart';
@@ -78,6 +79,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     } else {
       _activeTab = widget.initialTab;
     }
+    debugLogTabScreen(_activeTab, action: 'TAB_INIT');
   }
 
   @override
@@ -170,6 +172,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       if (category != null) _exploreCategory = category;
       _activeTab = tab;
     });
+    debugLogTabScreen(tab);
   }
 
   @override
