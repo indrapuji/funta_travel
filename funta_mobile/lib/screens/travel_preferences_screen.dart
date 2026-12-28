@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/destinations_data.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/profile_favorite_repository.dart';
 import '../theme/funta_theme.dart';
@@ -26,16 +27,26 @@ class TravelPreferencesScreen extends StatefulWidget {
 }
 
 class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
-  static const List<_InterestOption> _interestOptions = [
-    _InterestOption(label: 'Nature', icon: Icons.forest_outlined),
-    _InterestOption(label: 'Culture', icon: Icons.account_balance_outlined),
-    _InterestOption(label: 'Food', icon: Icons.restaurant_outlined),
-    _InterestOption(label: 'Shopping', icon: Icons.shopping_bag_outlined),
-    _InterestOption(label: 'Entertainment', icon: Icons.attractions_outlined),
-    _InterestOption(label: 'Family', icon: Icons.family_restroom_outlined),
-    _InterestOption(label: 'Wellness', icon: Icons.spa_outlined),
-    _InterestOption(label: 'Nightlife', icon: Icons.nightlife_outlined),
-  ];
+  static const Map<String, IconData> _interestIcons = {
+    'Nature': Icons.forest_outlined,
+    'Culture': Icons.account_balance_outlined,
+    'Food': Icons.restaurant_outlined,
+    'Shopping': Icons.shopping_bag_outlined,
+    'Entertainment': Icons.attractions_outlined,
+    'Family': Icons.family_restroom_outlined,
+    'Wellness': Icons.spa_outlined,
+    'Nightlife': Icons.nightlife_outlined,
+  };
+
+  static final List<_InterestOption> _interestOptions = funtaDefaultCategories
+      .where((c) => c != 'All')
+      .map(
+        (label) => _InterestOption(
+          label: label,
+          icon: _interestIcons[label] ?? Icons.explore_outlined,
+        ),
+      )
+      .toList(growable: false);
 
   late TravelPreferencesData _draft;
   bool _isSaving = false;
@@ -344,42 +355,62 @@ class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          Row(
+                          Column(
                             children: [
-                              _TransportTile(
-                                icon: Icons.directions_car_outlined,
-                                label: 'Car',
-                                active:
-                                    _draft.transport == TravelTransportMode.car,
-                                onTap: () => setState(
-                                  () => _draft = _draft.copyWith(
-                                    transport: TravelTransportMode.car,
+                              Row(
+                                children: [
+                                  _TransportTile(
+                                    icon: Icons.directions_car_outlined,
+                                    label: 'Driving',
+                                    active: _draft.transport ==
+                                        TravelTransportMode.car,
+                                    onTap: () => setState(
+                                      () => _draft = _draft.copyWith(
+                                        transport: TravelTransportMode.car,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 10),
+                                  _TransportTile(
+                                    icon: Icons.directions_transit_outlined,
+                                    label: 'Transit',
+                                    active: _draft.transport ==
+                                        TravelTransportMode.transit,
+                                    onTap: () => setState(
+                                      () => _draft = _draft.copyWith(
+                                        transport: TravelTransportMode.transit,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 10),
-                              _TransportTile(
-                                icon: Icons.two_wheeler_outlined,
-                                label: 'Scooter',
-                                active: _draft.transport ==
-                                    TravelTransportMode.scooter,
-                                onTap: () => setState(
-                                  () => _draft = _draft.copyWith(
-                                    transport: TravelTransportMode.scooter,
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  _TransportTile(
+                                    icon: Icons.directions_bike_rounded,
+                                    label: 'Cycling',
+                                    active: _draft.transport ==
+                                        TravelTransportMode.cycling,
+                                    onTap: () => setState(
+                                      () => _draft = _draft.copyWith(
+                                        transport: TravelTransportMode.cycling,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              _TransportTile(
-                                icon: Icons.directions_transit_outlined,
-                                label: 'Transit',
-                                active: _draft.transport ==
-                                    TravelTransportMode.transit,
-                                onTap: () => setState(
-                                  () => _draft = _draft.copyWith(
-                                    transport: TravelTransportMode.transit,
+                                  const SizedBox(width: 10),
+                                  _TransportTile(
+                                    icon: Icons.directions_walk_rounded,
+                                    label: 'Walking',
+                                    active: _draft.transport ==
+                                        TravelTransportMode.walking,
+                                    onTap: () => setState(
+                                      () => _draft = _draft.copyWith(
+                                        transport: TravelTransportMode.walking,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
                             ],
                           ),

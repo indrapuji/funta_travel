@@ -372,14 +372,17 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
     }
 
     switch (widget.transportMode) {
-      case FuntaTransportMode.motor:
-        queryParams['travelmode'] = 'two-wheeler';
-        break;
-      case FuntaTransportMode.mobil:
+      case FuntaTransportMode.driving:
         queryParams['travelmode'] = 'driving';
         break;
       case FuntaTransportMode.transit:
         queryParams['travelmode'] = 'transit';
+        break;
+      case FuntaTransportMode.cycling:
+        queryParams['travelmode'] = 'bicycling';
+        break;
+      case FuntaTransportMode.walking:
+        queryParams['travelmode'] = 'walking';
         break;
       case null:
         break;
@@ -993,29 +996,16 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 _MapTransportSegment(
-                                  label: 'Motor',
-                                  icon: Icons.two_wheeler_rounded,
-                                  active: widget.transportMode ==
-                                      FuntaTransportMode.motor,
-                                  onTap: () =>
-                                      widget.onSelectTransportMode?.call(
-                                    widget.transportMode ==
-                                            FuntaTransportMode.motor
-                                        ? null
-                                        : FuntaTransportMode.motor,
-                                  ),
-                                ),
-                                _MapTransportSegment(
-                                  label: 'Mobil',
+                                  label: 'Driving',
                                   icon: Icons.directions_car_rounded,
                                   active: widget.transportMode ==
-                                      FuntaTransportMode.mobil,
+                                      FuntaTransportMode.driving,
                                   onTap: () =>
                                       widget.onSelectTransportMode?.call(
                                     widget.transportMode ==
-                                            FuntaTransportMode.mobil
+                                            FuntaTransportMode.driving
                                         ? null
-                                        : FuntaTransportMode.mobil,
+                                        : FuntaTransportMode.driving,
                                   ),
                                 ),
                                 _MapTransportSegment(
@@ -1029,6 +1019,32 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                                             FuntaTransportMode.transit
                                         ? null
                                         : FuntaTransportMode.transit,
+                                  ),
+                                ),
+                                _MapTransportSegment(
+                                  label: 'Cycling',
+                                  icon: Icons.directions_bike_rounded,
+                                  active: widget.transportMode ==
+                                      FuntaTransportMode.cycling,
+                                  onTap: () =>
+                                      widget.onSelectTransportMode?.call(
+                                    widget.transportMode ==
+                                            FuntaTransportMode.cycling
+                                        ? null
+                                        : FuntaTransportMode.cycling,
+                                  ),
+                                ),
+                                _MapTransportSegment(
+                                  label: 'Walking',
+                                  icon: Icons.directions_walk_rounded,
+                                  active: widget.transportMode ==
+                                      FuntaTransportMode.walking,
+                                  onTap: () =>
+                                      widget.onSelectTransportMode?.call(
+                                    widget.transportMode ==
+                                            FuntaTransportMode.walking
+                                        ? null
+                                        : FuntaTransportMode.walking,
                                   ),
                                 ),
                               ],

@@ -685,8 +685,6 @@ _PickedTransportKey _resolvePickedTransport(String mode) {
       RegExp(r'\bcar\b').hasMatch(m) ||
       m.contains('rental') ||
       m.contains('mobil') ||
-      m.contains('motor') ||
-      m.contains('scooter') ||
       m.contains('taxi') ||
       m.contains('grab') ||
       m.contains('gojek') ||

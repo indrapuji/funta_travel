@@ -120,7 +120,7 @@ class UserProfileData {
 
 enum TravelDailyPace { relaxed, balanced, fast }
 
-enum TravelTransportMode { car, scooter, transit }
+enum TravelTransportMode { car, transit, cycling, walking }
 
 enum TravelBudgetTier { budget, mid, luxury }
 
@@ -150,11 +150,12 @@ class TravelPreferencesData {
             : TravelDailyPace.balanced;
 
     final rawTransport = (json['transport'] as String? ?? 'car').toLowerCase();
-    final transport = rawTransport == 'scooter'
-        ? TravelTransportMode.scooter
-        : rawTransport == 'transit'
-            ? TravelTransportMode.transit
-            : TravelTransportMode.car;
+    final transport = switch (rawTransport) {
+      'transit' => TravelTransportMode.transit,
+      'cycling' || 'bike' || 'bicycle' => TravelTransportMode.cycling,
+      'walking' || 'walk' || 'foot' => TravelTransportMode.walking,
+      _ => TravelTransportMode.car,
+    };
 
     final rawBudget = (json['budget'] as String? ?? 'mid').toLowerCase();
     final budget = rawBudget == 'budget'

@@ -4,7 +4,7 @@ import '../theme/funta_theme.dart';
 
 enum FuntaExploreSortMode { trending, popularity, nearest, duration }
 
-enum FuntaTransportMode { motor, mobil, transit }
+enum FuntaTransportMode { driving, transit, cycling, walking }
 
 enum FuntaDurationFilter { any, short, medium, long }
 
@@ -67,12 +67,14 @@ class FuntaExploreFilter {
 
 String funtaTransportModeLabel(FuntaTransportMode mode) {
   switch (mode) {
-    case FuntaTransportMode.motor:
-      return 'Motor';
-    case FuntaTransportMode.mobil:
-      return 'Mobil';
+    case FuntaTransportMode.driving:
+      return 'Driving';
     case FuntaTransportMode.transit:
       return 'Transit';
+    case FuntaTransportMode.cycling:
+      return 'Cycling';
+    case FuntaTransportMode.walking:
+      return 'Walking';
   }
 }
 
@@ -86,15 +88,18 @@ String? funtaEstimateTravelTime(
   if (km <= 0) return null;
 
   switch (mode) {
-    case FuntaTransportMode.motor:
-      final mins = ((km / 30.0) * 60 + 2).round().clamp(5, 999);
-      return '$mins min ride';
-    case FuntaTransportMode.mobil:
+    case FuntaTransportMode.driving:
       final mins = ((km / 20.0) * 60 + 4).round().clamp(6, 999);
       return '$mins min drive';
     case FuntaTransportMode.transit:
       final mins = ((km / 16.0) * 60 + 10).round().clamp(10, 999);
       return '$mins min transit';
+    case FuntaTransportMode.cycling:
+      final mins = ((km / 14.0) * 60 + 2).round().clamp(5, 999);
+      return '$mins min bike';
+    case FuntaTransportMode.walking:
+      final mins = ((km / 4.5) * 60).round().clamp(5, 999);
+      return '$mins min walk';
   }
 }
 
@@ -328,28 +333,15 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                       runSpacing: 8,
                       children: [
                         _FilterChipPill(
-                          label: 'Motor',
-                          icon: Icons.two_wheeler_rounded,
-                          active:
-                              _draft.transportMode == FuntaTransportMode.motor,
-                          onTap: () => _updateDraft(
-                            _draft.transportMode == FuntaTransportMode.motor
-                                ? _draft.copyWith(clearTransportMode: true)
-                                : _draft.copyWith(
-                                    transportMode: FuntaTransportMode.motor,
-                                  ),
-                          ),
-                        ),
-                        _FilterChipPill(
-                          label: 'Mobil',
+                          label: 'Driving',
                           icon: Icons.directions_car_rounded,
-                          active:
-                              _draft.transportMode == FuntaTransportMode.mobil,
+                          active: _draft.transportMode ==
+                              FuntaTransportMode.driving,
                           onTap: () => _updateDraft(
-                            _draft.transportMode == FuntaTransportMode.mobil
+                            _draft.transportMode == FuntaTransportMode.driving
                                 ? _draft.copyWith(clearTransportMode: true)
                                 : _draft.copyWith(
-                                    transportMode: FuntaTransportMode.mobil,
+                                    transportMode: FuntaTransportMode.driving,
                                   ),
                           ),
                         ),
@@ -363,6 +355,32 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                                 ? _draft.copyWith(clearTransportMode: true)
                                 : _draft.copyWith(
                                     transportMode: FuntaTransportMode.transit,
+                                  ),
+                          ),
+                        ),
+                        _FilterChipPill(
+                          label: 'Cycling',
+                          icon: Icons.directions_bike_rounded,
+                          active: _draft.transportMode ==
+                              FuntaTransportMode.cycling,
+                          onTap: () => _updateDraft(
+                            _draft.transportMode == FuntaTransportMode.cycling
+                                ? _draft.copyWith(clearTransportMode: true)
+                                : _draft.copyWith(
+                                    transportMode: FuntaTransportMode.cycling,
+                                  ),
+                          ),
+                        ),
+                        _FilterChipPill(
+                          label: 'Walking',
+                          icon: Icons.directions_walk_rounded,
+                          active: _draft.transportMode ==
+                              FuntaTransportMode.walking,
+                          onTap: () => _updateDraft(
+                            _draft.transportMode == FuntaTransportMode.walking
+                                ? _draft.copyWith(clearTransportMode: true)
+                                : _draft.copyWith(
+                                    transportMode: FuntaTransportMode.walking,
                                   ),
                           ),
                         ),

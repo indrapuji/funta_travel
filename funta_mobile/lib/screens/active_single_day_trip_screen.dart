@@ -366,8 +366,6 @@ _ActiveTransportKey _resolveActiveTransport(String mode) {
   if (m.contains('car') ||
       m.contains('drive') ||
       m.contains('driv') ||
-      m.contains('scooter') ||
-      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('mobil')) {
     return _ActiveTransportKey.driving;

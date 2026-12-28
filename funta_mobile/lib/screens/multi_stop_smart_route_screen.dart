@@ -1,5 +1,7 @@
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/multi_day/funta_osm_loop_map.dart';
 
 class MultiStopSmartRouteScreen extends StatefulWidget {
   final String tripName;
@@ -241,12 +243,12 @@ const Map<String, List<_AltStopOption>> _alternativesByCity = {
     ),
     _AltStopOption(
       title: 'Pantai Parangtritis',
-      category: 'Beach · 2h',
+      category: 'Nature · 2h',
       imageUrl: _imgBeachUbud,
     ),
     _AltStopOption(
       title: 'Alun-Alun Kidul Night Walk',
-      category: 'Food & Local · 1h 30m',
+      category: 'Food · 1h 30m',
       imageUrl: _imgMalioboro,
     ),
   ],
@@ -327,7 +329,7 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           _MultiStopItem(
             time: '06:00',
             title: 'Borobudur Sunrise Viewpoint',
-            category: 'Landmark · 2h',
+            category: 'Culture · 2h',
             imageUrl: _imgBorobudur,
             transit: '28 min drive · 16.4 km',
           ),
@@ -341,7 +343,7 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           _MultiStopItem(
             time: '14:00',
             title: 'Malioboro Artisan Walk',
-            category: 'Food & Craft · 2h',
+            category: 'Food · 2h',
             imageUrl: _imgMalioboro,
           ),
         ],
@@ -354,14 +356,14 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           _MultiStopItem(
             time: '08:30',
             title: 'Prambanan Temple Complex',
-            category: 'Landmark · 2h 30m',
+            category: 'Culture · 2h 30m',
             imageUrl: _imgBorobudur,
             transit: '35 min drive · 18.2 km',
           ),
           _MultiStopItem(
             time: '13:30',
             title: 'Kopi Klothok Kaliurang',
-            category: 'Culinary · 1h 30m',
+            category: 'Food · 1h 30m',
             imageUrl: _imgRiceNature,
           ),
         ],
@@ -394,7 +396,7 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           _MultiStopItem(
             time: '07:30',
             title: 'Tegallalang Rice Terraces',
-            category: 'Scenic · 2h',
+            category: 'Nature · 2h',
             imageUrl: _imgRiceNature,
             transit: '22 min drive · 11.4 km',
           ),
@@ -408,7 +410,7 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           _MultiStopItem(
             time: '18:00',
             title: 'Ubud Palace & Night Market',
-            category: 'Food & Craft · 2h',
+            category: 'Food · 2h',
             imageUrl: _imgBeachUbud,
           ),
         ],
@@ -441,7 +443,7 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           const _MultiStopItem(
             time: '09:00',
             title: 'Seminyak Beachfront Brunch',
-            category: 'Culinary · 1h 30m',
+            category: 'Food · 1h 30m',
             imageUrl: _imgBeachUbud,
             transit: '35 min drive · 12.4 km',
           ),
@@ -482,7 +484,8 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           duration: const Duration(milliseconds: 2400),
         ),
       );
@@ -1268,9 +1271,8 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-            color: isActive
-                ? FuntaColors.onPrimary
-                : FuntaColors.onSurfaceVariant,
+            color:
+                isActive ? FuntaColors.onPrimary : FuntaColors.onSurfaceVariant,
           ),
         ),
       ),
@@ -1330,11 +1332,27 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
     List<_MultiStopItem> stops,
     int safePinIdx,
   ) {
-    final mapHeight = _isMapExpanded ? 320.0 : 192.0;
+    final mapHeight = _isMapExpanded ? 320.0 : 210.0;
     final activeStop = stops[safePinIdx];
-    final pinCoords = stops.length >= 3
-        ? const [Offset(0.18, 0.58), Offset(0.52, 0.42), Offset(0.82, 0.36)]
-        : const [Offset(0.24, 0.56), Offset(0.76, 0.38)];
+    final dayCoords =
+        _kMultiStopOsmDayCoords[_activeDay] ?? _kMultiStopOsmDayCoords[1]!;
+    final hotelPoint = dayCoords.first;
+    final markers = <FuntaOsmStopMarker>[
+      for (int i = 0; i < stops.length; i++)
+        FuntaOsmStopMarker(
+          flatIndex: i,
+          dayNumber: _activeDay,
+          dayIndex: _activeDay - 1,
+          stopNumber: i + 1,
+          name: stops[i].title,
+          color: FuntaColors.primary,
+          point: dayCoords[i < dayCoords.length ? i : dayCoords.length - 1],
+        ),
+    ];
+    final loopPoints = <LatLng>[
+      ...markers.map((m) => m.point),
+      if (markers.length > 1) hotelPoint,
+    ];
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 260),
@@ -1354,201 +1372,166 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final w = constraints.maxWidth;
-          final h = constraints.maxHeight;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _MultiStopMapPainter(
-                    hasThreeStops: stops.length >= 3,
-                  ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FuntaOsmLoopMap(
+              hotelPoint: hotelPoint,
+              hotelLabel: 'Base Stay',
+              loops: [
+                FuntaOsmRouteLoop(
+                  color: FuntaColors.primary,
+                  points: loopPoints,
                 ),
-              ),
-              Positioned(
-                top: 12,
-                left: 12,
-                right: 12,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: FuntaColors.surfaceContainerLowest
-                              .withValues(alpha: 0.95),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.route_rounded,
-                              size: 14,
-                              color: FuntaColors.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                _mapLegLabel(_activeDay),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+              ],
+              stopMarkers: markers,
+              selectedStopFlatIndex: safePinIdx,
+              onSelectStop: (idx) => setState(() => _selectedPinIdx = idx),
+              fitPadding: const EdgeInsets.fromLTRB(32, 46, 32, 62),
+              maxFitZoom: 13.5,
+              fitKey:
+                  'multi_stop_day_${_activeDay}_${stops.length}_$_isMapExpanded',
+            ),
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            right: 12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    const SizedBox(width: 8),
-                    Material(
+                    decoration: BoxDecoration(
                       color: FuntaColors.surfaceContainerLowest
                           .withValues(alpha: 0.95),
-                      shape: CircleBorder(
-                        side: BorderSide(
-                          color:
-                              FuntaColors.outlineVariant.withValues(alpha: 0.4),
-                        ),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color:
+                            FuntaColors.outlineVariant.withValues(alpha: 0.4),
                       ),
-                      child: InkWell(
-                        onTap: () =>
-                            setState(() => _isMapExpanded = !_isMapExpanded),
-                        customBorder: const CircleBorder(),
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: Icon(
-                            _isMapExpanded
-                                ? Icons.close_fullscreen_rounded
-                                : Icons.open_in_full_rounded,
-                            size: 17,
-                            color: FuntaColors.onSurface,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.route_rounded,
+                          size: 14,
+                          color: FuntaColors.primary,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            _mapLegLabel(_activeDay),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              for (int i = 0; i < stops.length; i++)
-                Positioned(
-                  left: (pinCoords[i < pinCoords.length ? i : pinCoords.length - 1].dx * w) - 14,
-                  top: (pinCoords[i < pinCoords.length ? i : pinCoords.length - 1].dy * h) - 14,
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedPinIdx = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: i == safePinIdx
-                            ? FuntaColors.primary
-                            : FuntaColors.surfaceContainerLowest,
-                        shape: BoxShape.circle,
-                        border: i == safePinIdx
-                            ? Border.all(
-                                color: FuntaColors.primary
-                                    .withValues(alpha: 0.25),
-                                width: 4,
-                              )
-                            : Border.all(
-                                color: FuntaColors.primary,
-                                width: 2,
-                              ),
-                      ),
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: i == safePinIdx
-                              ? FuntaColors.onPrimary
-                              : FuntaColors.primary,
-                        ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
-              Positioned(
-                bottom: 10,
-                left: 12,
-                right: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: FuntaColors.surfaceContainerLowest
-                        .withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
+                const SizedBox(width: 8),
+                Material(
+                  color: FuntaColors.surfaceContainerLowest
+                      .withValues(alpha: 0.95),
+                  shape: CircleBorder(
+                    side: BorderSide(
                       color: FuntaColors.outlineVariant.withValues(alpha: 0.4),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 20,
-                        height: 20,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: FuntaColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          '${safePinIdx + 1}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.onPrimary,
-                          ),
-                        ),
+                  child: InkWell(
+                    onTap: () =>
+                        setState(() => _isMapExpanded = !_isMapExpanded),
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Icon(
+                        _isMapExpanded
+                            ? Icons.close_fullscreen_rounded
+                            : Icons.open_in_full_rounded,
+                        size: 17,
+                        color: FuntaColors.onSurface,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          activeStop.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.onSurface,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        activeStop.time,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.primary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+              ],
+            ),
+          ),
+          Positioned(
+            bottom: 10,
+            left: 12,
+            right: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
               ),
-            ],
-          );
-        },
+              decoration: BoxDecoration(
+                color:
+                    FuntaColors.surfaceContainerLowest.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: FuntaColors.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: FuntaColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '${safePinIdx + 1}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      activeStop.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    activeStop.time,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: FuntaColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1786,105 +1769,31 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
   }
 }
 
-class _MultiStopMapPainter extends CustomPainter {
-  final bool hasThreeStops;
-
-  const _MultiStopMapPainter({required this.hasThreeStops});
-
-  void _drawDashedPath(
-    Canvas canvas,
-    Path path,
-    Paint paint,
-    double dashLength,
-    double gapLength,
-  ) {
-    for (final metric in path.computeMetrics()) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final next = (distance + dashLength).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance += dashLength + gapLength;
-      }
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 360.0, size.height / 220.0);
-
-    // Repeating grid (36x36)
-    final gridPaint = Paint()
-      ..color = const Color(0xFFE2E0FA)
-      ..strokeWidth = 1;
-    for (double x = 0; x <= 360; x += 36) {
-      canvas.drawLine(Offset(x, 0), Offset(x, 220), gridPaint);
-    }
-    for (double y = 0; y <= 220; y += 36) {
-      canvas.drawLine(Offset(0, y), Offset(360, y), gridPaint);
-    }
-
-    // Coastline hint
-    final coastPath = Path()
-      ..moveTo(-10, 175)
-      ..quadraticBezierTo(90, 145, 185, 170)
-      ..quadraticBezierTo(280, 195, 370, 155)
-      ..lineTo(370, 225)
-      ..lineTo(-10, 225)
-      ..close();
-    canvas.drawPath(
-      coastPath,
-      Paint()..color = const Color(0xFFE8E5FF).withValues(alpha: 0.65),
-    );
-
-    // White road lines
-    final roadPaint1 = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
-      ..strokeWidth = 5
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(
-      Path()
-        ..moveTo(40, 0)
-        ..quadraticBezierTo(65, 90, 30, 220),
-      roadPaint1,
-    );
-
-    final roadPaint2 = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, 105)
-        ..quadraticBezierTo(170, 80, 360, 120),
-      roadPaint2,
-    );
-
-    // Dashed route curve
-    final routePath = Path();
-    if (hasThreeStops) {
-      routePath
-        ..moveTo(65, 128)
-        ..quadraticBezierTo(145, 55, 188, 92)
-        ..quadraticBezierTo(231, 129, 295, 79);
-    } else {
-      routePath
-        ..moveTo(86, 123)
-        ..quadraticBezierTo(180, 62, 274, 84);
-    }
-
-    final routePaint = Paint()
-      ..color = const Color(0xFF483EE5)
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    _drawDashedPath(canvas, routePath, routePaint, 6, 5);
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _MultiStopMapPainter oldDelegate) {
-    return oldDelegate.hasThreeStops != hasThreeStops;
-  }
-}
+const Map<int, List<LatLng>> _kMultiStopOsmDayCoords = {
+  1: [
+    LatLng(-7.6079, 110.2038), // Borobudur Sunrise Viewpoint
+    LatLng(-7.8099, 110.3592), // Taman Sari Water Castle
+    LatLng(-7.7926, 110.3658), // Malioboro Artisan Walk
+  ],
+  2: [
+    LatLng(-7.7520, 110.4915), // Prambanan Temple Complex
+    LatLng(-7.6845, 110.4220), // Kopi Klothok Kaliurang
+  ],
+  3: [
+    LatLng(-8.7467, 115.1668), // Ngurah Rai Airport Arrival
+    LatLng(-8.5042, 115.2546), // Campuhan Ridge Sunset Walk
+  ],
+  4: [
+    LatLng(-8.4312, 115.2793), // Tegallalang Rice Terraces
+    LatLng(-8.4157, 115.3156), // Tirta Empul Water Temple
+    LatLng(-8.5069, 115.2625), // Ubud Palace & Night Market
+  ],
+  5: [
+    LatLng(-8.5754, 115.2889), // Tegenungan Waterfall
+    LatLng(-8.8291, 115.0849), // Uluwatu Kecak Fire Dance
+  ],
+  6: [
+    LatLng(-8.6913, 115.1571), // Seminyak Beachfront Brunch
+    LatLng(-8.7467, 115.1668), // Ngurah Rai Airport Return
+  ],
+};

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/destinations_data.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/profile_favorite_repository.dart';
 import '../theme/funta_theme.dart';
@@ -24,16 +25,8 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  static const List<String> _interestOptions = [
-    'Nature',
-    'Culture',
-    'Food',
-    'Shopping',
-    'Entertainment',
-    'Family',
-    'Wellness',
-    'Nightlife',
-  ];
+  static final List<String> _interestOptions =
+      funtaDefaultCategories.where((c) => c != 'All').toList(growable: false);
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;

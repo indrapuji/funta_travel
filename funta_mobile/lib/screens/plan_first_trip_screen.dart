@@ -1,3 +1,5 @@
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
@@ -494,11 +496,6 @@ const List<_TransportOption> _kTransportOptions = [
     icon: Icons.directions_car_outlined,
   ),
   _TransportOption(
-    value: 'Scooter',
-    label: 'Scooter',
-    icon: Icons.two_wheeler_rounded,
-  ),
-  _TransportOption(
     value: 'Walking',
     label: 'Walk',
     icon: Icons.directions_walk_rounded,
@@ -599,8 +596,11 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         case TravelTransportMode.transit:
           _transport = 'Public Transportation';
           break;
-        case TravelTransportMode.scooter:
-          _transport = 'Scooter';
+        case TravelTransportMode.cycling:
+          _transport = 'Cycling';
+          break;
+        case TravelTransportMode.walking:
+          _transport = 'Walking';
           break;
         case TravelTransportMode.car:
           _transport = 'Driving';
@@ -2819,6 +2819,8 @@ class _LocationMapPickerModal extends StatefulWidget {
 class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
   late _DraftPin _draftPin;
   late final TextEditingController _nameController;
+  final MapController _mapController = MapController();
+  bool _mapReady = false;
   bool _isLocating = false;
   int _geoRequestId = 0;
 
@@ -2832,16 +2834,29 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
   @override
   void dispose() {
     _nameController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
-  void _setDraftPin(_DraftPin next) {
+  void _panToPin(_DraftPin target, {double? minZoom}) {
+    if (!_mapReady) return;
+    final currentZoom = _mapController.camera.zoom;
+    final nextZoom = minZoom != null && currentZoom < minZoom
+        ? minZoom
+        : currentZoom;
+    _mapController.move(LatLng(target.lat, target.lng), nextZoom);
+  }
+
+  void _setDraftPin(_DraftPin next, {bool panMap = true}) {
     _geoRequestId += 1;
     setState(() {
       _isLocating = false;
       _draftPin = next;
       _nameController.text = next.name;
     });
+    if (panMap) {
+      _panToPin(next, minZoom: 12.6);
+    }
   }
 
   void _useMyLocation() {
@@ -2864,21 +2879,18 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
         _draftPin = next;
         _nameController.text = next.name;
       });
+      _panToPin(next, minZoom: 13.0);
     });
   }
 
-  void _handleMapTap(TapDownDetails details, BoxConstraints constraints) {
-    final width = constraints.maxWidth;
-    final height = constraints.maxHeight;
-    if (width <= 0 || height <= 0) return;
-
-    final xPct = ((details.localPosition.dx / width) * 100).clamp(10.0, 90.0);
-    final yPct = ((details.localPosition.dy / height) * 100).clamp(18.0, 82.0);
-    final lat = widget.preset.centerLat + (0.5 - yPct / 100) * 0.12;
-    final lng = widget.preset.centerLng + (xPct / 100 - 0.5) * 0.10;
-    final area = yPct < 34
+  void _handleOsmTap(LatLng point) {
+    final latOffset = point.latitude - widget.preset.centerLat;
+    final lngOffset = point.longitude - widget.preset.centerLng;
+    final xPct = (50 + (lngOffset / 0.10) * 100).clamp(10.0, 90.0);
+    final yPct = (50 - (latOffset / 0.12) * 100).clamp(18.0, 82.0);
+    final area = latOffset > 0.018
         ? widget.preset.labelNorth
-        : yPct > 60
+        : latOffset < -0.018
             ? widget.preset.labelSouth
             : widget.preset.labelCenter;
 
@@ -2888,9 +2900,10 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
         area: area,
         x: xPct,
         y: yPct,
-        lat: lat,
-        lng: lng,
+        lat: point.latitude,
+        lng: point.longitude,
       ),
+      panMap: false,
     );
   }
 
@@ -2901,137 +2914,152 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
       body: Column(
         children: [
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final w = constraints.maxWidth;
-                final h = constraints.maxHeight;
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (d) => _handleMapTap(d, constraints),
-                  child: Stack(
+            child: Stack(
+              children: [
+                // Interactive OpenStreetMap Canvas
+                Positioned.fill(
+                  child: FlutterMap(
+                    mapController: _mapController,
+                    options: MapOptions(
+                      initialCenter: LatLng(_draftPin.lat, _draftPin.lng),
+                      initialZoom: 12.6,
+                      minZoom: 9.0,
+                      maxZoom: 18.0,
+                      onMapReady: () => _mapReady = true,
+                      onTap: (_, point) => _handleOsmTap(point),
+                    ),
                     children: [
-                      // Vector Map Canvas
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _VectorCityMapPainter(
-                            labelNorth: widget.preset.labelNorth,
-                            labelCenter: widget.preset.labelCenter,
-                            labelSouth: widget.preset.labelSouth,
-                          ),
-                        ),
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.funta.app',
                       ),
-
-                      // Preset Stay Pins
-                      ...widget.preset.stays.map((stay) {
-                        final selected = _draftPin.name.toLowerCase() ==
-                            stay.name.toLowerCase();
-                        return Positioned(
-                          left: (stay.x / 100) * w - 60,
-                          top: (stay.y / 100) * h - 15,
-                          child: GestureDetector(
-                            onTap: () => _setDraftPin(
-                              _DraftPin(
-                                name: stay.name,
-                                area: stay.area,
-                                x: stay.x,
-                                y: stay.y,
-                                lat: stay.lat,
-                                lng: stay.lng,
-                              ),
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: FuntaColors.surfaceContainerLowest,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: selected
-                                      ? FuntaColors.primary
-                                      : FuntaColors.outlineVariant
-                                          .withValues(alpha: 0.6),
-                                  width: selected ? 1.5 : 1,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF202033)
-                                        .withValues(alpha: 0.08),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
+                      MarkerLayer(
+                        markers: [
+                          ...widget.preset.stays.map((stay) {
+                            final selected = _draftPin.name.toLowerCase() ==
+                                stay.name.toLowerCase();
+                            return Marker(
+                              point: LatLng(stay.lat, stay.lng),
+                              width: 124,
+                              height: 36,
+                              alignment: Alignment.center,
+                              child: Center(
+                                child: GestureDetector(
+                                  onTap: () => _setDraftPin(
+                                    _DraftPin(
+                                      name: stay.name,
+                                      area: stay.area,
+                                      x: stay.x,
+                                      y: stay.y,
+                                      lat: stay.lat,
+                                      lng: stay.lng,
+                                    ),
                                   ),
-                                ],
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: FuntaColors.surfaceContainerLowest,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: selected
+                                            ? FuntaColors.primary
+                                            : FuntaColors.outlineVariant
+                                                .withValues(alpha: 0.6),
+                                        width: selected ? 1.5 : 1,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF202033)
+                                              .withValues(alpha: 0.12),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.hotel_rounded,
+                                          size: 14,
+                                          color: FuntaColors.primary,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            stay.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: FuntaColors.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                              child: Row(
+                            );
+                          }),
+                          Marker(
+                            point: LatLng(_draftPin.lat, _draftPin.lng),
+                            width: 56,
+                            height: 64,
+                            alignment: Alignment.topCenter,
+                            child: IgnorePointer(
+                              child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
-                                    Icons.hotel_rounded,
-                                    size: 14,
-                                    color: FuntaColors.primary,
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: FuntaColors.primary
+                                          .withValues(alpha: 0.22),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: const BoxDecoration(
+                                        color: FuntaColors.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.location_on_rounded,
+                                        size: 22,
+                                        color: FuntaColors.onPrimary,
+                                      ),
+                                    ),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    stay.label,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: FuntaColors.onSurface,
+                                  Transform.translate(
+                                    offset: const Offset(0, -6),
+                                    child: Transform.rotate(
+                                      angle: 0.785398,
+                                      child: Container(
+                                        width: 10,
+                                        height: 10,
+                                        color: FuntaColors.primary,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                        );
-                      }),
-
-                      // Active Selected Pin
-                      Positioned(
-                        left: (_draftPin.x / 100) * w - 24,
-                        top: (_draftPin.y / 100) * h - 52,
-                        child: IgnorePointer(
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: FuntaColors.primary
-                                      .withValues(alpha: 0.22),
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: const BoxDecoration(
-                                    color: FuntaColors.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.location_on_rounded,
-                                    size: 22,
-                                    color: FuntaColors.onPrimary,
-                                  ),
-                                ),
-                              ),
-                              Transform.translate(
-                                offset: const Offset(0, -6),
-                                child: Transform.rotate(
-                                  angle: 0.785398,
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    color: FuntaColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
+                    ],
+                  ),
+                ),
 
                       // Top Floating Header + Area Chips
                       SafeArea(
@@ -3225,9 +3253,6 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                         ),
                       ),
                     ],
-                  ),
-                );
-              },
             ),
           ),
 
@@ -3360,199 +3385,3 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
   }
 }
 
-class _VectorCityMapPainter extends CustomPainter {
-  final String labelNorth;
-  final String labelCenter;
-  final String labelSouth;
-
-  const _VectorCityMapPainter({
-    required this.labelNorth,
-    required this.labelCenter,
-    required this.labelSouth,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 390;
-    final sy = size.height / 700;
-
-    // Base fill
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = FuntaColors.surfaceContainerLow,
-    );
-
-    // Southern district shape
-    final southPath = Path()
-      ..moveTo(-20 * sx, 490 * sy)
-      ..cubicTo(
-        60 * sx,
-        470 * sy,
-        110 * sx,
-        520 * sy,
-        190 * sx,
-        505 * sy,
-      )
-      ..cubicTo(
-        270 * sx,
-        490 * sy,
-        330 * sx,
-        530 * sy,
-        420 * sx,
-        500 * sy,
-      )
-      ..lineTo(420 * sx, 720 * sy)
-      ..lineTo(-20 * sx, 720 * sy)
-      ..close();
-    canvas.drawPath(southPath, Paint()..color = FuntaColors.surfaceVariant);
-
-    // Soft zone ellipses
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(145 * sx, 220 * sy),
-        width: 230 * sx,
-        height: 150 * sy,
-      ),
-      Paint()..color = const Color(0xFFEAE6FF),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(280 * sx, 320 * sy),
-        width: 180 * sx,
-        height: 120 * sy,
-      ),
-      Paint()..color = const Color(0xFFECE8FF),
-    );
-
-    // Grid lines
-    final gridPaint = Paint()
-      ..color = FuntaColors.surfaceVariant
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    for (final y in [150.0, 260.0, 370.0]) {
-      canvas.drawLine(
-        Offset(0, y * sy),
-        Offset(390 * sx, y * sy),
-        gridPaint,
-      );
-    }
-    for (final x in [85.0, 195.0, 305.0]) {
-      canvas.drawLine(
-        Offset(x * sx, 0),
-        Offset(x * sx, 520 * sy),
-        gridPaint,
-      );
-    }
-
-    // Curved roads
-    final road1 = Path()
-      ..moveTo(35 * sx, 110 * sy)
-      ..cubicTo(
-        115 * sx,
-        180 * sy,
-        160 * sx,
-        255 * sy,
-        255 * sx,
-        335 * sy,
-      )
-      ..cubicTo(
-        295 * sx,
-        368 * sy,
-        335 * sx,
-        425 * sy,
-        365 * sx,
-        495 * sy,
-      );
-    canvas.drawPath(
-      road1,
-      Paint()
-        ..color = FuntaColors.surfaceContainerLowest
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke,
-    );
-
-    final road2 = Path()
-      ..moveTo(320 * sx, 80 * sy)
-      ..cubicTo(
-        240 * sx,
-        150 * sy,
-        190 * sx,
-        235 * sy,
-        145 * sx,
-        345 * sy,
-      )
-      ..cubicTo(
-        115 * sx,
-        410 * sy,
-        125 * sx,
-        455 * sy,
-        170 * sx,
-        500 * sy,
-      );
-    canvas.drawPath(
-      road2,
-      Paint()
-        ..color = FuntaColors.surfaceContainerLowest
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke,
-    );
-
-    // City district labels
-    _drawLabel(
-      canvas,
-      text: labelNorth,
-      center: Offset(195 * sx, 135 * sy),
-      color: FuntaColors.outline,
-      weight: FontWeight.w600,
-    );
-    _drawLabel(
-      canvas,
-      text: labelCenter,
-      center: Offset(195 * sx, 275 * sy),
-      color: FuntaColors.primary,
-      weight: FontWeight.w700,
-    );
-    _drawLabel(
-      canvas,
-      text: labelSouth,
-      center: Offset(200 * sx, 425 * sy),
-      color: FuntaColors.outline,
-      weight: FontWeight.w600,
-    );
-  }
-
-  void _drawLabel(
-    Canvas canvas, {
-    required String text,
-    required Offset center,
-    required Color color,
-    required FontWeight weight,
-  }) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: weight,
-          color: color,
-          letterSpacing: 0.5,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-    )..layout();
-    tp.paint(
-      canvas,
-      Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _VectorCityMapPainter oldDelegate) {
-    return oldDelegate.labelNorth != labelNorth ||
-        oldDelegate.labelCenter != labelCenter ||
-        oldDelegate.labelSouth != labelSouth;
-  }
-}

@@ -1,16 +1,18 @@
 import 'package:material_ui/material_ui.dart';
-import '../repositories/destination_repository.dart';
+import '../data/destinations_data.dart';
+import '../models/multi_day_models.dart';
+import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
-import 'multi_day_create_trip_screen.dart';
+import '../utils/multi_day_formatters.dart';
+import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import 'multi_day_organize_days_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
 const Color _kInverseOnSurface = Color(0xFFF2EFFF);
 const Color _kTertiary = Color(0xFF7E5200);
 
-class _JakartaCatalogItem {
+class _CatalogStopItem {
   final String id;
   final String name;
   final String address;
@@ -24,7 +26,7 @@ class _JakartaCatalogItem {
   final String desc;
   final Offset mapCoord;
 
-  const _JakartaCatalogItem({
+  const _CatalogStopItem({
     required this.id,
     required this.name,
     required this.address,
@@ -47,12 +49,6 @@ class _CategoryChipData {
   const _CategoryChipData({required this.cat, required this.label});
 }
 
-String _fmtDur(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  return m > 0 ? '${h}h ${m}m' : '${h}h 00m';
-}
-
 class MultiDayChooseDestinationsScreen extends StatefulWidget {
   final MultiDayTripDraft draft;
   final VoidCallback? onBack;
@@ -71,15 +67,12 @@ class MultiDayChooseDestinationsScreen extends StatefulWidget {
 class _MultiDayChooseDestinationsScreenState
     extends State<MultiDayChooseDestinationsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  late List<_JakartaCatalogItem> _catalog;
+  late List<_CatalogStopItem> _catalog;
   late List<String> _selectedIds;
   String _activeCat = 'All';
   bool _isLoadingCatalog = false;
 
-  String get _cityShort {
-    final first = widget.draft.city.split(',').first.trim();
-    return first.isNotEmpty ? first : 'Jakarta';
-  }
+  String get _cityShort => MultiDayFormatters.shortCityName(widget.draft.city);
 
   @override
   void initState() {
@@ -92,12 +85,11 @@ class _MultiDayChooseDestinationsScreenState
   Future<void> _loadCityCatalog() async {
     setState(() => _isLoadingCatalog = true);
     try {
-      final resp = await DestinationRepository.instance.fetchDestinations(
+      final dests = await MultiDayApiLoader.fetchDestinations(
         city: _cityShort,
         limit: 50,
       );
       if (!mounted) return;
-      final dests = resp.destinations;
       if (dests.isNotEmpty) {
         double minLat = dests.first.latitude;
         double maxLat = dests.first.latitude;
@@ -117,7 +109,7 @@ class _MultiDayChooseDestinationsScreenState
         final fetched = dests.map((m) {
           final nx = ((m.longitude - minLng) / lngSpan).clamp(0.0, 1.0);
           final ny = (1.0 - (m.latitude - minLat) / latSpan).clamp(0.0, 1.0);
-          return _JakartaCatalogItem(
+          return _CatalogStopItem(
             id: m.id,
             name: m.name,
             address: '${m.district}, ${m.city}',
@@ -150,11 +142,12 @@ class _MultiDayChooseDestinationsScreenState
   }
 
   List<_CategoryChipData> get _categoryChips {
-    final cats = <String>{for (final item in _catalog) item.cat}.toList()
-      ..sort();
     return [
-      _CategoryChipData(cat: 'All', label: 'All (${_catalog.length})'),
-      for (final c in cats) _CategoryChipData(cat: c, label: c),
+      for (final c in funtaDefaultCategories)
+        _CategoryChipData(
+          cat: c,
+          label: c == 'All' ? 'All (${_catalog.length})' : c,
+        ),
     ];
   }
 
@@ -164,7 +157,7 @@ class _MultiDayChooseDestinationsScreenState
     super.dispose();
   }
 
-  List<_JakartaCatalogItem> get _filteredCatalog {
+  List<_CatalogStopItem> get _filteredCatalog {
     final q = _searchController.text.trim().toLowerCase();
     return _catalog.where((item) {
       final matchCat = _activeCat == 'All' || item.cat == _activeCat;
@@ -194,7 +187,7 @@ class _MultiDayChooseDestinationsScreenState
     });
   }
 
-  void _openDetailModal(_JakartaCatalogItem item) {
+  void _openDetailModal(_CatalogStopItem item) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -379,7 +372,9 @@ class _MultiDayChooseDestinationsScreenState
                             Expanded(
                               child: _detailMetricTile(
                                 label: 'Visit',
-                                value: _fmtDur(item.durationMin),
+                                value: MultiDayFormatters.formatDurationLong(
+                                  item.durationMin,
+                                ),
                                 valueColor: FuntaColors.onSurface,
                               ),
                             ),
@@ -659,7 +654,7 @@ class _MultiDayChooseDestinationsScreenState
                                 ),
                               ),
                               Text(
-                                '${_fmtDur(totalMin)} total visit',
+                                '${MultiDayFormatters.formatDurationLong(totalMin)} total visit',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -856,7 +851,7 @@ class _MultiDayChooseDestinationsScreenState
     );
   }
 
-  Widget _buildDestinationCard(_JakartaCatalogItem item) {
+  Widget _buildDestinationCard(_CatalogStopItem item) {
     final isSelected = _selectedIds.contains(item.id);
     return Container(
       padding: const EdgeInsets.all(12),
@@ -879,17 +874,10 @@ class _MultiDayChooseDestinationsScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 80,
-              height: 80,
-              child: Image.asset(
-                item.img,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _imageFallback(),
-              ),
-            ),
+          MultiDayStopThumb(
+            imageAsset: item.img,
+            size: 80,
+            borderRadius: 16,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -970,7 +958,9 @@ class _MultiDayChooseDestinationsScreenState
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _fmtDur(item.durationMin),
+                            MultiDayFormatters.formatDurationLong(
+                              item.durationMin,
+                            ),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

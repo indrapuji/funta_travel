@@ -14,9 +14,6 @@ String googleMapsTravelMode(String transport) {
       m.contains('sepeda')) {
     return 'bicycling';
   }
-  if (m.contains('motor') || m.contains('scooter')) {
-    return 'two-wheeler';
-  }
   if (m.contains('driv') ||
       m.contains('drive') ||
       m.contains('car') ||
@@ -287,7 +284,7 @@ Future<void> _launchGoogleMapsUri(
 }
 
 /// Launches Google Maps turn-by-turn directions for a single leg (`from -> to`)
-/// preserving the trip's transport mode (`walking`, `bicycling`, `driving`, `transit`, `two-wheeler`).
+/// preserving the trip's transport mode (`walking`, `bicycling`, `driving`, `transit`).
 Future<void> launchGoogleMapsLeg(
   BuildContext context, {
   required String fromId,

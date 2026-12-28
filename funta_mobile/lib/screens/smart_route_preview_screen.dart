@@ -1,5 +1,7 @@
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/multi_day/funta_osm_loop_map.dart';
 
 class SmartRoutePreviewScreen extends StatefulWidget {
   final String tripName;
@@ -32,7 +34,7 @@ class SmartRoutePreviewScreen extends StatefulWidget {
       _SmartRoutePreviewScreenState();
 }
 
-enum _RouteMode { twoWheeler, drive, transit }
+enum _RouteMode { drive, transit, cycling, walking }
 
 class _TravelByOption {
   final String id;
@@ -186,33 +188,8 @@ const List<_TravelByOption> _travelByOptions = [
 
 const List<_ModeOption> _modeOptions = [
   _ModeOption(
-    mode: _RouteMode.twoWheeler,
-    label: 'Motor',
-    icon: Icons.two_wheeler_rounded,
-    note: 'Motor · Routes API TWO_WHEELER (Beta)',
-    days: {
-      1: [
-        '12 min ride · 5.8 km',
-        '15 min ride · 10.4 km',
-        '34 min ride · 26 km',
-        'Loop return to Stay · 24 min ride · 17 km',
-      ],
-      2: [
-        '25 min ride · 18 km',
-        '8 min ride · 3.2 km',
-        'Loop return to Stay · 30 min ride · 22 km',
-      ],
-      3: [
-        '16 min ride · 8.1 km',
-        '24 min ride · 14.2 km',
-        'Loop return to Stay · 20 min ride · 13 km',
-      ],
-      4: ['6 min ride · 2.2 km', '18 min ride · 13.8 km'],
-    },
-  ),
-  _ModeOption(
     mode: _RouteMode.drive,
-    label: 'Mobil',
+    label: 'Driving',
     icon: Icons.directions_car_rounded,
     note: 'Car · Traffic-aware',
     days: {
@@ -258,6 +235,56 @@ const List<_ModeOption> _modeOptions = [
         'Loop return to Stay · 45 min transit · 15 km',
       ],
       4: ['15 min transit · 2.6 km', '42 min shuttle · 15 km'],
+    },
+  ),
+  _ModeOption(
+    mode: _RouteMode.cycling,
+    label: 'Cycling',
+    icon: Icons.directions_bike_rounded,
+    note: 'Cycling · Scenic bike route',
+    days: {
+      1: [
+        '24 min bike · 5.8 km',
+        '32 min bike · 10.4 km',
+        '1h 12m bike · 26 km',
+        'Loop return to Stay · 46 min bike · 17 km',
+      ],
+      2: [
+        '52 min bike · 18 km',
+        '14 min bike · 3.2 km',
+        'Loop return to Stay · 1h 04m bike · 22 km',
+      ],
+      3: [
+        '30 min bike · 8.1 km',
+        '48 min bike · 14.2 km',
+        'Loop return to Stay · 42 min bike · 13 km',
+      ],
+      4: ['10 min bike · 2.2 km', '42 min bike · 13.8 km'],
+    },
+  ),
+  _ModeOption(
+    mode: _RouteMode.walking,
+    label: 'Walking',
+    icon: Icons.directions_walk_rounded,
+    note: 'Walking · Pedestrian paths',
+    days: {
+      1: [
+        '1h 10m walk · 5.8 km',
+        '2h 05m walk · 10.4 km',
+        'Best paired with transit · 26 km',
+        'Loop return to Stay · 17 km',
+      ],
+      2: [
+        'Best paired with transit · 18 km',
+        '42 min walk · 3.2 km',
+        'Loop return to Stay · 22 km',
+      ],
+      3: [
+        '1h 40m walk · 8.1 km',
+        'Best paired with transit · 14.2 km',
+        'Loop return to Stay · 13 km',
+      ],
+      4: ['28 min walk · 2.2 km', 'Best paired with transit · 13.8 km'],
     },
   ),
 ];
@@ -1065,8 +1092,26 @@ class _SmartRoutePreviewScreenState extends State<SmartRoutePreviewScreen> {
   }
 
   Widget _buildMapPreviewCard(_DayMapSpec spec, String mapLabel) {
+    final dayCoords = _kBaliOsmDayCoords[_currentDay] ?? _kBaliOsmDayCoords[1]!;
+    final hotelPoint = dayCoords.first;
+    final markers = <FuntaOsmStopMarker>[
+      for (int i = 0; i < dayCoords.length; i++)
+        FuntaOsmStopMarker(
+          flatIndex: i,
+          dayNumber: _currentDay,
+          dayIndex: _currentDay - 1,
+          stopNumber: i + 1,
+          name: 'Day $_currentDay · Stop ${i + 1}',
+          color: i == dayCoords.length - 1
+              ? const Color(0xFF625BFF)
+              : FuntaColors.primary,
+          point: dayCoords[i],
+        ),
+    ];
+    final loopPoints = <LatLng>[...dayCoords, hotelPoint];
+
     return Container(
-      height: 160,
+      height: 184,
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(24),
@@ -1085,8 +1130,19 @@ class _SmartRoutePreviewScreenState extends State<SmartRoutePreviewScreen> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(
-              painter: _SmartLoopMapPainter(spec: spec),
+            child: FuntaOsmLoopMap(
+              hotelPoint: hotelPoint,
+              hotelLabel: 'Base Stay',
+              loops: [
+                FuntaOsmRouteLoop(
+                  color: FuntaColors.primary,
+                  points: loopPoints,
+                ),
+              ],
+              stopMarkers: markers,
+              fitPadding: const EdgeInsets.fromLTRB(28, 42, 28, 36),
+              maxFitZoom: 12.5,
+              fitKey: 'smart_preview_day_$_currentDay',
             ),
           ),
           Positioned(
@@ -1662,127 +1718,26 @@ class _SmartRoutePreviewScreenState extends State<SmartRoutePreviewScreen> {
   }
 }
 
-class _SmartLoopMapPainter extends CustomPainter {
-  final _DayMapSpec spec;
-
-  const _SmartLoopMapPainter({required this.spec});
-
-  void _drawDashedPath(
-    Canvas canvas,
-    Path path,
-    Paint paint,
-    double dashLength,
-    double gapLength,
-  ) {
-    final metrics = path.computeMetrics();
-    for (final metric in metrics) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final next = (distance + dashLength).clamp(0.0, metric.length);
-        final segment = metric.extractPath(distance, next);
-        canvas.drawPath(segment, paint);
-        distance += dashLength + gapLength;
-      }
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 390.0, size.height / 160.0);
-
-    // Subtle map grid
-    final gridPaint = Paint()
-      ..color = const Color(0xFFE2E0FA)
-      ..strokeWidth = 1;
-    for (final y in const [40.0, 80.0, 120.0]) {
-      canvas.drawLine(Offset(0, y), Offset(390, y), gridPaint);
-    }
-    for (final x in const [78.0, 156.0, 234.0, 312.0]) {
-      canvas.drawLine(Offset(x, 0), Offset(x, 160), gridPaint);
-    }
-
-    // Island coastline hint
-    final coastPath = Path()
-      ..moveTo(-10, 132)
-      ..cubicTo(60, 108, 120, 140, 190, 124)
-      ..cubicTo(260, 108, 320, 136, 400, 118)
-      ..lineTo(400, 160)
-      ..lineTo(-10, 160)
-      ..close();
-    final coastPaint = Paint()..color = const Color(0xFFE8E5FF);
-    canvas.drawPath(coastPath, coastPaint);
-
-    final pts = spec.mainPoints;
-    if (pts.length >= 7) {
-      // Closed loop return dashed arc
-      final returnPath = Path()
-        ..moveTo(pts.last.dx, pts.last.dy)
-        ..cubicTo(
-          spec.returnCtrl1.dx,
-          spec.returnCtrl1.dy,
-          spec.returnCtrl2.dx,
-          spec.returnCtrl2.dy,
-          pts.first.dx,
-          pts.first.dy,
-        );
-      final returnPaint = Paint()
-        ..color = const Color(0xFF625BFF).withValues(alpha: 0.35)
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      _drawDashedPath(canvas, returnPath, returnPaint, 4, 5);
-
-      // Main forward loop dashed arc
-      final mainPath = Path()
-        ..moveTo(pts[0].dx, pts[0].dy)
-        ..cubicTo(
-          pts[1].dx,
-          pts[1].dy,
-          pts[2].dx,
-          pts[2].dy,
-          pts[3].dx,
-          pts[3].dy,
-        )
-        ..cubicTo(
-          pts[4].dx,
-          pts[4].dy,
-          pts[5].dx,
-          pts[5].dy,
-          pts[6].dx,
-          pts[6].dy,
-        );
-      final mainPaint = Paint()
-        ..color = const Color(0xFF483EE5)
-        ..strokeWidth = 3.5
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      _drawDashedPath(canvas, mainPath, mainPaint, 6, 6);
-    }
-
-    // Stop pins
-    for (final pin in spec.pins) {
-      final center = Offset(pin.x, pin.y);
-      canvas.drawCircle(center, 12, Paint()..color = pin.fill);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: pin.number,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(pin.x - tp.width / 2, pin.y - tp.height / 2));
-    }
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _SmartLoopMapPainter oldDelegate) {
-    return oldDelegate.spec.label != spec.label;
-  }
-}
+const Map<int, List<LatLng>> _kBaliOsmDayCoords = {
+  1: [
+    LatLng(-8.5069, 115.2625), // Ubud
+    LatLng(-8.5194, 115.2606), // Sacred Monkey Forest
+    LatLng(-8.6500, 115.2167), // Denpasar corridor
+    LatLng(-8.8291, 115.0849), // Uluwatu / Ungasan
+  ],
+  2: [
+    LatLng(-8.2752, 115.1668), // Bedugul / Ulun Danu
+    LatLng(-8.3688, 115.1306), // Jatiluwih Rice Terraces
+    LatLng(-8.5069, 115.2625), // Ubud return
+  ],
+  3: [
+    LatLng(-8.6478, 115.1385), // Canggu
+    LatLng(-8.6212, 115.0868), // Tanah Lot
+    LatLng(-8.6904, 115.1686), // Seminyak / Kuta
+  ],
+  4: [
+    LatLng(-8.6914, 115.2625), // Sanur
+    LatLng(-8.6705, 115.2126), // Renon
+    LatLng(-8.7467, 115.1668), // Airport / Return
+  ],
+};

@@ -1,10 +1,12 @@
-import 'dart:ui' show FontFeature, ImageFilter, PathMetric;
+import 'dart:ui' show FontFeature, ImageFilter;
 
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 
 import '../repositories/funta_api_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/multi_day/funta_osm_loop_map.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
 import 'single_day_itinerary_result_screen.dart';
@@ -228,9 +230,7 @@ class SingleDayOptimizeRouteScreen extends StatefulWidget {
 }
 
 class _SingleDayOptimizeRouteScreenState
-    extends State<SingleDayOptimizeRouteScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _dashController;
+    extends State<SingleDayOptimizeRouteScreen> {
   late List<SingleDayDestinationItem> _stops;
   bool _optimized = false;
   bool _optimizePressed = false;
@@ -267,20 +267,10 @@ class _SingleDayOptimizeRouteScreenState
   @override
   void initState() {
     super.initState();
-    _dashController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat();
     _stops = widget.selectedStops.isNotEmpty
         ? List<SingleDayDestinationItem>.from(widget.selectedStops)
         : kSingleDayJakartaCatalog.take(4).toList();
     _runSmartLoopOptimization(fromButton: false);
-  }
-
-  @override
-  void dispose() {
-    _dashController.dispose();
-    super.dispose();
   }
 
   int get _stopCount => _stops.length;
@@ -660,20 +650,15 @@ class _SingleDayOptimizeRouteScreenState
             ),
             child: Column(
               children: [
-                SizedBox(
-                  height: 112,
-                  width: double.infinity,
-                  child: AnimatedBuilder(
-                    animation: _dashController,
-                    builder: (_, __) => CustomPaint(
-                      painter: _CircularSingleDayRoutePainter(
-                        progress: _dashController.value,
-                        stopCount: _stopCount,
-                      ),
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    height: 176,
+                    width: double.infinity,
+                    child: _buildOsmLoopMap(),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
@@ -1054,156 +1039,48 @@ class _SingleDayOptimizeRouteScreenState
       ),
     );
   }
-}
-
-class _CircularSingleDayRoutePainter extends CustomPainter {
-  final double progress;
-  final int stopCount;
-
-  const _CircularSingleDayRoutePainter({
-    required this.progress,
-    required this.stopCount,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 320.0;
-    final sy = size.height / 120.0;
-    final scale = sx < sy ? sx : sy;
-    final dx = (size.width - 320.0 * scale) / 2.0;
-    final dy = (size.height - 120.0 * scale) / 2.0;
-
-    canvas.save();
-    canvas.translate(dx, dy);
-    canvas.scale(scale, scale);
-
-    final path = Path()
-      ..moveTo(54, 62)
-      ..cubicTo(85, 18, 165, 18, 210, 38)
-      ..cubicTo(258, 56, 262, 96, 178, 96)
-      ..cubicTo(110, 96, 78, 88, 54, 62)
-      ..close();
-
-    final basePaint = Paint()
-      ..color = FuntaColors.primaryFixedDim
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0;
-    canvas.drawPath(path, basePaint);
-
-    final dashPaint = Paint()
-      ..color = FuntaColors.primary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round;
-
-    const double dashLength = 6.0;
-    const double gapLength = 6.0;
-    const double period = dashLength + gapLength;
-    final double offset = progress * 48.0;
-
-    final metrics = path.computeMetrics().toList();
-    for (final PathMetric metric in metrics) {
-      double distance = -(offset % period);
-      while (distance < metric.length) {
-        final double start = distance < 0 ? 0 : distance;
-        final double end =
-            (distance + dashLength).clamp(0.0, metric.length).toDouble();
-        if (end > start) {
-          canvas.drawPath(metric.extractPath(start, end), dashPaint);
-        }
-        distance += period;
-      }
-    }
-
-    _drawNode(canvas, const Offset(54, 62), 12, FuntaColors.primary, 'H', 11);
-
-    if (stopCount == 4) {
-      _drawNode(
-        canvas,
-        const Offset(122, 26),
-        8,
-        FuntaColors.primaryContainer,
-        '1',
-        9,
+  Widget _buildOsmLoopMap() {
+    final city = _cityShort;
+    final hotelCoord =
+        SmartLoopService.resolveOriginCoords(widget.draft.hotel, city);
+    final hotelPoint = LatLng(hotelCoord.lat, hotelCoord.lng);
+    final markers = <FuntaOsmStopMarker>[];
+    for (int i = 0; i < _stops.length; i++) {
+      final stop = _stops[i];
+      final coord = SmartLoopService.resolveStopCoords(
+        stop.id,
+        area: stop.area,
+        city: city,
       );
-      _drawNode(
-        canvas,
-        const Offset(212, 39),
-        8,
-        FuntaColors.primaryContainer,
-        '2',
-        9,
-      );
-      _drawNode(
-        canvas,
-        const Offset(238, 84),
-        8,
-        FuntaColors.primaryContainer,
-        '3',
-        9,
-      );
-      _drawNode(
-        canvas,
-        const Offset(144, 95),
-        8,
-        FuntaColors.primaryContainer,
-        '4',
-        9,
-      );
-    } else if (metrics.isNotEmpty) {
-      final totalLen = metrics.first.length;
-      final clampedStops = stopCount.clamp(1, 8);
-      for (int i = 0; i < clampedStops; i++) {
-        final fraction = (i + 1) / (clampedStops + 1);
-        final tangent = metrics.first.getTangentForOffset(totalLen * fraction);
-        if (tangent != null) {
-          _drawNode(
-            canvas,
-            tangent.position,
-            8,
-            FuntaColors.primaryContainer,
-            '${i + 1}',
-            9,
-          );
-        }
-      }
-    }
-
-    canvas.restore();
-  }
-
-  void _drawNode(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-    String label,
-    double fontSize,
-  ) {
-    canvas.drawCircle(center, radius, Paint()..color = color);
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: FuntaColors.onPrimary,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
+      markers.add(
+        FuntaOsmStopMarker(
+          flatIndex: i,
+          dayNumber: 1,
+          dayIndex: 0,
+          stopNumber: i + 1,
+          name: stop.name,
+          color: FuntaColors.primary,
+          point: LatLng(coord.lat, coord.lng),
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    textPainter.paint(
-      canvas,
-      Offset(
-        center.dx - textPainter.width / 2,
-        center.dy - textPainter.height / 2,
-      ),
+      );
+    }
+    final loopPoints = <LatLng>[
+      hotelPoint,
+      ...markers.map((m) => m.point),
+      if (markers.isNotEmpty) hotelPoint,
+    ];
+    return FuntaOsmLoopMap(
+      hotelPoint: hotelPoint,
+      hotelLabel: _hotelShort,
+      loops: [
+        FuntaOsmRouteLoop(color: FuntaColors.primary, points: loopPoints),
+      ],
+      stopMarkers: markers,
+      fitPadding: const EdgeInsets.all(24),
+      maxFitZoom: 14.5,
+      fitKey: '${city}_${_stops.map((s) => s.id).join('-')}_$_optimized',
     );
   }
-
-  @override
-  bool shouldRepaint(covariant _CircularSingleDayRoutePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.stopCount != stopCount;
 }
 
 class _FootprintsIconPainter extends CustomPainter {

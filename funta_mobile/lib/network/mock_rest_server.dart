@@ -982,7 +982,7 @@ class MockRestServer {
     }
 
     const validPaces = {'relaxed', 'balanced', 'fast'};
-    const validTransports = {'car', 'scooter', 'transit'};
+    const validTransports = {'car', 'transit', 'cycling', 'walking'};
     const validBudgets = {'budget', 'mid', 'luxury'};
 
     final current = _preferencesByToken[token]!;

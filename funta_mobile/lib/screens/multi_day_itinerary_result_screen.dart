@@ -1,723 +1,22 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../data/multi_day_guide_catalog.dart';
+import '../models/multi_day_models.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/multi_day_formatters.dart';
+import '../widgets/multi_day/multi_day_shared_widgets.dart';
+import '../widgets/multi_day/multi_day_stop_detail_sheet.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'edit_multi_day_trip_screen.dart';
-import 'multi_day_create_trip_screen.dart';
 import 'multi_day_map_view_screen.dart';
 
 const Color _kOnPrimaryFixed = Color(0xFF0E006A);
 const Color _kSecondaryFixed = Color(0xFFE4DFFF);
 const Color _kOnSecondaryFixedVariant = Color(0xFF3F2FAF);
 const Color _kSurfaceContainerHigh = Color(0xFFE8E5FF);
-
-class _StopDetailMeta {
-  final String area;
-  final String fee;
-  final String ticketNote;
-  final String desc;
-  final String tip;
-  final List<String> highlights;
-
-  const _StopDetailMeta({
-    required this.area,
-    required this.fee,
-    required this.ticketNote,
-    required this.desc,
-    required this.tip,
-    required this.highlights,
-  });
-}
-
-class _TransitRideInfo {
-  final String line;
-  final String route;
-  final String fare;
-
-  const _TransitRideInfo({
-    required this.line,
-    required this.route,
-    required this.fare,
-  });
-}
-
-class _TransitGuideInfo {
-  final String? how;
-  final String price;
-  final String? transferNote;
-  final List<_TransitRideInfo>? rides;
-
-  const _TransitGuideInfo({
-    this.how,
-    required this.price,
-    this.transferNote,
-    this.rides,
-  });
-}
-
-const Map<String, _StopDetailMeta> _kStopDetails = {
-  'monas': _StopDetailMeta(
-    area: 'Central Jakarta',
-    fee: 'Rp 15.000',
-    ticketNote:
-        'Park & museum entry Rp 15.000 · Top deck (Pelataran Puncak) Rp 24.000.',
-    desc:
-        'Indonesia’s 132m independence monument at Merdeka Square with a history museum and panoramic observation deck.',
-    tip: 'Cool morning breeze & clear skyline views',
-    highlights: ['Skyline View', 'History Museum', 'Morning Breeze'],
-  ),
-  'istiqlal': _StopDetailMeta(
-    area: 'Central Jakarta',
-    fee: 'Free',
-    ticketNote:
-        'Free entry for all visitors · Modest attire & shoe bag provided at gate.',
-    desc:
-        'Southeast Asia’s largest mosque paired across the street with Neo-Gothic Jakarta Cathedral via the Tunnel of Friendship.',
-    tip: 'Iconic landmark with free guided visitor tours',
-    highlights: ['Twin Landmarks', 'Free Entry', 'Guided Tour'],
-  ),
-  'cathedral': _StopDetailMeta(
-    area: 'Pasar Baru · Central',
-    fee: 'Free',
-    ticketNote:
-        'Free entry outside service hours · Heritage museum inside courtyard.',
-    desc:
-        '1901 Neo-Gothic Roman Catholic cathedral connected to Istiqlal Mosque via the Tunnel of Friendship.',
-    tip: 'Neo-Gothic twin spires across from Istiqlal',
-    highlights: ['Architecture', 'Free Entry', 'Tunnel of Friendship'],
-  ),
-  'grand-indo': _StopDetailMeta(
-    area: 'Thamrin · Central',
-    fee: 'Free',
-    ticketNote:
-        'Free mall & Bundaran HI skybridge access · Dining & shopping pay-as-you-go.',
-    desc:
-        'Flagship lifestyle mall overlooking the iconic Bundaran HI fountain and MRT hub.',
-    tip: 'Sunset city lights right next to your stay',
-    highlights: ['Bundaran HI View', 'Dining Hub', 'MRT Direct'],
-  ),
-  'kota-tua': _StopDetailMeta(
-    area: 'West Jakarta',
-    fee: 'Free',
-    ticketNote:
-        'Square is free · Fatahillah & Wayang Museums Rp 5.000–Rp 10.000.',
-    desc:
-        'Historic 17th-century Dutch colonial square surrounded by museums, vintage bikes, and Cafe Batavia.',
-    tip: 'Colonial heritage walk & Cafe Batavia lunch',
-    highlights: ['Colonial Square', 'Cafe Batavia', 'Museums'],
-  ),
-  'glodok': _StopDetailMeta(
-    area: 'West Jakarta',
-    fee: 'Free',
-    ticketNote:
-        'Free entry · Traditional snacks & kopi average Rp 20.000–Rp 50.000.',
-    desc:
-        'Jakarta’s oldest Chinatown famous for Petak Sembilan market, Kopi Es Tak Kie, and heritage temples.',
-    tip: 'Authentic Kopi Es Tak Kie & street snacks',
-    highlights: ['Kopi Es Tak Kie', 'Petak Enam', 'Culinary'],
-  ),
-  'museum-macan': _StopDetailMeta(
-    area: 'West Jakarta',
-    fee: 'Rp 70.000',
-    ticketNote:
-        'Weekday adult Rp 70.000 · Weekend Rp 90.000 (timed entry via QRIS/online).',
-    desc:
-        'Indonesia’s premier contemporary art museum featuring Yayoi Kusama’s Infinity Mirrored Room and rotating exhibitions.',
-    tip: 'Air-conditioned modern art & Infinity Room',
-    highlights: ['Contemporary Art', 'Air-Conditioned', 'Photo Spot'],
-  ),
-  'ancol': _StopDetailMeta(
-    area: 'North Jakarta',
-    fee: 'Rp 30.000',
-    ticketNote:
-        'Ancol gate ticket Rp 30.000 per person · Beachfront promenade included.',
-    desc:
-        'North Jakarta’s waterfront recreation bay with seaside boardwalks, sunset piers, and seafood dining.',
-    tip: 'Golden hour sea breeze & beachfront dining',
-    highlights: ['Sunset Pier', 'Sea Breeze', 'Waterfront Dining'],
-  ),
-  'taman-mini': _StopDetailMeta(
-    area: 'East Jakarta',
-    fee: 'Rp 35.000',
-    ticketNote:
-        'Gate ticket Rp 35.000 · Cable car & museum pavilions Rp 15.000–Rp 50.000.',
-    desc:
-        'Expansive cultural park showcasing traditional architecture and heritage from all 38 Indonesian provinces.',
-    tip: 'See all 38 Indonesian provinces in one loop',
-    highlights: ['38 Pavilions', 'Cable Car', 'Cultural Park'],
-  ),
-  'ragunan': _StopDetailMeta(
-    area: 'South Jakarta',
-    fee: 'Rp 4.000',
-    ticketNote:
-        'Park entry Rp 4.000 via JakCard · Schmutzer Primate Center Rp 7.500.',
-    desc:
-        '140-hectare tropical urban forest and wildlife park in South Jakarta.',
-    tip: 'Lush rainforest canopy & morning wildlife',
-    highlights: ['Rainforest Canopy', 'Family Friendly', 'Budget Entry'],
-  ),
-  'gbk-senayan': _StopDetailMeta(
-    area: 'Senayan · South',
-    fee: 'Free',
-    ticketNote:
-        'Free public park & jogging track · Adjacent to Senayan cafes & malls.',
-    desc:
-        'Jakarta’s iconic sports & green urban park surrounded by Senayan dining and MRT stations.',
-    tip: 'Shaded city park & MRT-connected dining',
-    highlights: ['Urban Park', 'MRT Direct', 'Sunset Walk'],
-  ),
-  'pik-cove': _StopDetailMeta(
-    area: 'North Coast',
-    fee: 'Free',
-    ticketNote:
-        'Free waterfront promenade · Dining & sunset decks pay-as-you-go.',
-    desc:
-        'Trendy seaside boardwalk in Pantai Indah Kapuk with oceanfront cafes and evening breeze.',
-    tip: 'Seaside boardwalk & sunset dining spot',
-    highlights: ['Waterfront', 'Evening Breeze', 'Cafes'],
-  ),
-};
-
-const Map<String, _TransitGuideInfo> _kPublicTransitGuides = {
-  'monas': _TransitGuideInfo(
-    how: 'Take TransJakarta Koridor 1 · Halte Thamrin → Monas',
-    price: 'Rp 3.500',
-  ),
-  'istiqlal': _TransitGuideInfo(
-    how: 'Take TransJakarta Koridor 2 · Monas → Juanda',
-    price: 'Rp 3.500',
-  ),
-  'cathedral': _TransitGuideInfo(
-    how: 'Walk 3 min via Tunnel of Friendship · Juanda → Cathedral',
-    price: 'Free',
-  ),
-  'grand-indo': _TransitGuideInfo(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
-    rides: [
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 2',
-        route: 'Juanda → Harmoni',
-        fare: 'Rp 3.500',
-      ),
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 1',
-        route: 'Harmoni → Bundaran HI',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'kota-tua': _TransitGuideInfo(
-    how: 'Take TransJakarta Koridor 1 · Thamrin → Kota Tua',
-    price: 'Rp 3.500',
-  ),
-  'glodok': _TransitGuideInfo(
-    how: 'Take TransJakarta Koridor 1 · Kota Tua → Glodok',
-    price: 'Rp 3.500',
-  ),
-  'museum-macan': _TransitGuideInfo(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer at Halte Harmoni (walk 3 min)',
-    rides: [
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 1',
-        route: 'Glodok → Harmoni',
-        fare: 'Rp 3.500',
-      ),
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 3 / 8',
-        route: 'Harmoni → Kebon Jeruk',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'ancol': _TransitGuideInfo(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
-    rides: [
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 1',
-        route: 'Harmoni → Kota',
-        fare: 'Rp 3.500',
-      ),
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 5',
-        route: 'Kota → Ancol',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'taman-mini': _TransitGuideInfo(
-    price: 'Rp 8.500',
-    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
-    rides: [
-      _TransitRideInfo(
-        line: 'MRT Jakarta',
-        route: 'Bundaran HI → Dukuh Atas',
-        fare: 'Rp 5.000',
-      ),
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 7D',
-        route: 'Cawang → TMII Gate',
-        fare: 'Rp 3.500',
-      ),
-    ],
-  ),
-  'ragunan': _TransitGuideInfo(
-    how: 'Take TransJakarta Koridor 6 · Dukuh Atas → Ragunan',
-    price: 'Rp 3.500',
-  ),
-  'gbk-senayan': _TransitGuideInfo(
-    how: 'Take MRT Jakarta · Dukuh Atas → Istora Mandiri (GBK)',
-    price: 'Rp 5.000',
-  ),
-  'pik-cove': _TransitGuideInfo(
-    price: 'Rp 7.000',
-    transferNote: 'Transfer at Halte Monas to PIK shuttle (walk 3 min)',
-    rides: [
-      _TransitRideInfo(
-        line: 'TransJakarta Koridor 1',
-        route: 'Senayan → Monas',
-        fare: 'Rp 3.500',
-      ),
-      _TransitRideInfo(
-        line: 'TransJakarta 1A',
-        route: 'Monas → PIK Avenue',
-        fare: 'Rp 3.500',
-      ),
-    ],
-  ),
-  'return': _TransitGuideInfo(
-    how: 'Take TransJakarta / MRT · Last Stop → Bundaran HI',
-    price: 'Rp 3.500',
-  ),
-};
-
-class _NonTransitLegGuide {
-  final String routeTitle;
-  final String detailNote;
-  final String feeLabel;
-  final int parkingFeeIdr;
-  final int? legMin;
-
-  const _NonTransitLegGuide({
-    required this.routeTitle,
-    required this.detailNote,
-    required this.feeLabel,
-    this.parkingFeeIdr = 0,
-    this.legMin,
-  });
-}
-
-const Map<String, _NonTransitLegGuide> _kDrivingLegGuides = {
-  'monas': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. M. H. Thamrin',
-    detailNote: 'Park at IRTI Monas',
-    feeLabel: 'Rp 10.000',
-    parkingFeeIdr: 10000,
-    legMin: 9,
-  ),
-  'istiqlal': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. Medan Merdeka',
-    detailNote: 'Istiqlal North Gate Parking',
-    feeLabel: 'Rp 10.000',
-    parkingFeeIdr: 10000,
-    legMin: 13,
-  ),
-  'cathedral': _NonTransitLegGuide(
-    routeTitle: 'Cross Jl. Katedral',
-    detailNote: 'Cathedral Courtyard Parking',
-    feeLabel: 'Rp 5.000',
-    parkingFeeIdr: 5000,
-    legMin: 9,
-  ),
-  'grand-indo': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. M. H. Thamrin',
-    detailNote: 'Grand Indonesia B1 / Valet',
-    feeLabel: 'Rp 15.000',
-    parkingFeeIdr: 15000,
-    legMin: 13,
-  ),
-  'kota-tua': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. Gajah Mada',
-    detailNote: 'Fatahillah Public Lot',
-    feeLabel: 'Rp 10.000',
-    parkingFeeIdr: 10000,
-    legMin: 16,
-  ),
-  'glodok': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. Pancoran',
-    detailNote: 'Petak Enam Valet / Street Lot',
-    feeLabel: 'Rp 10.000',
-    parkingFeeIdr: 10000,
-    legMin: 10,
-  ),
-  'museum-macan': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. Panjang Arteri',
-    detailNote: 'AKR Tower Basement Parking',
-    feeLabel: 'Rp 15.000',
-    parkingFeeIdr: 15000,
-    legMin: 18,
-  ),
-  'ancol': _NonTransitLegGuide(
-    routeTitle: 'Via Tol Kemayoran / Ancol',
-    detailNote: 'Ancol Gate & Bay Parking',
-    feeLabel: 'Rp 25.000',
-    parkingFeeIdr: 25000,
-    legMin: 20,
-  ),
-  'taman-mini': _NonTransitLegGuide(
-    routeTitle: 'Via Tol Jagorawi',
-    detailNote: 'TMII Main Gate Parking',
-    feeLabel: 'Rp 25.000',
-    parkingFeeIdr: 25000,
-    legMin: 26,
-  ),
-  'ragunan': _NonTransitLegGuide(
-    routeTitle: 'Via TB Simatupang',
-    detailNote: 'Ragunan North Gate Lot',
-    feeLabel: 'Rp 10.000',
-    parkingFeeIdr: 10000,
-    legMin: 22,
-  ),
-  'gbk-senayan': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. Sudirman',
-    detailNote: 'GBK Pintu 5 / Parkir Timur',
-    feeLabel: 'Rp 10.000',
-    parkingFeeIdr: 10000,
-    legMin: 14,
-  ),
-  'pik-cove': _NonTransitLegGuide(
-    routeTitle: 'Via Tol Sedyatmo',
-    detailNote: 'Cove Batavia Open Lot',
-    feeLabel: 'Rp 15.000',
-    parkingFeeIdr: 15000,
-    legMin: 24,
-  ),
-  'return': _NonTransitLegGuide(
-    routeTitle: 'Via Jl. M. H. Thamrin',
-    detailNote: 'Hotel Basement Parking',
-    feeLabel: 'Included',
-    parkingFeeIdr: 0,
-    legMin: 13,
-  ),
-};
-
-const Map<String, _NonTransitLegGuide> _kCyclingLegGuides = {
-  'monas': _NonTransitLegGuide(
-    routeTitle: 'Thamrin Protected Bike Lane',
-    detailNote: 'Bike racks at Monas North Gate · Flat +4m',
-    feeLabel: 'Free',
-    legMin: 14,
-  ),
-  'istiqlal': _NonTransitLegGuide(
-    routeTitle: 'Medan Merdeka Bike Path',
-    detailNote: 'Guarded bike rack near Al-Fattah Gate',
-    feeLabel: 'Free',
-    legMin: 20,
-  ),
-  'cathedral': _NonTransitLegGuide(
-    routeTitle: 'Jl. Katedral Crossing',
-    detailNote: '2 min roll across · Courtyard bike stand',
-    feeLabel: 'Free',
-    legMin: 14,
-  ),
-  'grand-indo': _NonTransitLegGuide(
-    routeTitle: 'Sudirman–Thamrin Bike Lane',
-    detailNote: 'East Mall lobby bike parking & water refill',
-    feeLabel: 'Free',
-    legMin: 20,
-  ),
-  'kota-tua': _NonTransitLegGuide(
-    routeTitle: 'Hayam Wuruk Corridor',
-    detailNote: 'Bike stand beside Museum Fatahillah',
-    feeLabel: 'Free',
-    legMin: 28,
-  ),
-  'glodok': _NonTransitLegGuide(
-    routeTitle: 'Old Town Side Lane',
-    detailNote: 'Compact rack at Petak Enam gate',
-    feeLabel: 'Free',
-    legMin: 12,
-  ),
-  'museum-macan': _NonTransitLegGuide(
-    routeTitle: 'West Jakarta Outer Path',
-    detailNote: 'AKR Tower bike cage near lobby',
-    feeLabel: 'Free',
-    legMin: 30,
-  ),
-  'ancol': _NonTransitLegGuide(
-    routeTitle: 'North Coast Promenade',
-    detailNote: 'Seafront bike path · Flat breeze',
-    feeLabel: 'Free',
-    legMin: 28,
-  ),
-  'taman-mini': _NonTransitLegGuide(
-    routeTitle: 'East Loop Connector',
-    detailNote: 'Bike rentals & racks at main plaza',
-    feeLabel: 'Free',
-    legMin: 38,
-  ),
-  'ragunan': _NonTransitLegGuide(
-    routeTitle: 'South Green Boulevard',
-    detailNote: 'Shaded park loop · Bike rack at entrance',
-    feeLabel: 'Free',
-    legMin: 34,
-  ),
-  'gbk-senayan': _NonTransitLegGuide(
-    routeTitle: 'Sudirman Dedicated Lane',
-    detailNote: 'GBK bike dock & water station',
-    feeLabel: 'Free',
-    legMin: 20,
-  ),
-  'pik-cove': _NonTransitLegGuide(
-    routeTitle: 'PIK Coastal Track',
-    detailNote: 'Waterfront bike stand at Cove Batavia',
-    feeLabel: 'Free',
-    legMin: 36,
-  ),
-  'return': _NonTransitLegGuide(
-    routeTitle: 'Thamrin Protected Bike Lane',
-    detailNote: 'Return to hotel lobby bike storage',
-    feeLabel: 'Free',
-    legMin: 20,
-  ),
-};
-
-const Map<String, _NonTransitLegGuide> _kWalkingLegGuides = {
-  'monas': _NonTransitLegGuide(
-    routeTitle: 'Thamrin Shaded Sidewalk',
-    detailNote: '~2,400 steps · Wide pedestrian boulevard',
-    feeLabel: 'Free',
-    legMin: 25,
-  ),
-  'istiqlal': _NonTransitLegGuide(
-    routeTitle: 'Merdeka Utara Walkway',
-    detailNote: '~1,900 steps · Tree-lined park path',
-    feeLabel: 'Free',
-    legMin: 38,
-  ),
-  'cathedral': _NonTransitLegGuide(
-    routeTitle: 'Tunnel of Friendship',
-    detailNote: '~350 steps · Air-conditioned underpass',
-    feeLabel: 'Free',
-    legMin: 4,
-  ),
-  'grand-indo': _NonTransitLegGuide(
-    routeTitle: 'Thamrin Skybridges',
-    detailNote: '~3,200 steps · Covered pedestrian bridges',
-    feeLabel: 'Free',
-    legMin: 38,
-  ),
-  'kota-tua': _NonTransitLegGuide(
-    routeTitle: 'Old Town Sidewalk Loop',
-    detailNote: '~3,800 steps · Flat heritage avenue',
-    feeLabel: 'Free',
-    legMin: 42,
-  ),
-  'glodok': _NonTransitLegGuide(
-    routeTitle: 'Pancoran Arcade Walk',
-    detailNote: '~1,200 steps · Covered market alleys',
-    feeLabel: 'Free',
-    legMin: 16,
-  ),
-  'museum-macan': _NonTransitLegGuide(
-    routeTitle: 'West Pedestrian Corridor',
-    detailNote: '~3,500 steps · Shaded crossings',
-    feeLabel: 'Free',
-    legMin: 40,
-  ),
-  'ancol': _NonTransitLegGuide(
-    routeTitle: 'Bayfront Boardwalk',
-    detailNote: '~3,900 steps · Breezy coastal path',
-    feeLabel: 'Free',
-    legMin: 45,
-  ),
-  'taman-mini': _NonTransitLegGuide(
-    routeTitle: 'Cultural Park Loop',
-    detailNote: '~4,200 steps · Wide shaded lanes',
-    feeLabel: 'Free',
-    legMin: 48,
-  ),
-  'ragunan': _NonTransitLegGuide(
-    routeTitle: 'Rainforest Canopy Trail',
-    detailNote: '~3,600 steps · Lush tree shade',
-    feeLabel: 'Free',
-    legMin: 42,
-  ),
-  'gbk-senayan': _NonTransitLegGuide(
-    routeTitle: 'Sudirman Pedestrian Deck',
-    detailNote: '~2,600 steps · Wide green sidewalk',
-    feeLabel: 'Free',
-    legMin: 28,
-  ),
-  'pik-cove': _NonTransitLegGuide(
-    routeTitle: 'Seaside Promenade',
-    detailNote: '~3,400 steps · Flat oceanfront path',
-    feeLabel: 'Free',
-    legMin: 40,
-  ),
-  'return': _NonTransitLegGuide(
-    routeTitle: 'Bundaran HI Sidewalk',
-    detailNote: '~1,600 steps · Return to hotel lobby',
-    feeLabel: 'Free',
-    legMin: 38,
-  ),
-};
-
-String _formatStepsCount(int raw) {
-  final rounded = ((raw / 50).round() * 50).clamp(200, 99000);
-  final s = rounded.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) {
-      buf.write(',');
-    }
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
-
-const List<ActiveTripDayPlan> _kDefaultResultDayPlans = [
-  ActiveTripDayPlan(
-    day: 1,
-    theme: 'Central & Heritage',
-    distKm: 14.2,
-    transitMin: 44,
-    stops: [
-      ActiveTripStop(
-        id: 'monas',
-        name: 'Monas (National Monument)',
-        area: 'Central Jakarta',
-        durationMin: 90,
-        hours: '08:00–16:00',
-        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-        mapCoord: Offset(188, 182),
-      ),
-      ActiveTripStop(
-        id: 'istiqlal',
-        name: 'Istiqlal Mosque',
-        area: 'Central Jakarta',
-        durationMin: 60,
-        hours: '04:00–22:00',
-        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-        mapCoord: Offset(215, 162),
-      ),
-      ActiveTripStop(
-        id: 'cathedral',
-        name: 'Jakarta Cathedral',
-        area: 'Pasar Baru · Central',
-        durationMin: 45,
-        hours: '06:00–18:00',
-        imageAsset:
-            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
-        mapCoord: Offset(228, 178),
-      ),
-      ActiveTripStop(
-        id: 'grand-indo',
-        name: 'Grand Indonesia',
-        area: 'Thamrin · Central',
-        durationMin: 120,
-        hours: '10:00–22:00',
-        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-        mapCoord: Offset(172, 262),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 2,
-    theme: 'Old Town & North Coast',
-    distKm: 24.6,
-    transitMin: 64,
-    stops: [
-      ActiveTripStop(
-        id: 'kota-tua',
-        name: 'Kota Tua (Old Town)',
-        area: 'West Jakarta',
-        durationMin: 120,
-        hours: '08:00–21:00',
-        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-        mapCoord: Offset(158, 108),
-      ),
-      ActiveTripStop(
-        id: 'glodok',
-        name: 'Glodok Chinatown',
-        area: 'West Jakarta',
-        durationMin: 90,
-        hours: '09:00–21:00',
-        imageAsset:
-            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
-        mapCoord: Offset(164, 138),
-      ),
-      ActiveTripStop(
-        id: 'museum-macan',
-        name: 'Museum MACAN',
-        area: 'West Jakarta',
-        durationMin: 90,
-        hours: '10:00–18:00',
-        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
-        mapCoord: Offset(82, 218),
-      ),
-      ActiveTripStop(
-        id: 'ancol',
-        name: 'Ancol Dreamland',
-        area: 'North Jakarta',
-        durationMin: 150,
-        hours: '06:00–22:00',
-        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-        mapCoord: Offset(235, 82),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 3,
-    theme: 'South & Culture',
-    distKm: 32.8,
-    transitMin: 78,
-    stops: [
-      ActiveTripStop(
-        id: 'taman-mini',
-        name: 'Taman Mini Indonesia',
-        area: 'East Jakarta',
-        durationMin: 150,
-        hours: '06:00–18:00',
-        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-        mapCoord: Offset(305, 385),
-      ),
-      ActiveTripStop(
-        id: 'ragunan',
-        name: 'Ragunan Zoo & Park',
-        area: 'South Jakarta',
-        durationMin: 120,
-        hours: '07:00–16:00',
-        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-        mapCoord: Offset(195, 425),
-      ),
-      ActiveTripStop(
-        id: 'gbk-senayan',
-        name: 'Senayan & GBK Park',
-        area: 'Senayan · South',
-        durationMin: 90,
-        hours: '06:00–22:00',
-        imageAsset:
-            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
-        mapCoord: Offset(145, 312),
-      ),
-      ActiveTripStop(
-        id: 'pik-cove',
-        name: 'PIK Avenue & Cove',
-        area: 'North Coast',
-        durationMin: 90,
-        hours: '10:00–22:00',
-        imageAsset:
-            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
-        mapCoord: Offset(75, 74),
-      ),
-    ],
-  ),
-];
 
 class _DayCostBreakdown {
   final int tickets;
@@ -731,48 +30,8 @@ class _DayCostBreakdown {
   int get total => tickets + transit;
 }
 
-int _toMin(String hhmm) {
-  final parts = hhmm.split(':');
-  if (parts.length != 2) return 8 * 60;
-  final h = int.tryParse(parts[0]) ?? 8;
-  final m = int.tryParse(parts[1]) ?? 0;
-  return h * 60 + m;
-}
-
-String _fmtTime(int min) {
-  final h = (min ~/ 60) % 24;
-  final m = min % 60;
-  return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-}
-
-String _fmtDur(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  return m > 0 ? '${h}h ${m}m' : '${h}h';
-}
-
-int _parseRupiah(String? raw) {
-  if (raw == null || raw.toLowerCase().contains('free')) return 0;
-  final digits = raw.replaceAll(RegExp(r'[^\d]'), '');
-  return digits.isEmpty ? 0 : (int.tryParse(digits) ?? 0);
-}
-
-String _formatRupiah(int amount) {
-  if (amount <= 0) return 'Free';
-  final digits = amount.toString();
-  final buffer = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    final posFromEnd = digits.length - i;
-    buffer.write(digits[i]);
-    if (posFromEnd > 1 && posFromEnd % 3 == 1) {
-      buffer.write('.');
-    }
-  }
-  return 'Rp $buffer';
-}
-
 class _ResultModeMeta {
-  final String key;
+  final FuntaTransportKey key;
   final String shortLabel;
   final String heroPillLabel;
   final String estTravelLabel;
@@ -793,55 +52,48 @@ class _ResultModeMeta {
   });
 }
 
-_ResultModeMeta _resolveResultModeMeta(String rawTransport) {
-  final m = rawTransport.trim().toLowerCase();
-  if (m.contains('driv') || m.contains('car') || m.contains('mobil')) {
-    return const _ResultModeMeta(
-      key: 'driving',
-      shortLabel: 'Driving',
-      heroPillLabel: 'Driving Circular Loops',
-      estTravelLabel: 'Est. Drive',
-      costSubtitle: 'Entry tickets + est. parking',
-      costTileLabel: 'Parking',
-      icon: Icons.directions_car_rounded,
-      useParkingMonogram: true,
-    );
-  }
-  if (m.contains('cycl') ||
-      m.contains('bike') ||
-      m.contains('bicycle') ||
-      m.contains('sepeda')) {
-    return const _ResultModeMeta(
-      key: 'cycling',
-      shortLabel: 'Cycling',
-      heroPillLabel: 'Cycling Circular Loops',
-      estTravelLabel: 'Est. Ride',
-      costSubtitle: 'Entry tickets · Rp 0 cycling',
-      costTileLabel: 'Cycling',
-      icon: Icons.directions_bike_rounded,
-    );
-  }
-  if (m.contains('walk') || m.contains('foot') || m.contains('jalan')) {
-    return const _ResultModeMeta(
-      key: 'walking',
-      shortLabel: 'Walking',
-      heroPillLabel: 'Walking Circular Loops',
-      estTravelLabel: 'Est. Walk',
-      costSubtitle: 'Entry tickets · Rp 0 walking',
-      costTileLabel: 'Walking',
-      icon: Icons.directions_walk_rounded,
-    );
-  }
-  return const _ResultModeMeta(
-    key: 'transit',
+const Map<FuntaTransportKey, _ResultModeMeta> _kResultModeMeta = {
+  FuntaTransportKey.driving: _ResultModeMeta(
+    key: FuntaTransportKey.driving,
+    shortLabel: 'Driving',
+    heroPillLabel: 'Driving Circular Loops',
+    estTravelLabel: 'Est. Drive',
+    costSubtitle: 'Entry tickets + est. parking',
+    costTileLabel: 'Parking',
+    icon: Icons.directions_car_rounded,
+    useParkingMonogram: true,
+  ),
+  FuntaTransportKey.cycling: _ResultModeMeta(
+    key: FuntaTransportKey.cycling,
+    shortLabel: 'Cycling',
+    heroPillLabel: 'Cycling Circular Loops',
+    estTravelLabel: 'Est. Ride',
+    costSubtitle: 'Entry tickets · Rp 0 cycling',
+    costTileLabel: 'Cycling',
+    icon: Icons.directions_bike_rounded,
+  ),
+  FuntaTransportKey.walking: _ResultModeMeta(
+    key: FuntaTransportKey.walking,
+    shortLabel: 'Walking',
+    heroPillLabel: 'Walking Circular Loops',
+    estTravelLabel: 'Est. Walk',
+    costSubtitle: 'Entry tickets · Rp 0 walking',
+    costTileLabel: 'Walking',
+    icon: Icons.directions_walk_rounded,
+  ),
+  FuntaTransportKey.transit: _ResultModeMeta(
+    key: FuntaTransportKey.transit,
     shortLabel: 'Transit',
     heroPillLabel: 'Transit Circular Loops',
     estTravelLabel: 'Est. Transit',
     costSubtitle: 'Entry tickets + public transit',
     costTileLabel: 'Transit',
     icon: Icons.directions_transit_rounded,
-  );
-}
+  ),
+};
+
+_ResultModeMeta _resolveResultModeMeta(String rawTransport) =>
+    _kResultModeMeta[resolveMultiDayTransportKey(rawTransport)]!;
 
 class MultiDayItineraryResultScreen extends StatefulWidget {
   final MultiDayTripDraft draft;
@@ -877,7 +129,7 @@ class _MultiDayItineraryResultScreenState
     _dayPlans = List<ActiveTripDayPlan>.from(
       (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
           ? widget.dayPlans!
-          : _kDefaultResultDayPlans,
+          : kMultiDayCuratedFallbackPlans,
     );
     _hydrateComputedDays();
   }
@@ -938,8 +190,9 @@ class _MultiDayItineraryResultScreenState
               distKm: distKm != null
                   ? double.parse(distKm.toStringAsFixed(1))
                   : dp.distKm,
-              transitMin:
-                  (sec != null && sec > 0) ? (sec / 60).round() : dp.transitMin,
+              transitMin: (sec != null && sec > 0)
+                  ? (sec / 60).round()
+                  : dp.transitMin,
               stops: dp.stops,
             );
           } catch (_) {
@@ -966,61 +219,25 @@ class _MultiDayItineraryResultScreenState
     );
   }
 
-  _TransitGuideInfo _transitGuideForLeg({
+  MultiDayTransitGuide _transitGuideForLeg({
     required String fromId,
     required String toId,
     required String fromName,
     required String toName,
   }) {
-    final city = _inferredCity;
-    final isJakarta = SmartLoopService.isJakartaContext(city: city);
-    if (toId == 'return' || toId == 'hotel') {
-      if (isJakarta) {
-        return _kPublicTransitGuides['return']!;
-      }
-      final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
-        fromId: fromId,
-        toId: 'hotel',
-        fromName: fromName,
-        toName: _draft.hotel,
-        city: city,
-      );
-      return _TransitGuideInfo(
-        how: dynamicGuide.how,
-        price: dynamicGuide.price,
-        transferNote: dynamicGuide.transferNote,
-        rides: dynamicGuide.rides
-            ?.map(
-              (r) =>
-                  _TransitRideInfo(line: r.line, route: r.route, fare: r.fare),
-            )
-            .toList(),
-      );
-    }
-    if (isJakarta && _kPublicTransitGuides.containsKey(toId)) {
-      return _kPublicTransitGuides[toId]!;
-    }
-    final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
-      fromId: fromId,
+    return resolveMultiDayTransitGuide(
       toId: toId,
+      fromId: fromId,
       fromName: fromName,
       toName: toName,
-      city: city,
-    );
-    return _TransitGuideInfo(
-      how: dynamicGuide.how,
-      price: dynamicGuide.price,
-      transferNote: dynamicGuide.transferNote,
-      rides: dynamicGuide.rides
-          ?.map(
-            (r) => _TransitRideInfo(line: r.line, route: r.route, fare: r.fare),
-          )
-          .toList(),
+      hotel: _draft.hotel,
+      city: _inferredCity,
+      isCustomTrip: true,
     );
   }
 
-  _NonTransitLegGuide _nonTransitGuideForLeg({
-    required String modeKey,
+  MultiDayLegGuide _nonTransitGuideForLeg({
+    required FuntaTransportKey modeKey,
     required String toId,
     required String toName,
     required int legMin,
@@ -1030,56 +247,58 @@ class _MultiDayItineraryResultScreenState
     final isReturn = toId == 'return' || toId == 'hotel';
     final lookupKey = isReturn ? 'return' : toId;
 
-    if (modeKey == 'driving') {
-      if (isJakarta && _kDrivingLegGuides.containsKey(lookupKey)) {
-        return _kDrivingLegGuides[lookupKey]!;
+    if (modeKey == FuntaTransportKey.driving) {
+      if (isJakarta && kMultiDayDrivingLegGuides.containsKey(lookupKey)) {
+        return kMultiDayDrivingLegGuides[lookupKey]!;
       }
-      final fee = isReturn
-          ? 0
-          : SmartLoopService.parkingFeeIdrForStop(
-              toId,
-              city: city,
-              travelMode: _draft.transport,
-            );
-      return _NonTransitLegGuide(
-        routeTitle: isReturn ? 'Main City Boulevard' : 'Direct Arterial Route',
-        detailNote: isReturn
+      final fee = resolveMultiDayParkingFeeIdr(
+        toId,
+        city: city,
+        travelMode: _draft.transport,
+      );
+      return MultiDayLegGuide(
+        headline: isReturn ? 'Main City Boulevard' : 'Direct Arterial Route',
+        detail: isReturn
             ? 'Hotel Basement Parking'
             : '${toName.split('(').first.trim()} Parking Lot',
-        feeLabel:
-            isReturn ? 'Included' : (fee <= 0 ? 'Free' : _formatRupiah(fee)),
-        parkingFeeIdr: fee,
+        costBadge: isReturn
+            ? 'Included'
+            : MultiDayFormatters.formatRupiah(fee),
+        costIdr: fee,
       );
     }
 
-    if (modeKey == 'cycling') {
-      if (isJakarta && _kCyclingLegGuides.containsKey(lookupKey)) {
-        return _kCyclingLegGuides[lookupKey]!;
+    if (modeKey == FuntaTransportKey.cycling) {
+      if (isJakarta && kMultiDayCyclingLegGuides.containsKey(lookupKey)) {
+        return kMultiDayCyclingLegGuides[lookupKey]!;
       }
-      return _NonTransitLegGuide(
-        routeTitle: '$city Bike-Friendly Corridor',
-        detailNote: isReturn
+      return MultiDayLegGuide(
+        headline: '$city Bike-Friendly Corridor',
+        detail: isReturn
             ? 'Return to hotel lobby bike storage'
             : 'Bike rack parking near entrance',
-        feeLabel: 'Free',
+        costBadge: 'Free',
+        costIdr: 0,
       );
     }
 
-    if (isJakarta && _kWalkingLegGuides.containsKey(lookupKey)) {
-      return _kWalkingLegGuides[lookupKey]!;
+    if (isJakarta && kMultiDayWalkingLegGuides.containsKey(lookupKey)) {
+      return kMultiDayWalkingLegGuides[lookupKey]!;
     }
-    final estSteps = _formatStepsCount(legMin * 95);
-    return _NonTransitLegGuide(
-      routeTitle: '$city Shaded Walkway',
-      detailNote: isReturn
+    final roundedSteps = ((legMin * 95 / 50).round() * 50).clamp(200, 99000);
+    final estSteps = MultiDayFormatters.formatWithCommas(roundedSteps);
+    return MultiDayLegGuide(
+      headline: '$city Shaded Walkway',
+      detail: isReturn
           ? '~$estSteps steps · Return to hotel lobby'
           : '~$estSteps steps · Pedestrian crossings',
-      feeLabel: 'Free',
+      costBadge: 'Free',
+      costIdr: 0,
     );
   }
 
   int _legMinutesForStop({
-    required String modeKey,
+    required FuntaTransportKey modeKey,
     required String toId,
     required int index,
   }) {
@@ -1087,20 +306,20 @@ class _MultiDayItineraryResultScreenState
     final isJakarta = SmartLoopService.isJakartaContext(city: city);
     final key = (toId == 'return' || toId == 'hotel') ? 'return' : toId;
     if (isJakarta) {
-      if (modeKey == 'driving') {
-        final g = _kDrivingLegGuides[key];
+      if (modeKey == FuntaTransportKey.driving) {
+        final g = kMultiDayDrivingLegGuides[key];
         if (g?.legMin != null) return g!.legMin!;
-      } else if (modeKey == 'cycling') {
-        final g = _kCyclingLegGuides[key];
+      } else if (modeKey == FuntaTransportKey.cycling) {
+        final g = kMultiDayCyclingLegGuides[key];
         if (g?.legMin != null) return g!.legMin!;
-      } else if (modeKey == 'walking') {
-        final g = _kWalkingLegGuides[key];
+      } else if (modeKey == FuntaTransportKey.walking) {
+        final g = kMultiDayWalkingLegGuides[key];
         if (g?.legMin != null) return g!.legMin!;
       }
     }
-    if (modeKey == 'driving') return 9 + (index % 2) * 4;
-    if (modeKey == 'cycling') return 14 + (index % 2) * 6;
-    if (modeKey == 'walking') return 25 + (index % 2) * 13;
+    if (modeKey == FuntaTransportKey.driving) return 9 + (index % 2) * 4;
+    if (modeKey == FuntaTransportKey.cycling) return 14 + (index % 2) * 6;
+    if (modeKey == FuntaTransportKey.walking) return 25 + (index % 2) * 13;
     return 10 + (index % 2) * 5;
   }
 
@@ -1111,11 +330,11 @@ class _MultiDayItineraryResultScreenState
     int transit = 0;
     for (int i = 0; i < dp.stops.length; i++) {
       final stop = dp.stops[i];
-      final det = _kStopDetails[stop.id];
+      final det = kMultiDayStopDetails[stop.id];
       tickets += det != null
-          ? _parseRupiah(det.fee)
+          ? MultiDayFormatters.parseRupiah(det.fee)
           : SmartLoopService.ticketPriceIdrForStop(stop.id);
-      if (modeMeta.key == 'transit') {
+      if (modeMeta.key == FuntaTransportKey.transit) {
         final prev = i == 0 ? null : dp.stops[i - 1];
         final guide = _transitGuideForLeg(
           fromId: prev?.id ?? 'hotel',
@@ -1123,21 +342,16 @@ class _MultiDayItineraryResultScreenState
           fromName: prev?.name ?? _draft.hotel,
           toName: stop.name,
         );
-        transit += _parseRupiah(guide.price);
-      } else if (modeMeta.key == 'driving') {
-        final isJakarta = SmartLoopService.isJakartaContext(city: city);
-        if (isJakarta && _kDrivingLegGuides.containsKey(stop.id)) {
-          transit += _kDrivingLegGuides[stop.id]!.parkingFeeIdr;
-        } else {
-          transit += SmartLoopService.parkingFeeIdrForStop(
-            stop.id,
-            city: city,
-            travelMode: _draft.transport,
-          );
-        }
+        transit += MultiDayFormatters.parseRupiah(guide.price);
+      } else if (modeMeta.key == FuntaTransportKey.driving) {
+        transit += resolveMultiDayParkingFeeIdr(
+          stop.id,
+          city: city,
+          travelMode: _draft.transport,
+        );
       }
     }
-    if (modeMeta.key == 'transit' && dp.stops.isNotEmpty) {
+    if (modeMeta.key == FuntaTransportKey.transit && dp.stops.isNotEmpty) {
       final last = dp.stops.last;
       final returnGuide = _transitGuideForLeg(
         fromId: last.id,
@@ -1145,7 +359,7 @@ class _MultiDayItineraryResultScreenState
         fromName: last.name,
         toName: _draft.hotel,
       );
-      transit += _parseRupiah(returnGuide.price);
+      transit += MultiDayFormatters.parseRupiah(returnGuide.price);
     }
     return _DayCostBreakdown(tickets: tickets, transit: transit);
   }
@@ -1204,7 +418,7 @@ class _MultiDayItineraryResultScreenState
         ? 'Free'
         : (grandTotal >= 1000
             ? 'Rp ${(grandTotal / 1000).round()}K'
-            : _formatRupiah(grandTotal));
+            : MultiDayFormatters.formatRupiah(grandTotal));
     final firstNonEmptyStop = _dayPlans
         .expand((dp) => dp.stops)
         .cast<ActiveTripStop?>()
@@ -1292,373 +506,12 @@ class _MultiDayItineraryResultScreenState
   }
 
   void _openStopDetailModal(ActiveTripStop stop, String timeRange) {
-    final cityLabel = _inferredCity;
-    final dynamicFee = SmartLoopService.formattedTicketFeeForStop(stop.id);
-    final det = _kStopDetails[stop.id] ??
-        _StopDetailMeta(
-          area: stop.area,
-          fee: dynamicFee,
-          ticketNote: 'Standard public entry.',
-          desc: 'Custom selected destination on your $cityLabel route.',
-          tip: 'Custom selected stop',
-          highlights: const ['Custom Pick'],
-        );
-
-    showModalBottomSheet<void>(
+    MultiDayStopDetailSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: FuntaColors.onSurface.withValues(alpha: 0.45),
-      builder: (sheetContext) {
-        final maxSheetHeight = MediaQuery.of(sheetContext).size.height * 0.85;
-        return SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 448,
-              maxHeight: maxSheetHeight,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: FuntaColors.surfaceContainerLowest,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-                border: Border(
-                  top: BorderSide(
-                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-                  ),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: 176,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.asset(
-                            stop.imageAsset,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _imageFallback(),
-                          ),
-                          Positioned(
-                            top: 12,
-                            right: 12,
-                            child: Material(
-                              color: FuntaColors.surface.withValues(alpha: 0.9),
-                              shape: const CircleBorder(),
-                              elevation: 2,
-                              child: InkWell(
-                                onTap: () => Navigator.of(sheetContext).pop(),
-                                customBorder: const CircleBorder(),
-                                child: const SizedBox(
-                                  width: 36,
-                                  height: 36,
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 20,
-                                    color: FuntaColors.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 12,
-                            left: 16,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    FuntaColors.surface.withValues(alpha: 0.9),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                det.area,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                timeRange,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: FuntaColors.primary,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: FuntaColors.tertiaryFixed
-                                      .withValues(alpha: 0.85),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.confirmation_number_rounded,
-                                      size: 13,
-                                      color: FuntaColors.onTertiaryFixed,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      det.fee == 'Free'
-                                          ? 'Free Entry'
-                                          : 'Ticket ${det.fee}',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: FuntaColors.onTertiaryFixed,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            stop.name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              height: 1.3,
-                              fontWeight: FontWeight.w800,
-                              color: FuntaColors.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            det.desc,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.45,
-                              fontWeight: FontWeight.w500,
-                              color: FuntaColors.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _modalMetricTile('ENTRY FEE', det.fee),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _modalMetricTile(
-                                  'OPEN HOURS',
-                                  stop.hours,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _modalMetricTile(
-                                  'DURATION',
-                                  _fmtDur(stop.durationMin),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: FuntaColors.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: FuntaColors.outlineVariant
-                                    .withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  Icons.info_rounded,
-                                  size: 16,
-                                  color: FuntaColors.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    det.ticketNote,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      height: 1.35,
-                                      fontWeight: FontWeight.w500,
-                                      color: FuntaColors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final h in det.highlights)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: FuntaColors.surfaceContainer,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    h,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Material(
-                                color: FuntaColors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(999),
-                                child: InkWell(
-                                  onTap: () {
-                                    Navigator.of(sheetContext).pop();
-                                    _handleEditTrip();
-                                  },
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 12,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.tune_rounded,
-                                          size: 18,
-                                          color: FuntaColors.primary,
-                                        ),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          'Edit Order',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: FuntaColors.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: SizedBox(
-                                  height: 44,
-                                  child: FilledButton(
-                                    onPressed: () =>
-                                        Navigator.of(sheetContext).pop(),
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor:
-                                          FuntaColors.primaryContainer,
-                                      foregroundColor:
-                                          FuntaColors.onPrimaryContainer,
-                                      shape: const StadiumBorder(),
-                                    ),
-                                    child: const Text(
-                                      'Done',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _modalMetricTile(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: FuntaColors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onSurface,
-            ),
-          ),
-        ],
-      ),
+      stop: stop,
+      timeRange: timeRange,
+      inferredCity: _inferredCity,
+      onEditTrip: _handleEditTrip,
     );
   }
 
@@ -1673,10 +526,13 @@ class _MultiDayItineraryResultScreenState
     final totalTransit = _computedByDay.isNotEmpty
         ? apiTotalTransit
         : switch (modeMeta.key) {
-            'driving' => (apiTotalTransit * 0.85).round().clamp(30, 9999),
-            'cycling' => (apiTotalTransit * 1.35).round().clamp(45, 9999),
-            'walking' => (apiTotalTransit * 2.5).round().clamp(60, 9999),
-            _ => apiTotalTransit,
+            FuntaTransportKey.driving =>
+              (apiTotalTransit * 0.85).round().clamp(30, 9999),
+            FuntaTransportKey.cycling =>
+              (apiTotalTransit * 1.35).round().clamp(45, 9999),
+            FuntaTransportKey.walking =>
+              (apiTotalTransit * 2.5).round().clamp(60, 9999),
+            FuntaTransportKey.transit => apiTotalTransit,
           };
     final dayCost = _calcDayCost(dp);
     final grandTotal = _dayPlans.fold<int>(
@@ -1686,7 +542,7 @@ class _MultiDayItineraryResultScreenState
     final transportBadge = modeMeta.shortLabel;
 
     // Compute timeline stop arrival/departure windows
-    int curMin = _toMin(_draft.departureTime);
+    int curMin = MultiDayFormatters.parseTimeMinutes(_draft.departureTime);
     final stopWindows = <String>[];
     final legMins = <int>[];
     for (int i = 0; i < dp.stops.length; i++) {
@@ -1700,7 +556,9 @@ class _MultiDayItineraryResultScreenState
       final arr = curMin;
       final dep = curMin + dp.stops[i].durationMin;
       curMin = dep;
-      stopWindows.add('${_fmtTime(arr)} – ${_fmtTime(dep)}');
+      stopWindows.add(
+        '${MultiDayFormatters.formatTimeHHmm(arr)} – ${MultiDayFormatters.formatTimeHHmm(dep)}',
+      );
     }
     final returnLegMin = _legMinutesForStop(
       modeKey: modeMeta.key,
@@ -1708,7 +566,8 @@ class _MultiDayItineraryResultScreenState
       index: dp.stops.length,
     );
     legMins.add(returnLegMin);
-    final returnTimeStr = _fmtTime(curMin + returnLegMin);
+    final returnTimeStr =
+        MultiDayFormatters.formatTimeHHmm(curMin + returnLegMin);
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -2103,7 +962,7 @@ class _MultiDayItineraryResultScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _heroStatTile(
-                  _fmtDur(totalTransit),
+                  MultiDayFormatters.formatDurationHourMin(totalTransit),
                   modeMeta.estTravelLabel,
                 ),
               ),
@@ -2228,7 +1087,7 @@ class _MultiDayItineraryResultScreenState
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    _formatRupiah(dayCost.total),
+                    MultiDayFormatters.formatRupiah(dayCost.total),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -2254,7 +1113,7 @@ class _MultiDayItineraryResultScreenState
                 child: _costMiniTile(
                   icon: Icons.confirmation_number_rounded,
                   label: 'Tickets',
-                  amount: _formatRupiah(dayCost.tickets),
+                  amount: MultiDayFormatters.formatRupiah(dayCost.tickets),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2262,7 +1121,7 @@ class _MultiDayItineraryResultScreenState
                 child: _costMiniTile(
                   icon: transportTileIcon,
                   label: transportTileLabel,
-                  amount: _formatRupiah(dayCost.transit),
+                  amount: MultiDayFormatters.formatRupiah(dayCost.transit),
                   useParkingMonogram: modeMeta.useParkingMonogram,
                 ),
               ),
@@ -2290,7 +1149,7 @@ class _MultiDayItineraryResultScreenState
                   ),
                 ),
                 Text(
-                  _formatRupiah(grandTotal),
+                  MultiDayFormatters.formatRupiah(grandTotal),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -2325,14 +1184,9 @@ class _MultiDayItineraryResultScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (useParkingMonogram)
-                  const Text(
-                    'P',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: FuntaColors.primary,
-                      height: 1.0,
-                    ),
+                  const MultiDayParkingMonogram(
+                    size: 13,
+                    color: FuntaColors.primary,
                   )
                 else
                   Icon(icon, size: 14, color: FuntaColors.primary),
@@ -2594,7 +1448,8 @@ class _MultiDayItineraryResultScreenState
         const SizedBox(height: 10),
         _buildTransitConnector(
           labelText: 'Stop ${stops.length} → Return',
-          timeText: '${legMins.length > stops.length ? legMins.last : 15} min',
+          timeText:
+              '${legMins.length > stops.length ? legMins.last : 15} min',
           legMin: legMins.length > stops.length ? legMins.last : 15,
           toId: 'return',
           toName: _draft.hotel,
@@ -2744,15 +1599,14 @@ class _MultiDayItineraryResultScreenState
     required int legMin,
     required String toId,
     required String toName,
-    required _TransitGuideInfo guide,
+    required MultiDayTransitGuide guide,
   }) {
     final modeMeta = _resolveResultModeMeta(_draft.transport);
-    final showPublic = modeMeta.key == 'transit';
+    final showPublic = modeMeta.key == FuntaTransportKey.transit;
     final isWalkUnderpass = showPublic &&
         guide.how != null &&
         guide.how!.trim().toLowerCase().startsWith('walk');
-    final icon =
-        isWalkUnderpass ? Icons.directions_walk_rounded : modeMeta.icon;
+    final icon = isWalkUnderpass ? Icons.directions_walk_rounded : modeMeta.icon;
 
     Widget content;
     if (showPublic && guide.rides != null && guide.rides!.length > 1) {
@@ -3002,7 +1856,7 @@ class _MultiDayItineraryResultScreenState
               children: [
                 Expanded(
                   child: Text(
-                    '$labelText · ${nonTransit.routeTitle}',
+                    '$labelText · ${nonTransit.headline}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -3014,11 +1868,11 @@ class _MultiDayItineraryResultScreenState
                 ),
                 const SizedBox(width: 6),
                 _miniBadge(
-                  nonTransit.feeLabel,
-                  nonTransit.feeLabel == 'Included'
+                  nonTransit.costBadge,
+                  nonTransit.costBadge == 'Included'
                       ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
                       : FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
-                  nonTransit.feeLabel == 'Included'
+                  nonTransit.costBadge == 'Included'
                       ? FuntaColors.onPrimaryFixedVariant
                       : FuntaColors.onTertiaryFixed,
                 ),
@@ -3032,7 +1886,7 @@ class _MultiDayItineraryResultScreenState
             ),
             const SizedBox(height: 3),
             Text(
-              nonTransit.detailNote,
+              nonTransit.detail,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -3113,8 +1967,8 @@ class _MultiDayItineraryResultScreenState
   }) {
     final cityLabel = _inferredCity;
     final dynamicFee = SmartLoopService.formattedTicketFeeForStop(stop.id);
-    final det = _kStopDetails[stop.id] ??
-        _StopDetailMeta(
+    final det = kMultiDayStopDetails[stop.id] ??
+        MultiDayStopDetailMeta(
           area: stop.area,
           fee: dynamicFee,
           ticketNote: 'Standard entry.',
@@ -3212,7 +2066,9 @@ class _MultiDayItineraryResultScreenState
                                 ),
                                 const SizedBox(width: 6),
                                 _miniBadge(
-                                  _fmtDur(stop.durationMin),
+                                  MultiDayFormatters.formatDurationHourMin(
+                                    stop.durationMin,
+                                  ),
                                   FuntaColors.surfaceContainer,
                                   FuntaColors.onSurfaceVariant,
                                 ),
@@ -3259,17 +2115,10 @@ class _MultiDayItineraryResultScreenState
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: SizedBox(
-                              width: 80,
-                              height: 80,
-                              child: Image.asset(
-                                stop.imageAsset,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _imageFallback(),
-                              ),
-                            ),
+                          MultiDayStopThumb(
+                            imageAsset: stop.imageAsset,
+                            size: 80,
+                            borderRadius: 16,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -3520,13 +2369,4 @@ class _MultiDayItineraryResultScreenState
     );
   }
 
-  Widget _imageFallback() {
-    return Container(
-      color: FuntaColors.surfaceContainer,
-      child: const Icon(
-        Icons.place_outlined,
-        color: FuntaColors.primary,
-      ),
-    );
-  }
 }

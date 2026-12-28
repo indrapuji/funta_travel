@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/multi_day_models.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';
-import '../screens/active_multi_day_trip_screen.dart';
-import '../screens/multi_day_create_trip_screen.dart';
 import 'smart_loop_service.dart';
 
 /// Shared loader that hydrates Multi-Day screens from the fake REST API

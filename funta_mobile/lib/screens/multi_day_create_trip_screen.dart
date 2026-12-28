@@ -1,56 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import '../models/multi_day_models.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/multi_day_formatters.dart';
 import 'multi_day_choose_destinations_screen.dart';
 
-class MultiDayTripDraft {
-  final String tripName;
-  final String city;
-  final String hotel;
-  final DateTime checkin;
-  final DateTime checkout;
-  final int days;
-  final String transport;
-  final String pace;
-  final String departureTime;
-
-  const MultiDayTripDraft({
-    required this.tripName,
-    required this.city,
-    required this.hotel,
-    required this.checkin,
-    required this.checkout,
-    required this.days,
-    required this.transport,
-    required this.pace,
-    required this.departureTime,
-  });
-
-  MultiDayTripDraft copyWith({
-    String? tripName,
-    String? city,
-    String? hotel,
-    DateTime? checkin,
-    DateTime? checkout,
-    int? days,
-    String? transport,
-    String? pace,
-    String? departureTime,
-  }) {
-    return MultiDayTripDraft(
-      tripName: tripName ?? this.tripName,
-      city: city ?? this.city,
-      hotel: hotel ?? this.hotel,
-      checkin: checkin ?? this.checkin,
-      checkout: checkout ?? this.checkout,
-      days: days ?? this.days,
-      transport: transport ?? this.transport,
-      pace: pace ?? this.pace,
-      departureTime: departureTime ?? this.departureTime,
-    );
-  }
-}
+export '../models/multi_day_models.dart' show MultiDayTripDraft;
 
 class _StayOption {
   final String name;
@@ -282,15 +238,10 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
     return val.isNotEmpty ? val : _defaultHotel;
   }
 
-  String get _hotelShort {
-    final first = _resolvedHotel.split(',').first.trim();
-    return first.isNotEmpty ? first : _resolvedHotel;
-  }
+  String get _hotelShort =>
+      MultiDayFormatters.shortHotelName(_resolvedHotel, fallback: _resolvedHotel);
 
-  String get _cityShort {
-    final first = _resolvedCity.split(',').first.trim();
-    return first.isNotEmpty ? first : 'Jakarta';
-  }
+  String get _cityShort => MultiDayFormatters.shortCityName(_resolvedCity);
 
   Future<void> _openCityPickerSheet() async {
     final currentCity = _cityShort.toLowerCase();

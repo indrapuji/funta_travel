@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../models/multi_day_models.dart';
 import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
-import 'multi_day_create_trip_screen.dart';
+import '../utils/multi_day_formatters.dart';
+import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import 'multi_day_optimize_routes_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
@@ -31,20 +32,14 @@ class _StopDragPayload {
   });
 }
 
-String _fmtDur(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  return m > 0 ? '${h}h ${m}m' : '${h}h';
-}
-
 String _dayThemeForIndex(int idx, {String city = 'Jakarta'}) {
-  final shortCity = city.split(',').first.trim();
+  final shortCity = MultiDayFormatters.shortCityName(city, fallback: 'City');
   if (shortCity.toLowerCase().contains('jakarta')) {
     if (idx == 0) return 'Central & Heritage';
     if (idx == 1) return 'Old Town & North Coast';
     if (idx == 2) return 'South & Culture';
   }
-  return '${shortCity.isNotEmpty ? shortCity : 'City'} Day ${idx + 1}';
+  return '$shortCity Day ${idx + 1}';
 }
 
 class MultiDayOrganizeDaysScreen extends StatefulWidget {
@@ -76,15 +71,9 @@ class _MultiDayOrganizeDaysScreenState
   int? _hoveredDayIdx;
   bool _isLoadingCatalog = false;
 
-  String get _cityShort {
-    final part = widget.draft.city.split(',').first.trim();
-    return part.isNotEmpty ? part : 'Jakarta';
-  }
+  String get _cityShort => MultiDayFormatters.shortCityName(widget.draft.city);
 
-  String get _hotelShort {
-    final part = widget.draft.hotel.split(',').first.trim();
-    return part.isNotEmpty ? part : 'Thamrin Skyline Hotel';
-  }
+  String get _hotelShort => MultiDayFormatters.shortHotelName(widget.draft.hotel);
 
   int get _dayCount => math.max(1, widget.draft.days);
 
@@ -822,7 +811,7 @@ class _MultiDayOrganizeDaysScreenState
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
-                                'Hotel → ${stops.length} stop${stops.length == 1 ? '' : 's'} → Hotel · ${_fmtDur(totalMin)} visit',
+                                'Hotel → ${stops.length} stop${stops.length == 1 ? '' : 's'} → Hotel · ${MultiDayFormatters.formatDurationCompact(totalMin)} visit',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1052,17 +1041,10 @@ class _MultiDayOrganizeDaysScreenState
               ),
             ),
           const SizedBox(width: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Image.asset(
-                stop.imageAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _imageFallback(),
-              ),
-            ),
+          MultiDayStopThumb(
+            imageAsset: stop.imageAsset,
+            size: 44,
+            borderRadius: 12,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1081,7 +1063,7 @@ class _MultiDayOrganizeDaysScreenState
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${_fmtDur(stop.durationMin)} · ${stop.hours}',
+                  '${MultiDayFormatters.formatDurationCompact(stop.durationMin)} · ${stop.hours}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1160,17 +1142,6 @@ class _MultiDayOrganizeDaysScreenState
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _imageFallback() {
-    return Container(
-      color: FuntaColors.surfaceContainer,
-      child: const Icon(
-        Icons.place_outlined,
-        size: 18,
-        color: FuntaColors.primary,
       ),
     );
   }

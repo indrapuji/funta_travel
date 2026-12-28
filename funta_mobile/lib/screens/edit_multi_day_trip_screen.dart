@@ -3,12 +3,15 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../repositories/destination_repository.dart';
+import '../data/multi_day_guide_catalog.dart';
+import '../models/multi_day_models.dart';
 import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
-import 'multi_day_create_trip_screen.dart';
+import '../utils/multi_day_formatters.dart';
+import '../widgets/multi_day/multi_day_add_stops_sheet.dart';
+
+export '../models/multi_day_models.dart' show EditMultiDayTripResult;
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
 const int _kMinDurationMin = 30;
@@ -62,16 +65,6 @@ const List<_TransportModeOption> _kTransportOptions = [
   ),
 ];
 
-class EditMultiDayTripResult {
-  final MultiDayTripDraft draft;
-  final List<ActiveTripDayPlan> dayPlans;
-
-  const EditMultiDayTripResult({
-    required this.draft,
-    required this.dayPlans,
-  });
-}
-
 class _EditableDayPlan {
   final int day;
   final String theme;
@@ -87,145 +80,6 @@ class _EditableDayPlan {
     required this.stops,
   });
 }
-
-const List<ActiveTripDayPlan> _kDefaultEditDayPlans = [
-  ActiveTripDayPlan(
-    day: 1,
-    theme: 'Central & Heritage',
-    distKm: 12.4,
-    transitMin: 42,
-    stops: [
-      ActiveTripStop(
-        id: 'monas',
-        name: 'Monas (National Monument)',
-        area: 'Gambir, Central Jakarta',
-        durationMin: 90,
-        hours: '08:00–16:00',
-        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-        mapCoord: Offset(188, 182),
-      ),
-      ActiveTripStop(
-        id: 'istiqlal',
-        name: 'Istiqlal Mosque',
-        area: 'Jl. Taman Wijaya Kusuma',
-        durationMin: 60,
-        hours: '04:00–22:00',
-        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-        mapCoord: Offset(215, 162),
-      ),
-      ActiveTripStop(
-        id: 'cathedral',
-        name: 'Jakarta Cathedral',
-        area: 'Pasar Baru',
-        durationMin: 45,
-        hours: '06:00–18:00',
-        imageAsset:
-            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
-        mapCoord: Offset(228, 178),
-      ),
-      ActiveTripStop(
-        id: 'grand-indo',
-        name: 'Grand Indonesia',
-        area: 'Jl. M.H. Thamrin',
-        durationMin: 120,
-        hours: '10:00–22:00',
-        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-        mapCoord: Offset(172, 262),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 2,
-    theme: 'Old Town & North Coast',
-    distKm: 19.6,
-    transitMin: 68,
-    stops: [
-      ActiveTripStop(
-        id: 'kota-tua',
-        name: 'Kota Tua (Old Town)',
-        area: 'Pinangsia, West Jakarta',
-        durationMin: 120,
-        hours: '08:00–21:00',
-        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-        mapCoord: Offset(158, 108),
-      ),
-      ActiveTripStop(
-        id: 'glodok',
-        name: 'Glodok Chinatown',
-        area: 'Pancoran, West Jakarta',
-        durationMin: 90,
-        hours: '09:00–21:00',
-        imageAsset:
-            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
-        mapCoord: Offset(164, 138),
-      ),
-      ActiveTripStop(
-        id: 'museum-macan',
-        name: 'Museum MACAN',
-        area: 'Kebon Jeruk, West Jakarta',
-        durationMin: 90,
-        hours: '10:00–18:00',
-        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
-        mapCoord: Offset(82, 218),
-      ),
-      ActiveTripStop(
-        id: 'ancol',
-        name: 'Ancol Dreamland',
-        area: 'Pademangan, North Jakarta',
-        durationMin: 150,
-        hours: '06:00–22:00',
-        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-        mapCoord: Offset(235, 82),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 3,
-    theme: 'South & Culture',
-    distKm: 28.4,
-    transitMin: 92,
-    stops: [
-      ActiveTripStop(
-        id: 'taman-mini',
-        name: 'Taman Mini Indonesia',
-        area: 'Cipayung, East Jakarta',
-        durationMin: 150,
-        hours: '06:00–18:00',
-        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-        mapCoord: Offset(305, 385),
-      ),
-      ActiveTripStop(
-        id: 'ragunan',
-        name: 'Ragunan Zoo & Park',
-        area: 'Pasar Minggu, South Jakarta',
-        durationMin: 120,
-        hours: '07:00–16:00',
-        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-        mapCoord: Offset(195, 425),
-      ),
-      ActiveTripStop(
-        id: 'gbk-senayan',
-        name: 'Senayan & GBK Park',
-        area: 'Jl. Asia Afrika, Senayan',
-        durationMin: 90,
-        hours: '06:00–22:00',
-        imageAsset:
-            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
-        mapCoord: Offset(145, 312),
-      ),
-      ActiveTripStop(
-        id: 'pik-cove',
-        name: 'PIK Avenue & Cove',
-        area: 'Pantai Indah Kapuk',
-        durationMin: 90,
-        hours: '10:00–22:00',
-        imageAsset:
-            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
-        mapCoord: Offset(75, 74),
-      ),
-    ],
-  ),
-];
 
 class EditMultiDayTripScreen extends StatefulWidget {
   final MultiDayTripDraft draft;
@@ -289,7 +143,13 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _days = _wrapEditablePlans(_kDefaultEditDayPlans);
+        _days = _wrapEditablePlans(
+          buildMultiDayFallbackPlans(
+            dayCount: widget.draft.days,
+            city: _inferredCity,
+            isCustomTrip: true,
+          ),
+        );
       });
     }
   }
@@ -302,28 +162,16 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     super.dispose();
   }
 
-  String _normalizeTime(String raw) {
-    final trimmed = raw.trim();
-    final parts = trimmed.split(':');
-    if (parts.length == 2) {
-      final h = int.tryParse(parts[0]);
-      final m = int.tryParse(parts[1]);
-      if (h != null && m != null && h >= 0 && h < 24 && m >= 0 && m < 60) {
-        return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-      }
-    }
-    return '08:00';
-  }
+  String _normalizeTime(String raw) =>
+      MultiDayFormatters.formatTimeHHmm(MultiDayFormatters.parseTimeMinutes(raw));
 
   String _normalizeTransport(String raw) {
-    for (final option in _kTransportOptions) {
-      if (option.value == raw) return option.value;
-    }
-    final lower = raw.toLowerCase();
-    if (lower.contains('driv') || lower.contains('car')) return 'Driving';
-    if (lower.contains('walk')) return 'Walking';
-    if (lower.contains('cycl') || lower.contains('bike')) return 'Cycling';
-    return 'Public Transportation';
+    return switch (resolveMultiDayTransportKey(raw)) {
+      FuntaTransportKey.driving => 'Driving',
+      FuntaTransportKey.walking => 'Walking',
+      FuntaTransportKey.cycling => 'Cycling',
+      FuntaTransportKey.transit => 'Public Transportation',
+    };
   }
 
   String get _inferredCity {
@@ -336,12 +184,8 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     );
   }
 
-  String get _shortHotelName {
-    final raw = widget.draft.hotel.trim();
-    if (raw.isEmpty) return 'Thamrin Skyline Hotel';
-    final first = raw.split(',').first.trim();
-    return first.isEmpty ? 'Thamrin Skyline Hotel' : first;
-  }
+  String get _shortHotelName =>
+      MultiDayFormatters.shortHotelName(widget.draft.hotel);
 
   _TransportModeOption get _currentTransportOption {
     for (final option in _kTransportOptions) {
@@ -350,19 +194,8 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     return _kTransportOptions[1];
   }
 
-  String _formatDuration(int min) {
-    final h = min ~/ 60;
-    final m = min % 60;
-    if (m == 0) return '${h}h';
-    return '${h}h ${m}m';
-  }
-
-  int _departureMinutes() {
-    final parts = _departureTime.split(':');
-    final h = int.tryParse(parts[0]) ?? 8;
-    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-    return h * 60 + m;
-  }
+  int _departureMinutes() =>
+      MultiDayFormatters.parseTimeMinutes(_departureTime);
 
   void _optimizeDayPlan(_EditableDayPlan dayPlan) {
     if (dayPlan.stops.isEmpty) {
@@ -454,8 +287,8 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                       ),
                       border: Border(
                         top: BorderSide(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.25),
+                          color:
+                              FuntaColors.outlineVariant.withValues(alpha: 0.25),
                         ),
                       ),
                     ),
@@ -805,7 +638,8 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                 decoration: const BoxDecoration(
                   color: FuntaColors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(24)),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -951,22 +785,17 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     }
 
     final legacyCatalog = <ActiveTripStop>[
-      for (final dp in _kDefaultEditDayPlans) ...dp.stops,
+      for (final dp in kMultiDayCuratedFallbackPlans) ...dp.stops,
     ];
 
-    final updatedStops = await showModalBottomSheet<List<ActiveTripStop>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.45),
-      builder: (_) => _AddMultiDayStopsSheet(
-        city: _inferredCity,
-        dayNumber: dayPlan.day,
-        currentDayStops: currentStops,
-        selectedIds: selectedIds,
-        scheduledElsewhere: scheduledElsewhere,
-        legacyJakartaStops: legacyCatalog,
-      ),
+    final updatedStops = await MultiDayAddStopsSheet.show(
+      context,
+      city: _inferredCity,
+      dayNumber: dayPlan.day,
+      currentDayStops: currentStops,
+      selectedIds: selectedIds,
+      scheduledElsewhere: scheduledElsewhere,
+      legacyJakartaStops: legacyCatalog,
     );
 
     if (updatedStops == null || !mounted) return;
@@ -1477,8 +1306,9 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       color: FuntaColors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        onLongPress:
-            _days.length > 1 ? () => _openMoveStopSheet(dayIdx, stopIdx) : null,
+        onLongPress: _days.length > 1
+            ? () => _openMoveStopSheet(dayIdx, stopIdx)
+            : null,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1528,7 +1358,7 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
               SizedBox(
                 width: 52,
                 child: Text(
-                  _formatDuration(stop.durationMin),
+                  MultiDayFormatters.formatDurationHourMin(stop.durationMin),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
@@ -1656,365 +1486,6 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                   ],
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddMultiDayStopsSheet extends StatefulWidget {
-  final String city;
-  final int dayNumber;
-  final List<ActiveTripStop> currentDayStops;
-  final Set<String> selectedIds;
-  final Map<String, int> scheduledElsewhere;
-  final List<ActiveTripStop> legacyJakartaStops;
-
-  const _AddMultiDayStopsSheet({
-    required this.city,
-    required this.dayNumber,
-    required this.currentDayStops,
-    required this.selectedIds,
-    required this.scheduledElsewhere,
-    required this.legacyJakartaStops,
-  });
-
-  @override
-  State<_AddMultiDayStopsSheet> createState() => _AddMultiDayStopsSheetState();
-}
-
-class _AddMultiDayStopsSheetState extends State<_AddMultiDayStopsSheet> {
-  final TextEditingController _searchController = TextEditingController();
-  late final Set<String> _selectedIds;
-  late final Map<String, ActiveTripStop> _existingById;
-  late List<ActiveTripStop> _catalog;
-  bool _isLoading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedIds = Set<String>.from(widget.selectedIds);
-    _existingById = {for (final s in widget.currentDayStops) s.id: s};
-    final isJakarta = SmartLoopService.isJakartaContext(city: widget.city);
-    final initial = <String, ActiveTripStop>{
-      for (final s in widget.currentDayStops) s.id: s,
-      if (isJakarta)
-        for (final s in widget.legacyJakartaStops) s.id: s,
-    };
-    _catalog = initial.values.toList();
-    _loadCityCatalog();
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadCityCatalog() async {
-    setState(() => _isLoading = true);
-    try {
-      final resp = await DestinationRepository.instance.fetchDestinations(
-        city: widget.city,
-        limit: 50,
-      );
-      if (!mounted) return;
-      final fetched = resp.destinations.map((m) {
-        final canvasPt = SmartLoopService.projectCityCoordToCanvas(
-          lat: m.latitude,
-          lng: m.longitude,
-          city: widget.city,
-        );
-        return ActiveTripStop(
-          id: m.id,
-          name: m.name,
-          area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-          durationMin: m.estimatedVisitMins,
-          hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-          imageAsset: m.imageUrl,
-          mapCoord: Offset(canvasPt.dx, canvasPt.dy),
-        );
-      }).toList();
-
-      if (fetched.isNotEmpty) {
-        final merged = <String, ActiveTripStop>{
-          for (final stop in widget.currentDayStops) stop.id: stop,
-          for (final item in fetched) item.id: item,
-        };
-        if (SmartLoopService.isJakartaContext(city: widget.city)) {
-          for (final legacy in widget.legacyJakartaStops) {
-            merged.putIfAbsent(legacy.id, () => legacy);
-          }
-        }
-        setState(() {
-          _catalog = merged.values.toList();
-          _isLoading = false;
-        });
-        return;
-      }
-      setState(() => _isLoading = false);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-    }
-  }
-
-  List<ActiveTripStop> get _filteredCatalog {
-    final q = _searchController.text.trim().toLowerCase();
-    if (q.isEmpty) return _catalog;
-    return _catalog
-        .where(
-          (item) =>
-              item.name.toLowerCase().contains(q) ||
-              item.area.toLowerCase().contains(q),
-        )
-        .toList();
-  }
-
-  void _toggle(String id) {
-    setState(() {
-      if (_selectedIds.contains(id)) {
-        _selectedIds.remove(id);
-      } else {
-        _selectedIds.add(id);
-      }
-    });
-  }
-
-  void _applySelection() {
-    final result = <ActiveTripStop>[];
-    for (final stop in widget.currentDayStops) {
-      if (_selectedIds.contains(stop.id)) {
-        result.add(stop);
-      }
-    }
-    for (final catItem in _catalog) {
-      if (_selectedIds.contains(catItem.id) &&
-          !_existingById.containsKey(catItem.id)) {
-        result.add(catItem);
-      }
-    }
-    Navigator.of(context).pop(result);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.of(context).size.height * 0.84;
-    final items = _filteredCatalog;
-
-    return SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1.0,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 448, maxHeight: maxHeight),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLowest,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border(
-                top: BorderSide(
-                  color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-                ),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Day ${widget.dayNumber} Destinations',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: FuntaColors.onSurface,
-                            ),
-                          ),
-                          Text(
-                            '${widget.city} catalog (${_catalog.length})',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: FuntaColors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _searchController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Search destinations in ${widget.city}...',
-                    hintStyle: const TextStyle(
-                      fontSize: 13,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      size: 18,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                    filled: true,
-                    fillColor: FuntaColors.surfaceContainerLow,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (_isLoading && _catalog.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Text(
-                      'No matching destinations found.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final item = items[i];
-                        final selected = _selectedIds.contains(item.id);
-                        final otherDay = widget.scheduledElsewhere[item.id];
-                        return Material(
-                          color: selected
-                              ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
-                              : FuntaColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            onTap: () => _toggle(item.id),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: Image.asset(
-                                      item.imageAsset,
-                                      width: 44,
-                                      height: 44,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => Container(
-                                        width: 44,
-                                        height: 44,
-                                        color: FuntaColors.surfaceContainer,
-                                        child: const Icon(
-                                          Icons.place_outlined,
-                                          size: 20,
-                                          color: FuntaColors.primary,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          item.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: FuntaColors.onSurface,
-                                          ),
-                                        ),
-                                        Text(
-                                          otherDay != null
-                                              ? 'Also on Day $otherDay · Open ${item.hours}'
-                                              : '${item.area} · Open ${item.hours}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w500,
-                                            color: FuntaColors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Icon(
-                                    selected
-                                        ? Icons.check_circle_rounded
-                                        : Icons.add_circle_outline_rounded,
-                                    color: selected
-                                        ? FuntaColors.primary
-                                        : FuntaColors.onSurfaceVariant,
-                                    size: 22,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _applySelection,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: FuntaColors.primary,
-                      foregroundColor: FuntaColors.onPrimary,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      'Update Day ${widget.dayNumber} (${_selectedIds.length})',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
         ),

@@ -1,44 +1,17 @@
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
+import '../models/multi_day_models.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
-import 'multi_day_create_trip_screen.dart';
+import '../utils/multi_day_formatters.dart';
+import '../widgets/multi_day/funta_osm_loop_map.dart';
+import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import 'multi_day_itinerary_result_screen.dart';
 
-String _fmtDur(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  if (h == 0) return '${m}m';
-  return m > 0 ? '${h}h ${m}m' : '${h}h 00m';
-}
-
-String _fmtShortDur(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  if (h == 0) return '${m}m';
-  return m > 0 ? '${h}h ${m}m' : '${h}h';
-}
-
-String _formatWithCommas(int value) {
-  final s = value.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) {
-      buf.write(',');
-    }
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
-
-enum _MultiOptimizeTransportMode { transit, cycling, walking, driving }
-
 class _MultiTransportOptimizeConfig {
-  final _MultiOptimizeTransportMode mode;
+  final FuntaTransportKey mode;
   final String headerSuffix;
   final String chipLabel;
   final IconData chipIcon;
@@ -63,7 +36,7 @@ class _MultiTransportOptimizeConfig {
   });
 
   String loopLabelFor(String cityShort, bool isJakarta) {
-    if (mode != _MultiOptimizeTransportMode.transit || isJakarta) {
+    if (mode != FuntaTransportKey.transit || isJakarta) {
       return loopLabel;
     }
     final c = cityShort.toLowerCase();
@@ -79,7 +52,7 @@ class _MultiTransportOptimizeConfig {
   }
 
   String insightTitleFor(String cityShort, bool isJakarta) {
-    if (mode != _MultiOptimizeTransportMode.transit || isJakarta) {
+    if (mode != FuntaTransportKey.transit || isJakarta) {
       return insightTitle;
     }
     final c = cityShort.toLowerCase();
@@ -106,18 +79,18 @@ class _MultiTransportOptimizeConfig {
             .round()
             .clamp(1, 20);
     switch (mode) {
-      case _MultiOptimizeTransportMode.transit:
+      case FuntaTransportKey.transit:
         final farePerDay = isJakarta
             ? (avgStops * 3.5).round().clamp(7, 999)
             : (avgStops * 5).clamp(5, 999);
         return isJakarta
             ? 'Direct Bundaran HI MRT & Koridor 1 busway links • Est. Rp ${farePerDay}k/day transit fare • Zero parking hassle'
             : 'Connected $cityShort transit & shuttle corridors across $dayCount day${dayCount == 1 ? '' : 's'} • Est. Rp ${farePerDay}k/day fare • Zero parking hassle';
-      case _MultiOptimizeTransportMode.cycling:
+      case FuntaTransportKey.cycling:
         return isJakarta
             ? 'Uses Sudirman–Thamrin protected bike lanes • Flat elevation • Secure bike racks at all stops'
             : 'Prioritizes calm $cityShort bike lanes • Flat elevation • Secure bike racks at all stops';
-      case _MultiOptimizeTransportMode.walking:
+      case FuntaTransportKey.walking:
         var minDist = double.infinity;
         var maxDist = 0.0;
         for (final p in plans) {
@@ -133,12 +106,12 @@ class _MultiTransportOptimizeConfig {
         final maxSteps = (((maxDist * 1100) / 500).round() * 500)
             .clamp(minSteps + 1000, 99000);
         final rangeText = minSteps == maxSteps
-            ? '~${_formatWithCommas(minSteps)} steps/day'
-            : '~${_formatWithCommas(minSteps)}–${_formatWithCommas(maxSteps)} steps/day';
+            ? '~${MultiDayFormatters.formatWithCommas(minSteps)} steps/day'
+            : '~${MultiDayFormatters.formatWithCommas(minSteps)}–${MultiDayFormatters.formatWithCommas(maxSteps)} steps/day';
         return isJakarta
             ? 'Connects shaded sidewalks & Thamrin skybridges • $rangeText • Zero transport fare'
             : 'Connects shaded $cityShort sidewalks & pedestrian crossings • $rangeText • Zero transport fare';
-      case _MultiOptimizeTransportMode.driving:
+      case FuntaTransportKey.driving:
         final parkPerDay = isJakarta ? avgStops * 10 : avgStops * 5;
         return isJakarta
             ? 'Valet & basement parking at stops • Avoids Sudirman–Thamrin odd-even windows • Est. Rp ${parkPerDay}k/day parking'
@@ -147,10 +120,10 @@ class _MultiTransportOptimizeConfig {
   }
 }
 
-const Map<_MultiOptimizeTransportMode, _MultiTransportOptimizeConfig>
-    _kMultiModeConfigs = {
-  _MultiOptimizeTransportMode.transit: _MultiTransportOptimizeConfig(
-    mode: _MultiOptimizeTransportMode.transit,
+const Map<FuntaTransportKey, _MultiTransportOptimizeConfig> _kMultiModeConfigs =
+    {
+  FuntaTransportKey.transit: _MultiTransportOptimizeConfig(
+    mode: FuntaTransportKey.transit,
     headerSuffix: 'Transit',
     chipLabel: 'Transit',
     chipIcon: Icons.directions_transit_rounded,
@@ -160,8 +133,8 @@ const Map<_MultiOptimizeTransportMode, _MultiTransportOptimizeConfig>
     travelMetricLabel: 'Transit',
     insightTitle: 'MRT & TransJakarta Connections',
   ),
-  _MultiOptimizeTransportMode.cycling: _MultiTransportOptimizeConfig(
-    mode: _MultiOptimizeTransportMode.cycling,
+  FuntaTransportKey.cycling: _MultiTransportOptimizeConfig(
+    mode: FuntaTransportKey.cycling,
     headerSuffix: 'Cycling',
     chipLabel: 'Cycling',
     chipIcon: Icons.directions_bike_rounded,
@@ -171,8 +144,8 @@ const Map<_MultiOptimizeTransportMode, _MultiTransportOptimizeConfig>
     travelMetricLabel: 'Ride',
     insightTitle: 'Protected Bike Lanes & Racks',
   ),
-  _MultiOptimizeTransportMode.walking: _MultiTransportOptimizeConfig(
-    mode: _MultiOptimizeTransportMode.walking,
+  FuntaTransportKey.walking: _MultiTransportOptimizeConfig(
+    mode: FuntaTransportKey.walking,
     headerSuffix: 'Walking',
     chipLabel: 'Walking',
     chipIcon: Icons.directions_walk_rounded,
@@ -182,8 +155,8 @@ const Map<_MultiOptimizeTransportMode, _MultiTransportOptimizeConfig>
     travelMetricLabel: 'Walk',
     insightTitle: 'Pedestrian Skybridges & Shade',
   ),
-  _MultiOptimizeTransportMode.driving: _MultiTransportOptimizeConfig(
-    mode: _MultiOptimizeTransportMode.driving,
+  FuntaTransportKey.driving: _MultiTransportOptimizeConfig(
+    mode: FuntaTransportKey.driving,
     headerSuffix: 'Drive',
     chipLabel: 'Drive',
     chipIcon: Icons.directions_car_rounded,
@@ -195,46 +168,6 @@ const Map<_MultiOptimizeTransportMode, _MultiTransportOptimizeConfig>
     useParkingMonogram: true,
   ),
 };
-
-_MultiOptimizeTransportMode _resolveMultiTransportMode(String raw) {
-  final value = raw.trim().toLowerCase();
-  if (value.contains('driv') ||
-      value.contains('car') ||
-      value.contains('mobil')) {
-    return _MultiOptimizeTransportMode.driving;
-  }
-  if (value.contains('cycl') ||
-      value.contains('bike') ||
-      value.contains('bicycle') ||
-      value.contains('sepeda')) {
-    return _MultiOptimizeTransportMode.cycling;
-  }
-  if (value.contains('walk') ||
-      value.contains('foot') ||
-      value.contains('jalan')) {
-    return _MultiOptimizeTransportMode.walking;
-  }
-  return _MultiOptimizeTransportMode.transit;
-}
-
-String _computeReturnTime(
-    String departureTime, int transitMin, int visitMin, int idx) {
-  final parts = departureTime.split(':');
-  if (parts.length == 2) {
-    final startH = int.tryParse(parts[0]);
-    final startM = int.tryParse(parts[1]);
-    if (startH != null && startM != null) {
-      final totalMin =
-          (startH * 60 + startM + transitMin + visitMin + 45) % (24 * 60);
-      final hh = (totalMin ~/ 60).toString().padLeft(2, '0');
-      final mm = (totalMin % 60).toString().padLeft(2, '0');
-      return '$hh:$mm';
-    }
-  }
-  if (idx == 0) return '18:30';
-  if (idx == 1) return '19:50';
-  return '20:15';
-}
 
 class MultiDayOptimizeRoutesScreen extends StatefulWidget {
   final MultiDayTripDraft draft;
@@ -264,20 +197,15 @@ class _MultiDayOptimizeRoutesScreenState
   bool _isLoadingPlans = false;
   int _selectedPreviewDayIndex = 0;
 
-  String get _hotelShort {
-    final part = widget.draft.hotel.split(',').first.trim();
-    return part.isNotEmpty ? part : 'Thamrin Skyline Hotel';
-  }
+  String get _hotelShort =>
+      MultiDayFormatters.shortHotelName(widget.draft.hotel);
 
-  String get _cityShort {
-    final part = widget.draft.city.split(',').first.trim();
-    return part.isNotEmpty ? part : 'Jakarta';
-  }
+  String get _cityShort => MultiDayFormatters.shortCityName(widget.draft.city);
 
   bool get _isJakarta => SmartLoopService.isJakartaContext(city: _cityShort);
 
   _MultiTransportOptimizeConfig get _modeConfig =>
-      _kMultiModeConfigs[_resolveMultiTransportMode(widget.draft.transport)]!;
+      _kMultiModeConfigs[resolveMultiDayTransportKey(widget.draft.transport)]!;
 
   @override
   void initState() {
@@ -741,11 +669,7 @@ class _MultiDayOptimizeRoutesScreenState
                                     ),
                                   ),
                           )
-                        : _OsmLoopPreviewMap(
-                            hotel: widget.draft.hotel,
-                            city: _cityShort,
-                            dayPlan: activeDay,
-                          ),
+                        : _buildOsmPreviewMap(activeDay),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -808,14 +732,9 @@ class _MultiDayOptimizeRoutesScreenState
                   ),
                   alignment: Alignment.center,
                   child: cfg.useParkingMonogram
-                      ? const Text(
-                          'P',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: FuntaColors.primary,
-                            height: 1.0,
-                          ),
+                      ? const MultiDayParkingMonogram(
+                          size: 18,
+                          color: FuntaColors.primary,
                         )
                       : Icon(
                           cfg.chipIcon,
@@ -895,7 +814,7 @@ class _MultiDayOptimizeRoutesScreenState
     final isPreviewSelected = _selectedPreviewDayIndex == idx;
     final visitMin =
         dp.stops.fold<int>(0, (sum, stop) => sum + stop.durationMin);
-    final returnTime = _computeReturnTime(
+    final returnTime = MultiDayFormatters.computeReturnTime(
       widget.draft.departureTime,
       dp.transitMin,
       visitMin,
@@ -1089,7 +1008,8 @@ class _MultiDayOptimizeRoutesScreenState
               Expanded(
                 child: _metricTile(
                   label: cfg.travelMetricLabel,
-                  value: _fmtShortDur(dp.transitMin),
+                  value:
+                      MultiDayFormatters.formatDurationCompact(dp.transitMin),
                   valueColor: FuntaColors.onSurface,
                 ),
               ),
@@ -1097,7 +1017,7 @@ class _MultiDayOptimizeRoutesScreenState
               Expanded(
                 child: _metricTile(
                   label: 'Visit',
-                  value: _fmtDur(visitMin),
+                  value: MultiDayFormatters.formatDurationLong(visitMin),
                   valueColor: FuntaColors.onSurface,
                 ),
               ),
@@ -1245,190 +1165,47 @@ class _MultiDayOptimizeRoutesScreenState
           : FuntaColors.primary.withValues(alpha: 0.45),
     );
   }
-}
 
-class _OsmLoopPreviewMap extends StatefulWidget {
-  final String hotel;
-  final String city;
-  final ActiveTripDayPlan dayPlan;
-
-  const _OsmLoopPreviewMap({
-    required this.hotel,
-    required this.city,
-    required this.dayPlan,
-  });
-
-  @override
-  State<_OsmLoopPreviewMap> createState() => _OsmLoopPreviewMapState();
-}
-
-class _OsmLoopPreviewMapState extends State<_OsmLoopPreviewMap> {
-  final MapController _mapController = MapController();
-  bool _mapReady = false;
-
-  LatLng get _hotelPoint {
-    final c = SmartLoopService.resolveOriginCoords(widget.hotel, widget.city);
-    return LatLng(c.lat, c.lng);
-  }
-
-  List<LatLng> get _stopPoints => widget.dayPlan.stops.map((s) {
-        final c = SmartLoopService.resolveStopCoords(
-          s.id,
-          area: s.area,
-          city: widget.city,
-        );
-        return LatLng(c.lat, c.lng);
-      }).toList();
-
-  @override
-  void didUpdateWidget(covariant _OsmLoopPreviewMap oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.dayPlan.day != widget.dayPlan.day ||
-        oldWidget.dayPlan.stops.map((s) => s.id).join(',') !=
-            widget.dayPlan.stops.map((s) => s.id).join(',')) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _fitLoop();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _mapController.dispose();
-    super.dispose();
-  }
-
-  void _fitLoop() {
-    if (!_mapReady) return;
-    final pts = <LatLng>[_hotelPoint, ..._stopPoints];
-    try {
-      if (pts.length <= 1) {
-        _mapController.move(pts.first, 14.0);
-        return;
-      }
-      final bounds = LatLngBounds.fromPoints(pts);
-      final samePoint =
-          bounds.southWest.latitude == bounds.northEast.latitude &&
-              bounds.southWest.longitude == bounds.northEast.longitude;
-      if (samePoint) {
-        _mapController.move(pts.first, 14.0);
-        return;
-      }
-      _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: bounds,
-          padding: const EdgeInsets.all(26),
-          maxZoom: 15.0,
-        ),
+  Widget _buildOsmPreviewMap(ActiveTripDayPlan dayPlan) {
+    final hotelCoords = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      widget.draft.city,
+    );
+    final hotelPt = LatLng(hotelCoords.lat, hotelCoords.lng);
+    final stopPts = dayPlan.stops.map((s) {
+      final c = SmartLoopService.resolveStopCoords(
+        s.id,
+        area: s.area,
+        city: widget.draft.city,
       );
-    } catch (_) {}
-  }
+      return LatLng(c.lat, c.lng);
+    }).toList();
 
-  @override
-  Widget build(BuildContext context) {
-    final hotelPt = _hotelPoint;
-    final stops = _stopPoints;
     final loopPts = <LatLng>[
       hotelPt,
-      ...stops,
-      if (stops.isNotEmpty) hotelPt,
+      ...stopPts,
+      if (stopPts.isNotEmpty) hotelPt,
+    ];
+    final markers = <FuntaOsmStopMarker>[
+      for (int i = 0; i < dayPlan.stops.length; i++)
+        FuntaOsmStopMarker(
+          flatIndex: i,
+          dayNumber: dayPlan.day,
+          dayIndex: dayPlan.day - 1,
+          stopNumber: i + 1,
+          name: dayPlan.stops[i].name,
+          color: FuntaColors.primary,
+          point: stopPts[i],
+        ),
     ];
 
-    return Container(
-      color: const Color(0xFFEEF3F7),
-      child: FlutterMap(
-        mapController: _mapController,
-        options: MapOptions(
-          initialCenter: hotelPt,
-          initialZoom: 12.6,
-          minZoom: 5.0,
-          maxZoom: 18.0,
-          interactionOptions: const InteractionOptions(
-            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-          ),
-          onMapReady: () {
-            _mapReady = true;
-            _fitLoop();
-          },
-        ),
-        children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'id.funta.app',
-            maxZoom: 19,
-          ),
-          if (loopPts.length >= 2)
-            PolylineLayer(
-              polylines: [
-                Polyline(
-                  points: loopPts,
-                  color: Colors.white.withValues(alpha: 0.92),
-                  strokeWidth: 6.0,
-                  strokeCap: StrokeCap.round,
-                  strokeJoin: StrokeJoin.round,
-                ),
-                Polyline(
-                  points: loopPts,
-                  color: FuntaColors.primary.withValues(alpha: 0.88),
-                  strokeWidth: 3.4,
-                  strokeCap: StrokeCap.round,
-                  strokeJoin: StrokeJoin.round,
-                ),
-              ],
-            ),
-          MarkerLayer(
-            markers: [
-              for (int i = 0; i < stops.length; i++)
-                Marker(
-                  point: stops[i],
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: FuntaColors.primary,
-                      border: Border.all(color: Colors.white, width: 2.0),
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        height: 1.0,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              Marker(
-                point: hotelPt,
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: FuntaColors.onSurface,
-                    border: Border.all(color: Colors.white, width: 2.2),
-                  ),
-                  child: const Text(
-                    'H',
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.0,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return FuntaOsmLoopMap(
+      hotelPoint: hotelPt,
+      hotelLabel: _hotelShort,
+      loops: [FuntaOsmRouteLoop(color: FuntaColors.primary, points: loopPts)],
+      stopMarkers: markers,
+      fitPadding: const EdgeInsets.all(26),
+      fitKey: 'opt_${dayPlan.day}_${dayPlan.stops.map((s) => s.id).join(',')}',
     );
   }
 }

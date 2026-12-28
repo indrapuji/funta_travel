@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/destinations_data.dart';
 import '../repositories/destination_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
@@ -60,7 +61,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 90,
     hours: '08:00–16:00',
     fee: 'Rp 20.000',
-    cat: 'Heritage',
+    cat: 'Culture',
     area: 'Central Jakarta',
     img: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
     desc:
@@ -74,7 +75,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 60,
     hours: '04:00–22:00',
     fee: 'Free',
-    cat: 'Heritage',
+    cat: 'Culture',
     area: 'Central Jakarta',
     img: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
     desc:
@@ -88,7 +89,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 45,
     hours: '06:00–18:00',
     fee: 'Free',
-    cat: 'Heritage',
+    cat: 'Culture',
     area: 'Central Jakarta',
     img: 'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
     desc:
@@ -102,7 +103,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 120,
     hours: '10:00–22:00',
     fee: 'Free Entry',
-    cat: 'Markets',
+    cat: 'Shopping',
     area: 'Central Jakarta',
     img: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
     desc:
@@ -116,7 +117,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 120,
     hours: '08:00–21:00',
     fee: 'Rp 10.000',
-    cat: 'Heritage',
+    cat: 'Culture',
     area: 'North & West',
     img: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
     desc:
@@ -130,7 +131,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 90,
     hours: '09:00–21:00',
     fee: 'Free Entry',
-    cat: 'Markets',
+    cat: 'Food',
     area: 'North & West',
     img: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
     desc:
@@ -158,7 +159,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 150,
     hours: '06:00–22:00',
     fee: 'Rp 25.000',
-    cat: 'Parks',
+    cat: 'Family',
     area: 'North & West',
     img: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
     desc:
@@ -172,7 +173,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 150,
     hours: '06:00–18:00',
     fee: 'Rp 35.000',
-    cat: 'Culture',
+    cat: 'Family',
     area: 'South & East',
     img: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
     desc:
@@ -186,7 +187,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 120,
     hours: '07:00–16:00',
     fee: 'Rp 4.000',
-    cat: 'Parks',
+    cat: 'Family',
     area: 'South & East',
     img: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
     desc:
@@ -200,7 +201,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 90,
     hours: '06:00–22:00',
     fee: 'Free',
-    cat: 'Parks',
+    cat: 'Nature',
     area: 'South & East',
     img: 'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
     desc:
@@ -214,7 +215,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     durationMin: 90,
     hours: '10:00–22:00',
     fee: 'Free Entry',
-    cat: 'Markets',
+    cat: 'Nightlife',
     area: 'South & East',
     img: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
     desc:
@@ -351,11 +352,12 @@ class _SingleDayChooseDestinationsScreenState
   }
 
   List<_CategoryChipData> get _categoryChips {
-    final cats = <String>{for (final item in _catalog) item.cat}.toList()
-      ..sort();
     return [
-      _CategoryChipData(cat: 'All', label: 'All (${_catalog.length})'),
-      for (final c in cats) _CategoryChipData(cat: c, label: c),
+      for (final c in funtaDefaultCategories)
+        _CategoryChipData(
+          cat: c,
+          label: c == 'All' ? 'All (${_catalog.length})' : c,
+        ),
     ];
   }
 
@@ -386,8 +388,8 @@ class _SingleDayChooseDestinationsScreenState
   }
 
   int get _windowMin {
-    final startMins =
-        widget.draft.departureTime.hour * 60 + widget.draft.departureTime.minute;
+    final startMins = widget.draft.departureTime.hour * 60 +
+        widget.draft.departureTime.minute;
     final returnMins =
         widget.draft.returnTime.hour * 60 + widget.draft.returnTime.minute;
     return math.max(180, returnMins - startMins);
@@ -695,8 +697,8 @@ class _SingleDayChooseDestinationsScreenState
                       color: FuntaColors.surface.withValues(alpha: 0.95),
                       border: Border(
                         bottom: BorderSide(
-                          color:
-                              FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                          color: FuntaColors.outlineVariant
+                              .withValues(alpha: 0.25),
                         ),
                       ),
                     ),
@@ -898,8 +900,8 @@ class _SingleDayChooseDestinationsScreenState
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: _kInverseOnSurface
-                                      .withValues(alpha: 0.75),
+                                  color: _kInverseOnSurface.withValues(
+                                      alpha: 0.75),
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -1011,9 +1013,8 @@ class _SingleDayChooseDestinationsScreenState
           final chip = chips[index];
           final active = _activeCat == chip.cat;
           return Material(
-            color: active
-                ? FuntaColors.primary
-                : FuntaColors.surfaceContainerLow,
+            color:
+                active ? FuntaColors.primary : FuntaColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: () => setState(() => _activeCat = chip.cat),
@@ -1267,8 +1268,7 @@ class _SingleDayChooseDestinationsScreenState
           ),
           const SizedBox(width: 10),
           Material(
-            color:
-                isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
+            color: isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: () => _toggleSelection(item.id),

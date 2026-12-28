@@ -615,14 +615,6 @@ class SmartLoopService {
   }) {
     final key = id.trim().toLowerCase();
     if (key == 'return' || key == 'hotel') return 0;
-    final isScooter =
-        travelMode != null && normalizeTravelMode(travelMode) == 'two-wheeler';
-    if (isScooter) {
-      if (key == 'grand-indo' || key == 'dest_jkt_07' || key == 'dest_sby_06') {
-        return 5000;
-      }
-      return 3000;
-    }
     if (key == 'grand-indo' || key == 'dest_jkt_07' || key == 'dest_sby_06') {
       return 15000;
     }
@@ -963,11 +955,6 @@ class SmartLoopService {
   /// Maps free-text UI transport labels to API `travel_mode` strings.
   static String normalizeTravelMode(String raw) {
     final value = raw.trim().toLowerCase();
-    if (value.contains('motor') ||
-        value.contains('scooter') ||
-        value.contains('two')) {
-      return 'two-wheeler';
-    }
     if (value.contains('driv') ||
         value.contains('car') ||
         value.contains('mobil')) {
@@ -991,7 +978,6 @@ class SmartLoopService {
     return switch (normalizeTravelMode(travelMode)) {
       'walking' => 4.5,
       'cycling' => 14.0,
-      'two-wheeler' => 28.0,
       'driving' => 26.0,
       _ => 20.0,
     };

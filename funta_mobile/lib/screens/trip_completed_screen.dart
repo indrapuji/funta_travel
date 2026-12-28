@@ -1,255 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../data/multi_day_guide_catalog.dart';
+import '../models/multi_day_models.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
-
-const List<ActiveTripDayPlan> _kFallbackCompletedPlans = [
-  ActiveTripDayPlan(
-    day: 1,
-    theme: 'Heart of Jakarta',
-    distKm: 12.4,
-    transitMin: 32,
-    stops: [
-      ActiveTripStop(
-        id: 'monas',
-        name: 'Monas',
-        area: 'Central Jakarta',
-        durationMin: 120,
-        hours: '08:00 – 22:00',
-        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-        mapCoord: Offset(185, 132),
-      ),
-      ActiveTripStop(
-        id: 'istiqlal',
-        name: 'Istiqlal Mosque',
-        area: 'Central Jakarta',
-        durationMin: 90,
-        hours: '06:00 – 21:00',
-        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-        mapCoord: Offset(222, 118),
-      ),
-      ActiveTripStop(
-        id: 'grand-indo',
-        name: 'Grand Indonesia',
-        area: 'Thamrin',
-        durationMin: 150,
-        hours: '10:00 – 22:00',
-        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-        mapCoord: Offset(168, 220),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 2,
-    theme: 'Old Town & Waterfront',
-    distKm: 18.2,
-    transitMin: 47,
-    stops: [
-      ActiveTripStop(
-        id: 'kota-tua',
-        name: 'Kota Tua',
-        area: 'West Jakarta',
-        durationMin: 150,
-        hours: '08:00 – 20:00',
-        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-        mapCoord: Offset(118, 74),
-      ),
-      ActiveTripStop(
-        id: 'glodok',
-        name: 'Glodok Chinatown',
-        area: 'West Jakarta',
-        durationMin: 105,
-        hours: '07:00 – 19:00',
-        imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
-        mapCoord: Offset(135, 98),
-      ),
-      ActiveTripStop(
-        id: 'ancol',
-        name: 'Ancol Waterfront',
-        area: 'North Jakarta',
-        durationMin: 255,
-        hours: '06:00 – 21:00',
-        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-        mapCoord: Offset(235, 56),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 3,
-    theme: 'Culture & Modern Skyline',
-    distKm: 21.0,
-    transitMin: 55,
-    stops: [
-      ActiveTripStop(
-        id: 'tmii',
-        name: 'Taman Mini',
-        area: 'East Jakarta',
-        durationMin: 240,
-        hours: '08:00 – 17:00',
-        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-        mapCoord: Offset(288, 264),
-      ),
-      ActiveTripStop(
-        id: 'scbd',
-        name: 'SCBD & Senopati',
-        area: 'South Jakarta',
-        durationMin: 270,
-        hours: '10:00 – 23:00',
-        imageAsset: 'assets/images/dest_scbd_ashta_jakarta.jpg',
-        mapCoord: Offset(128, 262),
-      ),
-    ],
-  ),
-];
-
-const List<ActiveTripDayPlan> _kCustomFallbackCompletedPlans = [
-  ActiveTripDayPlan(
-    day: 1,
-    theme: 'Central & Heritage',
-    distKm: 14.2,
-    transitMin: 44,
-    stops: [
-      ActiveTripStop(
-        id: 'monas',
-        name: 'Monas',
-        area: 'Central Jakarta',
-        durationMin: 90,
-        hours: '08:00–16:00',
-        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-        mapCoord: Offset(188, 182),
-      ),
-      ActiveTripStop(
-        id: 'istiqlal',
-        name: 'Istiqlal Mosque',
-        area: 'Central Jakarta',
-        durationMin: 60,
-        hours: '04:00–22:00',
-        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-        mapCoord: Offset(215, 162),
-      ),
-      ActiveTripStop(
-        id: 'cathedral',
-        name: 'Jakarta Cathedral',
-        area: 'Pasar Baru',
-        durationMin: 45,
-        hours: '06:00–18:00',
-        imageAsset:
-            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
-        mapCoord: Offset(228, 178),
-      ),
-      ActiveTripStop(
-        id: 'grand-indo',
-        name: 'Grand Indonesia',
-        area: 'Thamrin',
-        durationMin: 120,
-        hours: '10:00–22:00',
-        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-        mapCoord: Offset(172, 262),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 2,
-    theme: 'Old Town & North Coast',
-    distKm: 24.6,
-    transitMin: 64,
-    stops: [
-      ActiveTripStop(
-        id: 'kota-tua',
-        name: 'Kota Tua',
-        area: 'West Jakarta',
-        durationMin: 120,
-        hours: '08:00–21:00',
-        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-        mapCoord: Offset(158, 108),
-      ),
-      ActiveTripStop(
-        id: 'glodok',
-        name: 'Glodok Chinatown',
-        area: 'West Jakarta',
-        durationMin: 90,
-        hours: '09:00–21:00',
-        imageAsset:
-            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
-        mapCoord: Offset(164, 138),
-      ),
-      ActiveTripStop(
-        id: 'museum-macan',
-        name: 'Museum MACAN',
-        area: 'West Jakarta',
-        durationMin: 90,
-        hours: '10:00–18:00',
-        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
-        mapCoord: Offset(82, 218),
-      ),
-      ActiveTripStop(
-        id: 'ancol',
-        name: 'Ancol Dreamland',
-        area: 'North Jakarta',
-        durationMin: 150,
-        hours: '06:00–22:00',
-        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-        mapCoord: Offset(235, 82),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 3,
-    theme: 'South & Culture',
-    distKm: 32.8,
-    transitMin: 78,
-    stops: [
-      ActiveTripStop(
-        id: 'taman-mini',
-        name: 'Taman Mini',
-        area: 'East Jakarta',
-        durationMin: 150,
-        hours: '06:00–18:00',
-        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-        mapCoord: Offset(305, 385),
-      ),
-      ActiveTripStop(
-        id: 'ragunan',
-        name: 'Ragunan Zoo & Park',
-        area: 'South Jakarta',
-        durationMin: 120,
-        hours: '07:00–16:00',
-        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-        mapCoord: Offset(195, 425),
-      ),
-      ActiveTripStop(
-        id: 'gbk-senayan',
-        name: 'Senayan & GBK Park',
-        area: 'Senayan',
-        durationMin: 90,
-        hours: '06:00–22:00',
-        imageAsset:
-            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
-        mapCoord: Offset(145, 312),
-      ),
-      ActiveTripStop(
-        id: 'pik-cove',
-        name: 'PIK Avenue & Cove',
-        area: 'North Coast',
-        durationMin: 90,
-        hours: '10:00–22:00',
-        imageAsset:
-            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
-        mapCoord: Offset(75, 74),
-      ),
-    ],
-  ),
-];
-
-enum _CompletedTransportKey {
-  transit,
-  driving,
-  walking,
-  cycling,
-}
+import '../utils/multi_day_formatters.dart';
+import '../widgets/multi_day/multi_day_shared_widgets.dart';
 
 class _CompletedTransportMeta {
-  final _CompletedTransportKey key;
+  final FuntaTransportKey key;
   final String shortLabel;
   final String recapLabel;
   final String heroBadge;
@@ -270,10 +30,10 @@ class _CompletedTransportMeta {
   });
 }
 
-const Map<_CompletedTransportKey, _CompletedTransportMeta>
+const Map<FuntaTransportKey, _CompletedTransportMeta>
     _kCompletedTransportMeta = {
-  _CompletedTransportKey.transit: _CompletedTransportMeta(
-    key: _CompletedTransportKey.transit,
+  FuntaTransportKey.transit: _CompletedTransportMeta(
+    key: FuntaTransportKey.transit,
     shortLabel: 'Transit',
     recapLabel: 'Transit Recap',
     heroBadge: 'Transit Loop Complete',
@@ -286,8 +46,8 @@ const Map<_CompletedTransportKey, _CompletedTransportMeta>
       'Great Food Stops',
     ],
   ),
-  _CompletedTransportKey.driving: _CompletedTransportMeta(
-    key: _CompletedTransportKey.driving,
+  FuntaTransportKey.driving: _CompletedTransportMeta(
+    key: FuntaTransportKey.driving,
     shortLabel: 'Drive',
     recapLabel: 'Driving Recap',
     heroBadge: 'Drive Loop Complete',
@@ -301,8 +61,8 @@ const Map<_CompletedTransportKey, _CompletedTransportMeta>
       'Great Food Stops',
     ],
   ),
-  _CompletedTransportKey.walking: _CompletedTransportMeta(
-    key: _CompletedTransportKey.walking,
+  FuntaTransportKey.walking: _CompletedTransportMeta(
+    key: FuntaTransportKey.walking,
     shortLabel: 'Walking',
     recapLabel: 'Walking Recap',
     heroBadge: 'Walking Loop Complete',
@@ -315,8 +75,8 @@ const Map<_CompletedTransportKey, _CompletedTransportMeta>
       'Great Food Stops',
     ],
   ),
-  _CompletedTransportKey.cycling: _CompletedTransportMeta(
-    key: _CompletedTransportKey.cycling,
+  FuntaTransportKey.cycling: _CompletedTransportMeta(
+    key: FuntaTransportKey.cycling,
     shortLabel: 'Cycling',
     recapLabel: 'Cycling Recap',
     heroBadge: 'Cycling Loop Complete',
@@ -330,53 +90,6 @@ const Map<_CompletedTransportKey, _CompletedTransportMeta>
     ],
   ),
 };
-
-_CompletedTransportKey _resolveCompletedTransport(String mode) {
-  final m = mode.trim().toLowerCase();
-  if (m.contains('walk') || m.contains('foot')) {
-    return _CompletedTransportKey.walking;
-  }
-  if (m.contains('cycl') || m.contains('bicycle') || m.contains('bike')) {
-    return _CompletedTransportKey.cycling;
-  }
-  if (m.contains('driv') ||
-      m.contains('car') ||
-      m.contains('rental') ||
-      m.contains('ride') ||
-      m.contains('taxi') ||
-      m.contains('grab') ||
-      m.contains('gojek')) {
-    return _CompletedTransportKey.driving;
-  }
-  return _CompletedTransportKey.transit;
-}
-
-String _formatCommas(int number) {
-  final digits = number.toString();
-  final buffer = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
-    buffer.write(digits[i]);
-  }
-  return buffer.toString();
-}
-
-String _formatDotsRupiah(int amount) {
-  final digits = amount.toString();
-  final buffer = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
-    buffer.write(digits[i]);
-  }
-  return 'Rp $buffer';
-}
-
-String _formatMinutesShort(int totalMin) {
-  final h = totalMin ~/ 60;
-  final m = totalMin % 60;
-  if (h == 0) return '${m}m';
-  return m == 0 ? '${h}h' : '${h}h ${m}m';
-}
 
 class TripCompletedScreen extends StatefulWidget {
   final String tripName;
@@ -427,8 +140,8 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
       (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
           ? widget.dayPlans!
           : (widget.isCustomTrip
-              ? _kCustomFallbackCompletedPlans
-              : _kFallbackCompletedPlans);
+              ? kMultiDayCuratedFallbackPlans
+              : kMultiDayClassicFallbackPlans);
 
   int get _totalStops => _plans.fold<int>(0, (acc, p) => acc + p.stops.length);
 
@@ -456,24 +169,44 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
   }
 
   _CompletedTransportMeta get _transportMeta =>
-      _kCompletedTransportMeta[_resolveCompletedTransport(widget.transport)]!;
+      _kCompletedTransportMeta[resolveMultiDayTransportKey(widget.transport)]!;
+
+  String get _inferredCity => SmartLoopService.inferCityFromContext(
+        hotel: widget.hotel,
+        tripName: widget.tripName,
+        stopIds: _plans.expand((p) => p.stops.map((s) => s.id)).toList(),
+      );
+
+  int _computeTotalParkingFeeIdr() {
+    final city = _inferredCity;
+    int total = 0;
+    for (final plan in _plans) {
+      for (final stop in plan.stops) {
+        total += resolveMultiDayParkingFeeIdr(
+          stop.id,
+          city: city,
+          travelMode: widget.transport,
+        );
+      }
+    }
+    return total;
+  }
 
   String _highlightStatValue(_CompletedTransportMeta modeMeta) {
     final isDefaultJakarta3Day =
         _plans.length == 3 && (_totalDistance - 71.6).abs() < 0.2;
     return switch (modeMeta.key) {
-      _CompletedTransportKey.driving => isDefaultJakarta3Day
-          ? 'Rp 45.000'
-          : _formatDotsRupiah(_plans.length * 15000),
-      _CompletedTransportKey.cycling => isDefaultJakarta3Day
+      FuntaTransportKey.driving =>
+        MultiDayFormatters.formatRupiah(_computeTotalParkingFeeIdr()),
+      FuntaTransportKey.cycling => isDefaultJakarta3Day
           ? '1,420 kcal'
-          : '${_formatCommas((_totalDistance * 19.83).round())} kcal',
-      _CompletedTransportKey.walking => isDefaultJakarta3Day
+          : '${MultiDayFormatters.formatWithCommas((_totalDistance * 19.83).round())} kcal',
+      FuntaTransportKey.walking => isDefaultJakarta3Day
           ? '28,400'
-          : _formatCommas((_totalDistance * 396.65).round()),
-      _CompletedTransportKey.transit => isDefaultJakarta3Day
+          : MultiDayFormatters.formatWithCommas((_totalDistance * 396.65).round()),
+      FuntaTransportKey.transit => isDefaultJakarta3Day
           ? '1h 52m'
-          : _formatMinutesShort(_plans.length * 37),
+          : MultiDayFormatters.formatDurationCompact(_plans.length * 37),
     };
   }
 
@@ -1023,15 +756,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (useParkingMonogram)
-            Text(
-              'P',
-              style: TextStyle(
-                fontSize: 19,
-                height: 20 / 19,
-                fontWeight: FontWeight.w900,
-                color: iconColor,
-              ),
-            )
+            MultiDayParkingMonogram(size: 19, color: iconColor)
           else
             Icon(icon, size: 20, color: iconColor),
           const SizedBox(height: 6),

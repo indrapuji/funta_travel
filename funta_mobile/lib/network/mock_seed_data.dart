@@ -638,7 +638,7 @@ class MockSeedData {
           'plan_mode': 'picked',
           'is_custom': false,
           'hotel': 'Sanur Breeze Resort, Denpasar',
-          'transport': 'Scooter',
+          'transport': 'Driving',
           'stops_count': 6,
           'distance_km': 28.4,
           'estimated_cost_idr': 195000,

@@ -370,7 +370,7 @@ class FuntaDestinationItem {
     final rawTags =
         ((json['tags'] as List?) ?? const []).map((e) => e.toString()).toList();
 
-    final categoryText = (json['category'] as String?) ?? 'Culture & Landmark';
+    final categoryText = (json['category'] as String?) ?? 'Culture';
     final locationText = (json['location'] as String?) ??
         _inferLocation((json['address'] as String?) ?? '', fallbackLocation);
 

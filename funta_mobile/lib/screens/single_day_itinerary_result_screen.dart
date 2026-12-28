@@ -363,8 +363,6 @@ _ItineraryTransportKey _resolveItineraryTransport(String mode) {
   }
   if (m.contains('driv') ||
       RegExp(r'\bcar\b').hasMatch(m) ||
-      m.contains('scooter') ||
-      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('mobil') ||
       m.contains('taxi') ||
@@ -1041,9 +1039,8 @@ class _SingleDayItineraryResultScreenState
           toName: s.name,
         );
         transit += _parseIdrAmount(guide.price);
-      } else if (travelMode == 'driving' || travelMode == 'two-wheeler') {
-        transit += (travelMode == 'driving' &&
-                SmartLoopService.isJakartaContext(city: city) &&
+      } else if (travelMode == 'driving') {
+        transit += (SmartLoopService.isJakartaContext(city: city) &&
                 _kDrivingLegGuides.containsKey(s.id))
             ? _kDrivingLegGuides[s.id]!.priceAmount
             : SmartLoopService.parkingFeeIdrForStop(
