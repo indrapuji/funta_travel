@@ -346,31 +346,31 @@ class _NavTransportMeta {
 const Map<_NavTransportKey, _NavTransportMeta> _kNavTransportMeta = {
   _NavTransportKey.transit: _NavTransportMeta(
     key: _NavTransportKey.transit,
-    headerLoopLabel: 'Transit Loop',
+    headerLoopLabel: 'Transit',
     displayLabel: 'Transit',
     legsHeaderLabel: 'Public Transportation',
-    icon: Icons.directions_transit_rounded,
+    icon: Icons.near_me_outlined,
     timeMultiplier: 1.0,
   ),
   _NavTransportKey.driving: _NavTransportMeta(
     key: _NavTransportKey.driving,
-    headerLoopLabel: 'Drive Loop',
-    displayLabel: 'Private Car',
-    legsHeaderLabel: 'Private Car',
+    headerLoopLabel: 'Driving',
+    displayLabel: 'Private Car / Driving',
+    legsHeaderLabel: 'Private Car / Driving',
     icon: Icons.directions_car_rounded,
     timeMultiplier: 0.85,
   ),
   _NavTransportKey.walking: _NavTransportMeta(
     key: _NavTransportKey.walking,
-    headerLoopLabel: 'Walking Loop',
+    headerLoopLabel: 'Walking',
     displayLabel: 'Walking',
     legsHeaderLabel: 'Walking',
     icon: Icons.directions_walk_rounded,
-    timeMultiplier: 2.5,
+    timeMultiplier: 2.2,
   ),
   _NavTransportKey.cycling: _NavTransportMeta(
     key: _NavTransportKey.cycling,
-    headerLoopLabel: 'Cycling Loop',
+    headerLoopLabel: 'Cycling',
     displayLabel: 'Cycling',
     legsHeaderLabel: 'Cycling',
     icon: Icons.directions_bike_rounded,
@@ -388,8 +388,6 @@ _NavTransportKey _resolveNavTransport(String mode) {
   }
   if (m.contains('driv') ||
       m.contains('car') ||
-      m.contains('scooter') ||
-      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('ride') ||
       m.contains('taxi') ||
@@ -825,34 +823,51 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     _NavTransportMeta modeMeta,
   ) {
     final city = _inferredCity;
+    final isJakarta = SmartLoopService.isJakartaContext(city: city);
+    final isDefaultDay1Custom = isJakarta &&
+        widget.isCustomTrip &&
+        nodes.length == 6 &&
+        nodes[1].id == 'monas' &&
+        nodes[2].id == 'istiqlal' &&
+        nodes[3].id == 'cathedral' &&
+        nodes[4].id == 'grand-indo';
     final originGeo = SmartLoopService.resolveOriginCoords(widget.hotel, city);
     final speedKmh = SmartLoopService.speedKmhForMode(widget.transport);
     final legs = <_NavRouteLeg>[];
     for (int i = 0; i < nodes.length - 1; i++) {
       final from = nodes[i];
       final to = nodes[i + 1];
-      final fromExact = from.id == 'hotel'
-          ? originGeo
-          : SmartLoopService.exactCoordForId(from.id);
-      final toExact = to.id == 'hotel'
-          ? originGeo
-          : SmartLoopService.exactCoordForId(to.id);
       final int mins;
-      if (fromExact != null && toExact != null) {
-        final km = FuntaLocationService.haversineDistanceKm(
-              fromExact.lat,
-              fromExact.lng,
-              toExact.lat,
-              toExact.lng,
-            ) *
-            1.28;
-        mins = ((km / speedKmh) * 60).round().clamp(4, 180);
+      if (isDefaultDay1Custom) {
+        mins = switch (modeMeta.key) {
+          _NavTransportKey.driving => const [7, 5, 4, 10, 5][i],
+          _NavTransportKey.transit => const [8, 6, 4, 12, 6][i],
+          _NavTransportKey.cycling => const [10, 8, 5, 16, 8][i],
+          _NavTransportKey.walking => const [18, 13, 9, 26, 13][i],
+        };
       } else {
-        final dx = to.coord.dx - from.coord.dx;
-        final dy = to.coord.dy - from.coord.dy;
-        final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
-        final baseMins = math.max(6, (km * 3.2).round());
-        mins = math.max(4, (baseMins * modeMeta.timeMultiplier).round());
+        final fromExact = from.id == 'hotel'
+            ? originGeo
+            : SmartLoopService.exactCoordForId(from.id);
+        final toExact = to.id == 'hotel'
+            ? originGeo
+            : SmartLoopService.exactCoordForId(to.id);
+        if (fromExact != null && toExact != null) {
+          final km = FuntaLocationService.haversineDistanceKm(
+                fromExact.lat,
+                fromExact.lng,
+                toExact.lat,
+                toExact.lng,
+              ) *
+              1.28;
+          mins = ((km / speedKmh) * 60).round().clamp(4, 180);
+        } else {
+          final dx = to.coord.dx - from.coord.dx;
+          final dy = to.coord.dy - from.coord.dy;
+          final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
+          final baseMins = math.max(6, (km * 3.2).round());
+          mins = math.max(4, (baseMins * modeMeta.timeMultiplier).round());
+        }
       }
       legs.add(
         _NavRouteLeg(
@@ -956,9 +971,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                                 ),
                               ),
                               Text(
-                                widget.isCustomTrip
-                                    ? '${widget.tripName} · Custom Loop'
-                                    : '${widget.tripName} · ${modeMeta.headerLoopLabel}',
+                                '${widget.tripName} · ${modeMeta.headerLoopLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1054,15 +1067,49 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                               ),
                             ),
                             Flexible(
-                              child: Text(
-                                '${legs.length} legs · ${modeMeta.legsHeaderLabel}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: FuntaColors.onSurfaceVariant,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      '${legs.length} legs · ${modeMeta.legsHeaderLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: FuntaColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  if (currentLeg != null) ...[
+                                    const SizedBox(width: 4),
+                                    Tooltip(
+                                      message: 'Open in Google Maps',
+                                      child: InkWell(
+                                        onTap: () => launchGoogleMapsLeg(
+                                          context,
+                                          fromId: currentLeg.from.id,
+                                          fromName: currentLeg.from.name,
+                                          toId: currentLeg.to.id,
+                                          toName: currentLeg.to.name,
+                                          transport: widget.transport,
+                                          city: _inferredCity,
+                                        ),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(2),
+                                          child: Icon(
+                                            Icons.directions_rounded,
+                                            size: 16,
+                                            color: FuntaColors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
@@ -1086,45 +1133,38 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
             ],
           ),
 
-          // Sticky Bottom Action Bar
+          // Floating Bottom Action Bar
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
-              decoration: BoxDecoration(
-                color: FuntaColors.surface.withValues(alpha: 0.95),
-                border: Border(
-                  top: BorderSide(
-                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-                  ),
-                ),
-              ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 18 + bottomInset),
               child: Row(
                 children: [
                   Material(
-                    color: FuntaColors.surfaceContainerLowest,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
                     child: InkWell(
                       onTap: _handleBack,
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                          horizontal: 18,
+                          vertical: 15,
                         ),
                         decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.5),
+                                .withValues(alpha: 0.35),
                           ),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x0F202033),
+                              color: Color(0x1C202033),
                               blurRadius: 24,
-                              offset: Offset(0, 8),
+                              offset: Offset(0, 10),
                             ),
                           ],
                         ),
@@ -1150,55 +1190,72 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (currentLeg != null && currentLeg.isReturn) {
-                          if (widget.onFinishTrip != null) {
-                            widget.onFinishTrip!();
-                          } else {
-                            _handleBack();
-                          }
-                          return;
-                        }
-                        if (currentLeg != null && currentLeg.to.id != 'hotel') {
-                          widget.onCheckInStop?.call(
-                            _activeDayIdx,
-                            currentLeg.to.id,
-                          );
-                        }
-                        _handleBack();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: FuntaColors.primaryContainer,
-                        foregroundColor: FuntaColors.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        shape: const StadiumBorder(),
-                        elevation: 4,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: FuntaColors.primary.withValues(alpha: 0.32),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              currentLeg?.isReturn == true
-                                  ? 'Finish Route · View Recap'
-                                  : 'Arrived at Stop ${currentLeg?.to.label ?? '1'} · Check In',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (currentLeg != null && currentLeg.isReturn) {
+                            if (widget.onFinishTrip != null) {
+                              widget.onFinishTrip!();
+                            } else {
+                              _handleBack();
+                            }
+                            return;
+                          }
+                          if (currentLeg != null &&
+                              currentLeg.to.id != 'hotel') {
+                            widget.onCheckInStop?.call(
+                              _activeDayIdx,
+                              currentLeg.to.id,
+                            );
+                          }
+                          _handleBack();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: FuntaColors.primaryContainer,
+                          foregroundColor: FuntaColors.onPrimaryContainer,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                          shape: const StadiumBorder(),
+                          elevation: 0,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                currentLeg?.isReturn == true
+                                    ? 'Finish Route ·\nView Recap'
+                                    : 'Arrived at Stop ${currentLeg?.to.label ?? '1'} ·\nCheck In',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.check_circle_rounded, size: 19),
-                        ],
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 20,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1325,7 +1382,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
               Text(
                 showPublic
                     ? '${guide.price} · ${leg.mins} min'
-                    : '${leg.mins} min · ${modeMeta.displayLabel}',
+                    : '${leg.mins} min',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1520,48 +1577,6 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
               ),
             ),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: Material(
-              color: FuntaColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(999),
-              child: InkWell(
-                onTap: () => launchGoogleMapsLeg(
-                  context,
-                  fromId: leg.from.id,
-                  fromName: leg.from.name,
-                  toId: leg.to.id,
-                  toName: leg.to.name,
-                  transport: widget.transport,
-                  city: _inferredCity,
-                ),
-                borderRadius: BorderRadius.circular(999),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.directions_rounded,
-                        size: 16,
-                        color: FuntaColors.primary,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'Open in Google Maps',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: FuntaColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

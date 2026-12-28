@@ -1,155 +1,220 @@
-import 'dart:ui' show PathMetric;
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import '../repositories/funta_api_repository.dart';
+import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
 import 'multi_day_itinerary_result_screen.dart';
 
-const List<ActiveTripDayPlan> _kDefaultOptimizedPlans = [
-  ActiveTripDayPlan(
-    day: 1,
-    theme: 'Central & Heritage',
-    distKm: 14.2,
-    transitMin: 44,
-    stops: [
-      ActiveTripStop(
-        id: 'monas',
-        name: 'Monas (National Monument)',
-        area: 'Central Jakarta',
-        durationMin: 90,
-        hours: '08:00–16:00',
-        imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-        mapCoord: Offset(185, 215),
-      ),
-      ActiveTripStop(
-        id: 'istiqlal',
-        name: 'Istiqlal Mosque',
-        area: 'Central Jakarta',
-        durationMin: 60,
-        hours: '04:00–22:00',
-        imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-        mapCoord: Offset(192, 198),
-      ),
-      ActiveTripStop(
-        id: 'cathedral',
-        name: 'Jakarta Cathedral',
-        area: 'Central Jakarta',
-        durationMin: 45,
-        hours: '06:00–18:00',
-        imageAsset:
-            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
-        mapCoord: Offset(202, 202),
-      ),
-      ActiveTripStop(
-        id: 'grand-indo',
-        name: 'Grand Indonesia',
-        area: 'Central Jakarta',
-        durationMin: 120,
-        hours: '10:00–22:00',
-        imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-        mapCoord: Offset(182, 245),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 2,
-    theme: 'Old Town & North Coast',
-    distKm: 24.6,
-    transitMin: 64,
-    stops: [
-      ActiveTripStop(
-        id: 'kota-tua',
-        name: 'Kota Tua (Old Town)',
-        area: 'North & West',
-        durationMin: 120,
-        hours: '08:00–21:00',
-        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-        mapCoord: Offset(162, 145),
-      ),
-      ActiveTripStop(
-        id: 'glodok',
-        name: 'Glodok Chinatown',
-        area: 'North & West',
-        durationMin: 90,
-        hours: '09:00–21:00',
-        imageAsset:
-            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
-        mapCoord: Offset(160, 166),
-      ),
-      ActiveTripStop(
-        id: 'museum-macan',
-        name: 'Museum MACAN',
-        area: 'North & West',
-        durationMin: 90,
-        hours: '10:00–18:00',
-        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
-        mapCoord: Offset(115, 235),
-      ),
-      ActiveTripStop(
-        id: 'ancol',
-        name: 'Ancol Dreamland',
-        area: 'North & West',
-        durationMin: 150,
-        hours: '06:00–22:00',
-        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-        mapCoord: Offset(205, 110),
-      ),
-    ],
-  ),
-  ActiveTripDayPlan(
-    day: 3,
-    theme: 'South & Culture',
-    distKm: 32.8,
-    transitMin: 78,
-    stops: [
-      ActiveTripStop(
-        id: 'taman-mini',
-        name: 'Taman Mini Indonesia',
-        area: 'South & East',
-        durationMin: 150,
-        hours: '06:00–18:00',
-        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-        mapCoord: Offset(280, 332),
-      ),
-      ActiveTripStop(
-        id: 'ragunan',
-        name: 'Ragunan Zoo & Park',
-        area: 'South & East',
-        durationMin: 120,
-        hours: '07:00–16:00',
-        imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-        mapCoord: Offset(190, 368),
-      ),
-      ActiveTripStop(
-        id: 'gbk-senayan',
-        name: 'Senayan & GBK Park',
-        area: 'South & East',
-        durationMin: 90,
-        hours: '06:00–22:00',
-        imageAsset:
-            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
-        mapCoord: Offset(162, 278),
-      ),
-      ActiveTripStop(
-        id: 'pik-cove',
-        name: 'PIK Avenue & Cove',
-        area: 'South & East',
-        durationMin: 90,
-        hours: '10:00–22:00',
-        imageAsset:
-            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
-        mapCoord: Offset(105, 105),
-      ),
-    ],
-  ),
-];
-
 String _fmtDur(int min) {
   final h = min ~/ 60;
   final m = min % 60;
+  if (h == 0) return '${m}m';
   return m > 0 ? '${h}h ${m}m' : '${h}h 00m';
+}
+
+String _fmtShortDur(int min) {
+  final h = min ~/ 60;
+  final m = min % 60;
+  if (h == 0) return '${m}m';
+  return m > 0 ? '${h}h ${m}m' : '${h}h';
+}
+
+String _formatWithCommas(int value) {
+  final s = value.toString();
+  final buf = StringBuffer();
+  for (int i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) {
+      buf.write(',');
+    }
+    buf.write(s[i]);
+  }
+  return buf.toString();
+}
+
+enum _MultiOptimizeTransportMode { transit, cycling, walking, driving }
+
+class _MultiTransportOptimizeConfig {
+  final _MultiOptimizeTransportMode mode;
+  final String headerSuffix;
+  final String chipLabel;
+  final IconData chipIcon;
+  final String loopLabel;
+  final String optimizeButtonLabel;
+  final String optimizedButtonLabel;
+  final String travelMetricLabel;
+  final String insightTitle;
+  final bool useParkingMonogram;
+
+  const _MultiTransportOptimizeConfig({
+    required this.mode,
+    required this.headerSuffix,
+    required this.chipLabel,
+    required this.chipIcon,
+    required this.loopLabel,
+    required this.optimizeButtonLabel,
+    required this.optimizedButtonLabel,
+    required this.travelMetricLabel,
+    required this.insightTitle,
+    this.useParkingMonogram = false,
+  });
+
+  String loopLabelFor(String cityShort, bool isJakarta) {
+    if (mode != _MultiOptimizeTransportMode.transit || isJakarta) {
+      return loopLabel;
+    }
+    final c = cityShort.toLowerCase();
+    if (c.contains('yogyakarta') || c.contains('jogja')) {
+      return 'TransJogja Loop';
+    }
+    if (c.contains('bandung')) return 'Trans Metro Bandung';
+    if (c.contains('surabaya')) return 'Suroboyo Bus Loop';
+    if (c.contains('denpasar') || c.contains('bali')) {
+      return 'Trans Metro Dewata';
+    }
+    return '$cityShort Transit Loop';
+  }
+
+  String insightTitleFor(String cityShort, bool isJakarta) {
+    if (mode != _MultiOptimizeTransportMode.transit || isJakarta) {
+      return insightTitle;
+    }
+    final c = cityShort.toLowerCase();
+    if (c.contains('yogyakarta') || c.contains('jogja')) {
+      return 'TransJogja & KRL Connections';
+    }
+    if (c.contains('bandung')) return 'Trans Metro Bandung Links';
+    if (c.contains('surabaya')) return 'Suroboyo Bus Connections';
+    if (c.contains('denpasar') || c.contains('bali')) {
+      return 'Trans Metro Dewata Links';
+    }
+    return '$cityShort Transit Connections';
+  }
+
+  String insightDescription({
+    required List<ActiveTripDayPlan> plans,
+    required bool isJakarta,
+    required String cityShort,
+  }) {
+    final dayCount = plans.isEmpty ? 1 : plans.length;
+    final avgStops = plans.isEmpty
+        ? 4
+        : (plans.fold<int>(0, (s, p) => s + p.stops.length) / dayCount)
+            .round()
+            .clamp(1, 20);
+    switch (mode) {
+      case _MultiOptimizeTransportMode.transit:
+        final farePerDay = isJakarta
+            ? (avgStops * 3.5).round().clamp(7, 999)
+            : (avgStops * 5).clamp(5, 999);
+        return isJakarta
+            ? 'Direct Bundaran HI MRT & Koridor 1 busway links • Est. Rp ${farePerDay}k/day transit fare • Zero parking hassle'
+            : 'Connected $cityShort transit & shuttle corridors across $dayCount day${dayCount == 1 ? '' : 's'} • Est. Rp ${farePerDay}k/day fare • Zero parking hassle';
+      case _MultiOptimizeTransportMode.cycling:
+        return isJakarta
+            ? 'Uses Sudirman–Thamrin protected bike lanes • Flat elevation • Secure bike racks at all stops'
+            : 'Prioritizes calm $cityShort bike lanes • Flat elevation • Secure bike racks at all stops';
+      case _MultiOptimizeTransportMode.walking:
+        var minDist = double.infinity;
+        var maxDist = 0.0;
+        for (final p in plans) {
+          if (p.distKm < minDist) minDist = p.distKm;
+          if (p.distKm > maxDist) maxDist = p.distKm;
+        }
+        if (!minDist.isFinite || maxDist <= 0) {
+          minDist = 8.6;
+          maxDist = 10.5;
+        }
+        final minSteps =
+            (((minDist * 1200) / 500).round() * 500).clamp(1000, 99000);
+        final maxSteps = (((maxDist * 1100) / 500).round() * 500)
+            .clamp(minSteps + 1000, 99000);
+        final rangeText = minSteps == maxSteps
+            ? '~${_formatWithCommas(minSteps)} steps/day'
+            : '~${_formatWithCommas(minSteps)}–${_formatWithCommas(maxSteps)} steps/day';
+        return isJakarta
+            ? 'Connects shaded sidewalks & Thamrin skybridges • $rangeText • Zero transport fare'
+            : 'Connects shaded $cityShort sidewalks & pedestrian crossings • $rangeText • Zero transport fare';
+      case _MultiOptimizeTransportMode.driving:
+        final parkPerDay = isJakarta ? avgStops * 10 : avgStops * 5;
+        return isJakarta
+            ? 'Valet & basement parking at stops • Avoids Sudirman–Thamrin odd-even windows • Est. Rp ${parkPerDay}k/day parking'
+            : 'Parking spots mapped at all stops • Avoids peak $cityShort congestion windows • Est. Rp ${parkPerDay}k/day parking';
+    }
+  }
+}
+
+const Map<_MultiOptimizeTransportMode, _MultiTransportOptimizeConfig>
+    _kMultiModeConfigs = {
+  _MultiOptimizeTransportMode.transit: _MultiTransportOptimizeConfig(
+    mode: _MultiOptimizeTransportMode.transit,
+    headerSuffix: 'Transit',
+    chipLabel: 'Transit',
+    chipIcon: Icons.directions_transit_rounded,
+    loopLabel: 'MRT & TransJakarta Loop',
+    optimizeButtonLabel: 'Optimize Transit Routes',
+    optimizedButtonLabel: 'Transit Routes Optimized!',
+    travelMetricLabel: 'Transit',
+    insightTitle: 'MRT & TransJakarta Connections',
+  ),
+  _MultiOptimizeTransportMode.cycling: _MultiTransportOptimizeConfig(
+    mode: _MultiOptimizeTransportMode.cycling,
+    headerSuffix: 'Cycling',
+    chipLabel: 'Cycling',
+    chipIcon: Icons.directions_bike_rounded,
+    loopLabel: 'Bike-Lane Loop',
+    optimizeButtonLabel: 'Optimize Cycling Routes',
+    optimizedButtonLabel: 'Cycling Routes Optimized!',
+    travelMetricLabel: 'Ride',
+    insightTitle: 'Protected Bike Lanes & Racks',
+  ),
+  _MultiOptimizeTransportMode.walking: _MultiTransportOptimizeConfig(
+    mode: _MultiOptimizeTransportMode.walking,
+    headerSuffix: 'Walking',
+    chipLabel: 'Walking',
+    chipIcon: Icons.directions_walk_rounded,
+    loopLabel: 'Shaded Walk Loop',
+    optimizeButtonLabel: 'Optimize Walking Routes',
+    optimizedButtonLabel: 'Walking Routes Optimized!',
+    travelMetricLabel: 'Walk',
+    insightTitle: 'Pedestrian Skybridges & Shade',
+  ),
+  _MultiOptimizeTransportMode.driving: _MultiTransportOptimizeConfig(
+    mode: _MultiOptimizeTransportMode.driving,
+    headerSuffix: 'Drive',
+    chipLabel: 'Drive',
+    chipIcon: Icons.directions_car_rounded,
+    loopLabel: 'Traffic-Aware Loop',
+    optimizeButtonLabel: 'Optimize Driving Routes',
+    optimizedButtonLabel: 'Driving Routes Optimized!',
+    travelMetricLabel: 'Drive',
+    insightTitle: 'Parking & Traffic Routing',
+    useParkingMonogram: true,
+  ),
+};
+
+_MultiOptimizeTransportMode _resolveMultiTransportMode(String raw) {
+  final value = raw.trim().toLowerCase();
+  if (value.contains('driv') ||
+      value.contains('car') ||
+      value.contains('mobil')) {
+    return _MultiOptimizeTransportMode.driving;
+  }
+  if (value.contains('cycl') ||
+      value.contains('bike') ||
+      value.contains('bicycle') ||
+      value.contains('sepeda')) {
+    return _MultiOptimizeTransportMode.cycling;
+  }
+  if (value.contains('walk') ||
+      value.contains('foot') ||
+      value.contains('jalan')) {
+    return _MultiOptimizeTransportMode.walking;
+  }
+  return _MultiOptimizeTransportMode.transit;
 }
 
 String _computeReturnTime(
@@ -189,15 +254,14 @@ class MultiDayOptimizeRoutesScreen extends StatefulWidget {
 }
 
 class _MultiDayOptimizeRoutesScreenState
-    extends State<MultiDayOptimizeRoutesScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _dashController;
-  late List<ActiveTripDayPlan> _dayPlans;
-  late List<bool> _optimizedDays;
-  late List<String?> _dayNotes;
-  late List<String?> _dayWarnings;
+    extends State<MultiDayOptimizeRoutesScreen> {
+  List<ActiveTripDayPlan> _dayPlans = const [];
+  List<bool> _optimizedDays = const [];
+  List<String?> _dayNotes = const [];
+  List<String?> _dayWarnings = const [];
   bool _allOptimizedPressed = false;
   bool _isOptimizing = false;
+  bool _isLoadingPlans = false;
   int _selectedPreviewDayIndex = 0;
 
   String get _hotelShort {
@@ -210,58 +274,46 @@ class _MultiDayOptimizeRoutesScreenState
     return part.isNotEmpty ? part : 'Jakarta';
   }
 
-  ({Offset hotel, List<Offset> stops}) _projectDayPoints(ActiveTripDayPlan dp) {
-    final city = _cityShort;
-    final originCoord = SmartLoopService.resolveOriginCoords(
-      widget.draft.hotel,
-      city,
-    );
-    final hotelCanvas = SmartLoopService.projectCityCoordToCanvas(
-      lat: originCoord.lat,
-      lng: originCoord.lng,
-      city: city,
-    );
-    final stopPoints = dp.stops.map((s) {
-      final c = SmartLoopService.resolveStopCoords(
-        s.id,
-        area: s.area,
-        city: city,
-      );
-      final pt = SmartLoopService.projectCityCoordToCanvas(
-        lat: c.lat,
-        lng: c.lng,
-        city: city,
-      );
-      return Offset(pt.dx, pt.dy);
-    }).toList();
-    return (
-      hotel: Offset(hotelCanvas.dx, hotelCanvas.dy),
-      stops: stopPoints,
-    );
-  }
+  bool get _isJakarta => SmartLoopService.isJakartaContext(city: _cityShort);
+
+  _MultiTransportOptimizeConfig get _modeConfig =>
+      _kMultiModeConfigs[_resolveMultiTransportMode(widget.draft.transport)]!;
 
   @override
   void initState() {
     super.initState();
-    _dashController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat();
-    _dayPlans = List<ActiveTripDayPlan>.from(
-      (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
-          ? widget.dayPlans!
-          : _kDefaultOptimizedPlans,
-    );
-    _optimizedDays = List<bool>.filled(_dayPlans.length, false);
-    _dayNotes = List<String?>.filled(_dayPlans.length, null);
-    _dayWarnings = List<String?>.filled(_dayPlans.length, null);
-    _runOptimizeAll(fromButton: false);
+    if (widget.dayPlans != null && widget.dayPlans!.isNotEmpty) {
+      _dayPlans = List<ActiveTripDayPlan>.from(widget.dayPlans!);
+      _optimizedDays = List<bool>.filled(_dayPlans.length, false);
+      _dayNotes = List<String?>.filled(_dayPlans.length, null);
+      _dayWarnings = List<String?>.filled(_dayPlans.length, null);
+      _runOptimizeAll(fromButton: false);
+    } else {
+      _loadPlansFromApi();
+    }
   }
 
-  @override
-  void dispose() {
-    _dashController.dispose();
-    super.dispose();
+  Future<void> _loadPlansFromApi() async {
+    setState(() => _isLoadingPlans = true);
+    try {
+      final fetched = await MultiDayApiLoader.fetchDefaultDayPlans(
+        draft: widget.draft,
+      );
+      if (!mounted) return;
+      setState(() {
+        _dayPlans = fetched;
+        _optimizedDays = List<bool>.filled(fetched.length, false);
+        _dayNotes = List<String?>.filled(fetched.length, null);
+        _dayWarnings = List<String?>.filled(fetched.length, null);
+        _isLoadingPlans = false;
+      });
+      if (fetched.isNotEmpty) {
+        _runOptimizeAll(fromButton: false);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingPlans = false);
+    }
   }
 
   Future<void> _runOptimizeDay(int idx) async {
@@ -399,9 +451,10 @@ class _MultiDayOptimizeRoutesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final cfg = _modeConfig;
     final optimizeAllLabel = _allOptimizedPressed
-        ? 'All ${_dayPlans.length} Day${_dayPlans.length == 1 ? '' : 's'} Optimized!'
-        : 'Optimize All Days';
+        ? cfg.optimizedButtonLabel
+        : cfg.optimizeButtonLabel;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -443,10 +496,10 @@ class _MultiDayOptimizeRoutesScreenState
                             tooltip: 'Back to Organize',
                           ),
                         ),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             children: [
-                              Text(
+                              const Text(
                                 'Optimize Your Routes',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -459,11 +512,11 @@ class _MultiDayOptimizeRoutesScreenState
                                 ),
                               ),
                               Text(
-                                'Circular Daily Loop Engine',
+                                'Circular Daily Loop · ${cfg.headerSuffix}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: FuntaColors.onSurfaceVariant,
@@ -578,11 +631,18 @@ class _MultiDayOptimizeRoutesScreenState
   }
 
   Widget _buildHeroOptimizationCard(String buttonLabel) {
+    final cfg = _modeConfig;
     final safeIdx = _dayPlans.isEmpty
         ? 0
         : _selectedPreviewDayIndex.clamp(0, _dayPlans.length - 1);
     final activeDay = _dayPlans.isNotEmpty ? _dayPlans[safeIdx] : null;
-    final projected = activeDay != null ? _projectDayPoints(activeDay) : null;
+    final loopLabel = cfg.loopLabelFor(_cityShort, _isJakarta);
+    final insightTitle = cfg.insightTitleFor(_cityShort, _isJakarta);
+    final insightDesc = cfg.insightDescription(
+      plans: _dayPlans,
+      isJakarta: _isJakarta,
+      cityShort: _cityShort,
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -658,46 +718,133 @@ class _MultiDayOptimizeRoutesScreenState
                   ),
                   const SizedBox(height: 8),
                 ],
-                SizedBox(
-                  height: 118,
-                  width: double.infinity,
-                  child: AnimatedBuilder(
-                    animation: _dashController,
-                    builder: (_, __) => CustomPaint(
-                      painter: _CircularRouteDiagramPainter(
-                        progress: _dashController.value,
-                        hotelPoint: projected?.hotel,
-                        stopPoints: projected?.stops ?? const [],
-                      ),
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    height: 152,
+                    width: double.infinity,
+                    child: _isLoadingPlans || activeDay == null
+                        ? Container(
+                            color: const Color(0xFFEEF3F7),
+                            alignment: Alignment.center,
+                            child: _isLoadingPlans
+                                ? const CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: FuntaColors.primary,
+                                  )
+                                : const Text(
+                                    'No route stops yet',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: FuntaColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                          )
+                        : _OsmLoopPreviewMap(
+                            hotel: widget.draft.hotel,
+                            city: _cityShort,
+                            dayPlan: activeDay,
+                          ),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
-                          'Start: $_hotelShort · $_cityShort',
-                          maxLines: 1,
+                          'Start: $_hotelShort',
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 11,
+                            height: 1.25,
                             fontWeight: FontWeight.w600,
                             color: FuntaColors.onSurfaceVariant,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        activeDay != null
-                            ? 'Day ${activeDay.day} · ${activeDay.stops.length} stop${activeDay.stops.length == 1 ? '' : 's'}'
-                            : 'Zero Backtracking',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          loopLabel,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.25,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Transport Insight Callout Card
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: FuntaColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: FuntaColors.primaryFixed,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  alignment: Alignment.center,
+                  child: cfg.useParkingMonogram
+                      ? const Text(
+                          'P',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: FuntaColors.primary,
+                            height: 1.0,
+                          ),
+                        )
+                      : Icon(
+                          cfg.chipIcon,
+                          size: 19,
                           color: FuntaColors.primary,
+                        ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        insightTitle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onSurface,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        insightDesc,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.38,
+                          fontWeight: FontWeight.w500,
+                          color: FuntaColors.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -721,11 +868,15 @@ class _MultiDayOptimizeRoutesScreenState
                 children: [
                   const Icon(Icons.bolt_rounded, size: 20),
                   const SizedBox(width: 6),
-                  Text(
-                    buttonLabel,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      buttonLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -738,9 +889,9 @@ class _MultiDayOptimizeRoutesScreenState
   }
 
   Widget _buildDayOptimizeCard(int idx) {
+    final cfg = _modeConfig;
     final dp = _dayPlans[idx];
     final isOpt = _optimizedDays[idx];
-    final projected = _projectDayPoints(dp);
     final isPreviewSelected = _selectedPreviewDayIndex == idx;
     final visitMin =
         dp.stops.fold<int>(0, (sum, stop) => sum + stop.durationMin);
@@ -774,12 +925,16 @@ class _MultiDayOptimizeRoutesScreenState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -799,22 +954,50 @@ class _MultiDayOptimizeRoutesScreenState
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            dp.theme,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: FuntaColors.onSurface,
-                            ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FuntaColors.primaryFixed
+                                .withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                cfg.chipIcon,
+                                size: 12,
+                                color: FuntaColors.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                cfg.chipLabel,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: FuntaColors.primary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 7),
+                    Text(
+                      dp.theme,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
                     Text(
                       '$_hotelShort → ${dp.stops.length} stop${dp.stops.length == 1 ? '' : 's'} → Hotel',
                       maxLines: 1,
@@ -829,40 +1012,44 @@ class _MultiDayOptimizeRoutesScreenState
                 ),
               ),
               const SizedBox(width: 8),
-              Material(
-                color:
-                    isOpt ? FuntaColors.surfaceContainer : FuntaColors.primary,
-                borderRadius: BorderRadius.circular(999),
-                child: InkWell(
-                  onTap: () => _optimizeSingleDay(idx),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Material(
+                  color: isOpt
+                      ? FuntaColors.primaryFixed.withValues(alpha: 0.65)
+                      : FuntaColors.primary,
                   borderRadius: BorderRadius.circular(999),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isOpt ? Icons.verified_rounded : Icons.bolt_rounded,
-                          size: 15,
-                          color: isOpt
-                              ? FuntaColors.primary
-                              : FuntaColors.onPrimary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          isOpt ? 'Optimized' : 'Optimize',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                  child: InkWell(
+                    onTap: () => _optimizeSingleDay(idx),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isOpt ? Icons.verified_rounded : Icons.bolt_rounded,
+                            size: 14,
                             color: isOpt
                                 ? FuntaColors.primary
                                 : FuntaColors.onPrimary,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            isOpt ? 'Optimized' : 'Optimize',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isOpt
+                                  ? FuntaColors.primary
+                                  : FuntaColors.onPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -874,7 +1061,7 @@ class _MultiDayOptimizeRoutesScreenState
             onTap: () => setState(() => _selectedPreviewDayIndex = idx),
             borderRadius: BorderRadius.circular(14),
             child: Container(
-              height: 62,
+              height: 52,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: FuntaColors.surfaceContainerLow,
@@ -885,15 +1072,7 @@ class _MultiDayOptimizeRoutesScreenState
                       : FuntaColors.outlineVariant.withValues(alpha: 0.16),
                 ),
               ),
-              child: CustomPaint(
-                painter: _CircularRouteDiagramPainter(
-                  progress: 0,
-                  animate: false,
-                  compact: true,
-                  hotelPoint: projected.hotel,
-                  stopPoints: projected.stops,
-                ),
-              ),
+              child: _buildCompactLoopStrip(dp, isPreviewSelected),
             ),
           ),
           const SizedBox(height: 12),
@@ -909,8 +1088,8 @@ class _MultiDayOptimizeRoutesScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _metricTile(
-                  label: 'Transit',
-                  value: '${dp.transitMin}m',
+                  label: cfg.travelMetricLabel,
+                  value: _fmtShortDur(dp.transitMin),
                   valueColor: FuntaColors.onSurface,
                 ),
               ),
@@ -1012,230 +1191,244 @@ class _MultiDayOptimizeRoutesScreenState
       ),
     );
   }
-}
 
-class _CircularRouteDiagramPainter extends CustomPainter {
-  final double progress;
-  final Offset? hotelPoint;
-  final List<Offset> stopPoints;
-  final bool animate;
-  final bool compact;
-
-  const _CircularRouteDiagramPainter({
-    required this.progress,
-    this.hotelPoint,
-    this.stopPoints = const [],
-    this.animate = true,
-    this.compact = false,
-  });
-
-  List<Offset> _normalizePoints(Size size) {
-    final raw = <Offset>[
-      hotelPoint ?? const Offset(190, 250),
-      ...stopPoints,
+  Widget _buildCompactLoopStrip(ActiveTripDayPlan dp, bool highlighted) {
+    final nodes = <Widget>[
+      _miniNode('H', FuntaColors.onSurface),
+      for (int i = 0; i < dp.stops.length; i++) ...[
+        _miniConnector(highlighted),
+        _miniNode('${i + 1}', FuntaColors.primary),
+      ],
+      _miniConnector(highlighted),
+      _miniNode('H', FuntaColors.onSurface),
     ];
-    if (raw.length == 1) {
-      return [Offset(size.width / 2, size.height / 2)];
-    }
 
-    var minX = raw.first.dx;
-    var maxX = raw.first.dx;
-    var minY = raw.first.dy;
-    var maxY = raw.first.dy;
-    for (final p in raw.skip(1)) {
-      if (p.dx < minX) minX = p.dx;
-      if (p.dx > maxX) maxX = p.dx;
-      if (p.dy < minY) minY = p.dy;
-      if (p.dy > maxY) maxY = p.dy;
-    }
-
-    final spanX = (maxX - minX) < 12.0 ? 12.0 : (maxX - minX);
-    final spanY = (maxY - minY) < 12.0 ? 12.0 : (maxY - minY);
-
-    final padX = compact ? 18.0 : 28.0;
-    final padY = compact ? 12.0 : 20.0;
-    final usableW = (size.width - padX * 2).clamp(24.0, size.width);
-    final usableH = (size.height - padY * 2).clamp(18.0, size.height);
-
-    final scaleX = usableW / spanX;
-    final scaleY = usableH / spanY;
-    final scale = scaleX < scaleY ? scaleX : scaleY;
-
-    final drawW = (maxX - minX) * scale;
-    final drawH = (maxY - minY) * scale;
-    final offsetX = (size.width - drawW) / 2.0;
-    final offsetY = (size.height - drawH) / 2.0;
-
-    return raw
-        .map(
-          (p) => Offset(
-            offsetX + (p.dx - minX) * scale,
-            offsetY + (p.dy - minY) * scale,
-          ),
-        )
-        .toList();
-  }
-
-  Path _buildSmoothLoopPath(List<Offset> points) {
-    final path = Path();
-    if (points.isEmpty) return path;
-    path.moveTo(points.first.dx, points.first.dy);
-    if (points.length == 2) {
-      final a = points[0];
-      final b = points[1];
-      final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
-      final lift = compact ? 12.0 : 22.0;
-      path.quadraticBezierTo(mid.dx, mid.dy - lift, b.dx, b.dy);
-      path.quadraticBezierTo(mid.dx, mid.dy + lift, a.dx, a.dy);
-      path.close();
-      return path;
-    }
-
-    for (int i = 0; i < points.length; i++) {
-      final curr = points[i];
-      final next = points[(i + 1) % points.length];
-      final mid = Offset((curr.dx + next.dx) / 2, (curr.dy + next.dy) / 2);
-      final dx = next.dx - curr.dx;
-      final dy = next.dy - curr.dy;
-      final curveBias = compact ? 0.08 : 0.12;
-      final ctrl = Offset(mid.dx - dy * curveBias, mid.dy + dx * curveBias);
-      path.quadraticBezierTo(ctrl.dx, ctrl.dy, next.dx, next.dy);
-    }
-    path.close();
-    return path;
-  }
-
-  void _drawSubtleGrid(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = FuntaColors.outlineVariant.withValues(alpha: 0.12)
-      ..strokeWidth = 1.0;
-    final rows = compact ? 2 : 3;
-    final cols = compact ? 4 : 6;
-    for (int r = 1; r <= rows; r++) {
-      final y = size.height * r / (rows + 1);
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-    for (int c = 1; c <= cols; c++) {
-      final x = size.width * c / (cols + 1);
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-
-    _drawSubtleGrid(canvas, size);
-    final points = _normalizePoints(size);
-
-    final path = _buildSmoothLoopPath(points);
-    final strokeW = compact ? 2.2 : 3.0;
-
-    final basePaint = Paint()
-      ..color = FuntaColors.primaryFixedDim
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(path, basePaint);
-
-    if (points.length >= 2) {
-      final dashPaint = Paint()
-        ..color = FuntaColors.primary
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeW
-        ..strokeCap = StrokeCap.round;
-
-      final double dashLength = compact ? 4.5 : 6.0;
-      final double gapLength = compact ? 4.5 : 6.0;
-      final double period = dashLength + gapLength;
-      final double offset = animate ? progress * 48.0 : 0.0;
-
-      for (final PathMetric metric in path.computeMetrics()) {
-        double distance = -(offset % period);
-        while (distance < metric.length) {
-          final double start = distance < 0 ? 0 : distance;
-          final double end =
-              (distance + dashLength).clamp(0.0, metric.length).toDouble();
-          if (end > start) {
-            canvas.drawPath(metric.extractPath(start, end), dashPaint);
-          }
-          distance += period;
-        }
-      }
-    }
-
-    final hotelRadius = compact ? 8.5 : 11.5;
-    final hotelFont = compact ? 8.5 : 10.5;
-    final stopRadius = compact ? 6.5 : 8.5;
-    final stopFont = compact ? 7.5 : 9.0;
-
-    for (int i = 1; i < points.length; i++) {
-      _drawNode(
-        canvas,
-        points[i],
-        stopRadius,
-        FuntaColors.primaryContainer,
-        '$i',
-        stopFont,
-      );
-    }
-    _drawNode(
-      canvas,
-      points.first,
-      hotelRadius,
-      FuntaColors.primary,
-      'H',
-      hotelFont,
-    );
-  }
-
-  void _drawNode(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-    String label,
-    double fontSize,
-  ) {
-    canvas.drawCircle(
-      center,
-      radius + (compact ? 1.2 : 1.6),
-      Paint()..color = FuntaColors.surfaceContainerLowest,
-    );
-    canvas.drawCircle(center, radius, Paint()..color = color);
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: FuntaColors.onPrimary,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
+    return Center(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: nodes,
         ),
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    textPainter.paint(
-      canvas,
-      Offset(
-        center.dx - textPainter.width / 2,
-        center.dy - textPainter.height / 2,
+    );
+  }
+
+  Widget _miniNode(String label, Color color) {
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 1.8),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          height: 1.0,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
     );
   }
 
-  bool _pointsEqual(List<Offset> a, List<Offset> b) {
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+  Widget _miniConnector(bool highlighted) {
+    return Container(
+      width: 22,
+      height: 2.5,
+      color: highlighted
+          ? FuntaColors.primary
+          : FuntaColors.primary.withValues(alpha: 0.45),
+    );
+  }
+}
+
+class _OsmLoopPreviewMap extends StatefulWidget {
+  final String hotel;
+  final String city;
+  final ActiveTripDayPlan dayPlan;
+
+  const _OsmLoopPreviewMap({
+    required this.hotel,
+    required this.city,
+    required this.dayPlan,
+  });
+
+  @override
+  State<_OsmLoopPreviewMap> createState() => _OsmLoopPreviewMapState();
+}
+
+class _OsmLoopPreviewMapState extends State<_OsmLoopPreviewMap> {
+  final MapController _mapController = MapController();
+  bool _mapReady = false;
+
+  LatLng get _hotelPoint {
+    final c = SmartLoopService.resolveOriginCoords(widget.hotel, widget.city);
+    return LatLng(c.lat, c.lng);
+  }
+
+  List<LatLng> get _stopPoints => widget.dayPlan.stops.map((s) {
+        final c = SmartLoopService.resolveStopCoords(
+          s.id,
+          area: s.area,
+          city: widget.city,
+        );
+        return LatLng(c.lat, c.lng);
+      }).toList();
+
+  @override
+  void didUpdateWidget(covariant _OsmLoopPreviewMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dayPlan.day != widget.dayPlan.day ||
+        oldWidget.dayPlan.stops.map((s) => s.id).join(',') !=
+            widget.dayPlan.stops.map((s) => s.id).join(',')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fitLoop();
+      });
     }
-    return true;
   }
 
   @override
-  bool shouldRepaint(covariant _CircularRouteDiagramPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.animate != animate ||
-      oldDelegate.compact != compact ||
-      oldDelegate.hotelPoint != hotelPoint ||
-      !_pointsEqual(oldDelegate.stopPoints, stopPoints);
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _fitLoop() {
+    if (!_mapReady) return;
+    final pts = <LatLng>[_hotelPoint, ..._stopPoints];
+    try {
+      if (pts.length <= 1) {
+        _mapController.move(pts.first, 14.0);
+        return;
+      }
+      final bounds = LatLngBounds.fromPoints(pts);
+      final samePoint =
+          bounds.southWest.latitude == bounds.northEast.latitude &&
+              bounds.southWest.longitude == bounds.northEast.longitude;
+      if (samePoint) {
+        _mapController.move(pts.first, 14.0);
+        return;
+      }
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(26),
+          maxZoom: 15.0,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hotelPt = _hotelPoint;
+    final stops = _stopPoints;
+    final loopPts = <LatLng>[
+      hotelPt,
+      ...stops,
+      if (stops.isNotEmpty) hotelPt,
+    ];
+
+    return Container(
+      color: const Color(0xFFEEF3F7),
+      child: FlutterMap(
+        mapController: _mapController,
+        options: MapOptions(
+          initialCenter: hotelPt,
+          initialZoom: 12.6,
+          minZoom: 5.0,
+          maxZoom: 18.0,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
+          onMapReady: () {
+            _mapReady = true;
+            _fitLoop();
+          },
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'id.funta.app',
+            maxZoom: 19,
+          ),
+          if (loopPts.length >= 2)
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: loopPts,
+                  color: Colors.white.withValues(alpha: 0.92),
+                  strokeWidth: 6.0,
+                  strokeCap: StrokeCap.round,
+                  strokeJoin: StrokeJoin.round,
+                ),
+                Polyline(
+                  points: loopPts,
+                  color: FuntaColors.primary.withValues(alpha: 0.88),
+                  strokeWidth: 3.4,
+                  strokeCap: StrokeCap.round,
+                  strokeJoin: StrokeJoin.round,
+                ),
+              ],
+            ),
+          MarkerLayer(
+            markers: [
+              for (int i = 0; i < stops.length; i++)
+                Marker(
+                  point: stops[i],
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: FuntaColors.primary,
+                      border: Border.all(color: Colors.white, width: 2.0),
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        height: 1.0,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              Marker(
+                point: hotelPt,
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: FuntaColors.onSurface,
+                    border: Border.all(color: Colors.white, width: 2.2),
+                  ),
+                  child: const Text(
+                    'H',
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.0,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

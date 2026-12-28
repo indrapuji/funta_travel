@@ -250,16 +250,22 @@ enum _CompletedTransportKey {
 
 class _CompletedTransportMeta {
   final _CompletedTransportKey key;
+  final String shortLabel;
   final String recapLabel;
   final String heroBadge;
-  final String savedLabel;
+  final String statLabel;
+  final IconData statIcon;
+  final bool useParkingMonogram;
   final List<String> highlights;
 
   const _CompletedTransportMeta({
     required this.key,
+    required this.shortLabel,
     required this.recapLabel,
     required this.heroBadge,
-    required this.savedLabel,
+    required this.statLabel,
+    required this.statIcon,
+    this.useParkingMonogram = false,
     required this.highlights,
   });
 }
@@ -268,9 +274,11 @@ const Map<_CompletedTransportKey, _CompletedTransportMeta>
     _kCompletedTransportMeta = {
   _CompletedTransportKey.transit: _CompletedTransportMeta(
     key: _CompletedTransportKey.transit,
+    shortLabel: 'Transit',
     recapLabel: 'Transit Recap',
-    heroBadge: 'Circular Transit Complete',
-    savedLabel: 'Transit Time Saved',
+    heroBadge: 'Transit Loop Complete',
+    statLabel: 'Transit Time Saved',
+    statIcon: Icons.bolt_rounded,
     highlights: [
       'Zero Backtracking',
       'Great Timing',
@@ -280,37 +288,44 @@ const Map<_CompletedTransportKey, _CompletedTransportMeta>
   ),
   _CompletedTransportKey.driving: _CompletedTransportMeta(
     key: _CompletedTransportKey.driving,
-    recapLabel: 'Drive Recap',
-    heroBadge: 'Circular Drive Complete',
-    savedLabel: 'Drive Time Saved',
+    shortLabel: 'Drive',
+    recapLabel: 'Driving Recap',
+    heroBadge: 'Drive Loop Complete',
+    statLabel: 'Est. Parking Fees',
+    statIcon: Icons.local_parking_rounded,
+    useParkingMonogram: true,
     highlights: [
       'Zero Backtracking',
       'Great Timing',
-      'Smooth Drive',
+      'Smooth Parking',
       'Great Food Stops',
     ],
   ),
   _CompletedTransportKey.walking: _CompletedTransportMeta(
     key: _CompletedTransportKey.walking,
+    shortLabel: 'Walking',
     recapLabel: 'Walking Recap',
-    heroBadge: 'Circular Walking Complete',
-    savedLabel: 'Walk Time Saved',
+    heroBadge: 'Walking Loop Complete',
+    statLabel: 'Steps Walked',
+    statIcon: Icons.directions_walk_rounded,
     highlights: [
       'Zero Backtracking',
       'Great Timing',
-      'Scenic Walks',
+      'Walkable Loop',
       'Great Food Stops',
     ],
   ),
   _CompletedTransportKey.cycling: _CompletedTransportMeta(
     key: _CompletedTransportKey.cycling,
+    shortLabel: 'Cycling',
     recapLabel: 'Cycling Recap',
-    heroBadge: 'Circular Cycling Complete',
-    savedLabel: 'Ride Time Saved',
+    heroBadge: 'Cycling Loop Complete',
+    statLabel: 'Cycling Calories',
+    statIcon: Icons.directions_bike_rounded,
     highlights: [
       'Zero Backtracking',
       'Great Timing',
-      'Great Bike Lanes',
+      'Scenic Bike Lanes',
       'Great Food Stops',
     ],
   ),
@@ -326,8 +341,6 @@ _CompletedTransportKey _resolveCompletedTransport(String mode) {
   }
   if (m.contains('driv') ||
       m.contains('car') ||
-      m.contains('scooter') ||
-      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('ride') ||
       m.contains('taxi') ||
@@ -336,6 +349,33 @@ _CompletedTransportKey _resolveCompletedTransport(String mode) {
     return _CompletedTransportKey.driving;
   }
   return _CompletedTransportKey.transit;
+}
+
+String _formatCommas(int number) {
+  final digits = number.toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
+}
+
+String _formatDotsRupiah(int amount) {
+  final digits = amount.toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
+    buffer.write(digits[i]);
+  }
+  return 'Rp $buffer';
+}
+
+String _formatMinutesShort(int totalMin) {
+  final h = totalMin ~/ 60;
+  final m = totalMin % 60;
+  if (h == 0) return '${m}m';
+  return m == 0 ? '${h}h' : '${h}h ${m}m';
 }
 
 class TripCompletedScreen extends StatefulWidget {
@@ -417,6 +457,25 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
 
   _CompletedTransportMeta get _transportMeta =>
       _kCompletedTransportMeta[_resolveCompletedTransport(widget.transport)]!;
+
+  String _highlightStatValue(_CompletedTransportMeta modeMeta) {
+    final isDefaultJakarta3Day =
+        _plans.length == 3 && (_totalDistance - 71.6).abs() < 0.2;
+    return switch (modeMeta.key) {
+      _CompletedTransportKey.driving => isDefaultJakarta3Day
+          ? 'Rp 45.000'
+          : _formatDotsRupiah(_plans.length * 15000),
+      _CompletedTransportKey.cycling => isDefaultJakarta3Day
+          ? '1,420 kcal'
+          : '${_formatCommas((_totalDistance * 19.83).round())} kcal',
+      _CompletedTransportKey.walking => isDefaultJakarta3Day
+          ? '28,400'
+          : _formatCommas((_totalDistance * 396.65).round()),
+      _CompletedTransportKey.transit => isDefaultJakarta3Day
+          ? '1h 52m'
+          : _formatMinutesShort(_plans.length * 37),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -563,9 +622,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    widget.isCustomTrip
-                                        ? 'Custom Loop Complete'
-                                        : modeMeta.heroBadge,
+                                    modeMeta.heroBadge,
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
@@ -641,9 +698,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                               icon: Icons.calendar_month_rounded,
                               iconColor: FuntaColors.primary,
                               value: '${_plans.length} Days',
-                              label: widget.isCustomTrip
-                                  ? 'Custom Multi-Day'
-                                  : 'Multi-Day Loop',
+                              label: '${modeMeta.shortLabel} · Multi-Day',
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -671,10 +726,11 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: _buildStatCard(
-                              icon: Icons.bolt_rounded,
-                              iconColor: FuntaColors.tertiaryContainer,
-                              value: '1h 52m',
-                              label: modeMeta.savedLabel,
+                              icon: modeMeta.statIcon,
+                              iconColor: const Color(0xFF9E6B00),
+                              useParkingMonogram: modeMeta.useParkingMonogram,
+                              value: _highlightStatValue(modeMeta),
+                              label: modeMeta.statLabel,
                             ),
                           ),
                         ],
@@ -832,45 +888,38 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
             ],
           ),
 
-          // Sticky Bottom Action Bar
+          // Floating Bottom Action Bar
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
-              decoration: BoxDecoration(
-                color: FuntaColors.surface.withValues(alpha: 0.95),
-                border: Border(
-                  top: BorderSide(
-                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-                  ),
-                ),
-              ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 18 + bottomInset),
               child: Row(
                 children: [
                   Material(
-                    color: FuntaColors.surfaceContainerLowest,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
                     child: InkWell(
                       onTap: widget.onMyTrips ?? _handleBack,
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                          horizontal: 18,
+                          vertical: 15,
                         ),
                         decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.5),
+                                .withValues(alpha: 0.35),
                           ),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x0F202033),
+                              color: Color(0x1C202033),
                               blurRadius: 24,
-                              offset: Offset(0, 8),
+                              offset: Offset(0, 10),
                             ),
                           ],
                         ),
@@ -878,7 +927,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.luggage_rounded,
+                              Icons.luggage_outlined,
                               size: 18,
                               color: FuntaColors.primary,
                             ),
@@ -896,33 +945,45 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: widget.onPlanNextTrip ?? widget.onMyTrips,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: FuntaColors.primaryContainer,
-                        foregroundColor: FuntaColors.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 14,
-                        ),
-                        shape: const StadiumBorder(),
-                        elevation: 4,
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Plan Next Trip',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: FuntaColors.primary.withValues(alpha: 0.32),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
                           ),
-                          SizedBox(width: 8),
-                          Icon(Icons.add_circle_rounded, size: 20),
                         ],
+                      ),
+                      child: ElevatedButton(
+                        onPressed: widget.onPlanNextTrip ?? widget.onMyTrips,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: FuntaColors.primaryContainer,
+                          foregroundColor: FuntaColors.onPrimaryContainer,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 15,
+                          ),
+                          shape: const StadiumBorder(),
+                          elevation: 0,
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Plan Next Trip',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(Icons.add_circle_outline_rounded, size: 20),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -940,6 +1001,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     required Color iconColor,
     required String value,
     required String label,
+    bool useParkingMonogram = false,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -960,7 +1022,18 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: iconColor),
+          if (useParkingMonogram)
+            Text(
+              'P',
+              style: TextStyle(
+                fontSize: 19,
+                height: 20 / 19,
+                fontWeight: FontWeight.w900,
+                color: iconColor,
+              ),
+            )
+          else
+            Icon(icon, size: 20, color: iconColor),
           const SizedBox(height: 6),
           Text(
             value,

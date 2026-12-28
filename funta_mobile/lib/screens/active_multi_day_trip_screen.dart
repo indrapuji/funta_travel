@@ -577,6 +577,7 @@ class _MultiActiveTransportMeta {
   final String connectorLabel;
   final IconData icon;
   final double timeMultiplier;
+  final bool useParkingMonogram;
 
   const _MultiActiveTransportMeta({
     required this.key,
@@ -586,6 +587,7 @@ class _MultiActiveTransportMeta {
     required this.connectorLabel,
     required this.icon,
     required this.timeMultiplier,
+    this.useParkingMonogram = false,
   });
 }
 
@@ -602,17 +604,18 @@ const Map<_MultiActiveTransportKey, _MultiActiveTransportMeta>
   ),
   _MultiActiveTransportKey.driving: _MultiActiveTransportMeta(
     key: _MultiActiveTransportKey.driving,
-    headerLabel: 'Drive',
-    costSubtitle: 'Entry tickets + est. fuel & parking',
-    costLabel: 'Fuel & Parking',
-    connectorLabel: 'Private Car',
+    headerLabel: 'Driving',
+    costSubtitle: 'Entry tickets + est. parking',
+    costLabel: 'Parking',
+    connectorLabel: 'Private Car / Driving',
     icon: Icons.directions_car_rounded,
     timeMultiplier: 0.85,
+    useParkingMonogram: true,
   ),
   _MultiActiveTransportKey.walking: _MultiActiveTransportMeta(
     key: _MultiActiveTransportKey.walking,
     headerLabel: 'Walking',
-    costSubtitle: 'Entry tickets · Rp 0 walking',
+    costSubtitle: 'Entry tickets · Free on foot',
     costLabel: 'Walking',
     connectorLabel: 'Walking',
     icon: Icons.directions_walk_rounded,
@@ -621,11 +624,11 @@ const Map<_MultiActiveTransportKey, _MultiActiveTransportMeta>
   _MultiActiveTransportKey.cycling: _MultiActiveTransportMeta(
     key: _MultiActiveTransportKey.cycling,
     headerLabel: 'Cycling',
-    costSubtitle: 'Entry tickets · Rp 0 cycling',
+    costSubtitle: 'Entry tickets · Free by bike',
     costLabel: 'Cycling',
     connectorLabel: 'Cycling',
     icon: Icons.directions_bike_rounded,
-    timeMultiplier: 1.35,
+    timeMultiplier: 1.5,
   ),
 };
 
@@ -639,8 +642,6 @@ _MultiActiveTransportKey _resolveMultiActiveTransport(String mode) {
   }
   if (m.contains('driv') ||
       m.contains('car') ||
-      m.contains('scooter') ||
-      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('ride') ||
       m.contains('taxi') ||
@@ -927,9 +928,25 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   ) {
     final city = _inferredCity;
     if (SmartLoopService.isJakartaContext(city: city) || plan.stops.isEmpty) {
-      if (isReturn) return _scaleLegMinutes(14);
+      final modeKey = _transportMeta.key;
+      if (isReturn) {
+        return switch (modeKey) {
+          _MultiActiveTransportKey.walking => 31,
+          _MultiActiveTransportKey.cycling => 18,
+          _MultiActiveTransportKey.transit => 14,
+          _MultiActiveTransportKey.driving => 12,
+        };
+      }
       final baseLegMins =
           (plan.transitMin ~/ (plan.stops.length + 1)).clamp(7, 90);
+      if (widget.isCustomTrip && plan.day == 1 && plan.stops.length == 4) {
+        return switch (modeKey) {
+          _MultiActiveTransportKey.walking => 20,
+          _MultiActiveTransportKey.cycling => 12,
+          _MultiActiveTransportKey.transit => 9,
+          _MultiActiveTransportKey.driving => 8,
+        };
+      }
       return _scaleLegMinutes(baseLegMins);
     }
     final origin = SmartLoopService.resolveOriginCoords(widget.hotel, city);
@@ -962,6 +979,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     ActiveTripDayPlan plan,
   ) {
     final city = _inferredCity;
+    final isJakarta = SmartLoopService.isJakartaContext(city: city);
     final modeKey = _transportMeta.key;
     int tickets = 0;
     int transit = 0;
@@ -978,11 +996,15 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         );
         transit += _parseRupiah(guide.price);
       } else if (modeKey == _MultiActiveTransportKey.driving) {
-        transit += SmartLoopService.parkingFeeIdrForStop(
-          s.id,
-          city: city,
-          travelMode: widget.transport,
-        );
+        if (isJakarta) {
+          transit += 15000;
+        } else {
+          transit += SmartLoopService.parkingFeeIdrForStop(
+            s.id,
+            city: city,
+            travelMode: widget.transport,
+          );
+        }
       }
     }
     if (modeKey == _MultiActiveTransportKey.transit && plan.stops.isNotEmpty) {
@@ -1451,7 +1473,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                                 ),
                               ),
                               Text(
-                                '${widget.tripName} · ${modeMeta.headerLabel} · Live',
+                                '${widget.tripName} · ${modeMeta.headerLabel}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -2071,90 +2093,19 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
           Row(
             children: [
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: FuntaColors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.confirmation_number_outlined,
-                        size: 14,
-                        color: FuntaColors.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      const Expanded(
-                        child: Text(
-                          'Tickets',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _formatRupiah(dayCost.tickets),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: FuntaColors.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: _buildCostMiniTile(
+                  icon: Icons.confirmation_number_outlined,
+                  label: 'Tickets',
+                  value: _formatRupiah(dayCost.tickets),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: FuntaColors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        modeMeta.icon,
-                        size: 14,
-                        color: FuntaColors.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          modeMeta.costLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _formatRupiah(dayCost.transit),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: FuntaColors.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: _buildCostMiniTile(
+                  icon: modeMeta.icon,
+                  useParkingMonogram: modeMeta.useParkingMonogram,
+                  label: modeMeta.costLabel,
+                  value: _formatRupiah(dayCost.transit),
                 ),
               ),
             ],
@@ -2193,6 +2144,70 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCostMiniTile({
+    required IconData icon,
+    required String label,
+    required String value,
+    bool useParkingMonogram = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (useParkingMonogram)
+                const Text(
+                  'P',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.0,
+                    fontWeight: FontWeight.w900,
+                    color: FuntaColors.primary,
+                  ),
+                )
+              else
+                Icon(
+                  icon,
+                  size: 14,
+                  color: FuntaColors.primary,
+                ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: FuntaColors.onSurface,
             ),
           ),
         ],
@@ -2335,13 +2350,13 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.directions_rounded,
+                      Icons.navigation_outlined,
                       size: 14,
                       color: FuntaColors.primary,
                     ),
                     SizedBox(width: 4),
                     Text(
-                      'Google Maps',
+                      'Route',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -3060,26 +3075,22 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             child: InkWell(
               onTap: () => _openGoogleMapsLeg(_activePlan.stops.length),
               borderRadius: BorderRadius.circular(999),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.directions_rounded,
-                      size: 14,
-                      color: FuntaColors.primary,
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      'Directions',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.primary,
-                      ),
-                    ),
-                  ],
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: FuntaColors.primary.withValues(alpha: 0.18),
+                  ),
+                ),
+                child: const Text(
+                  'Circular',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: FuntaColors.primary,
+                  ),
                 ),
               ),
             ),

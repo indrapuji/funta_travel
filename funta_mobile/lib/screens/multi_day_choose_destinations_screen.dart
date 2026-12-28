@@ -47,189 +47,6 @@ class _CategoryChipData {
   const _CategoryChipData({required this.cat, required this.label});
 }
 
-const List<_JakartaCatalogItem> _kJakartaCatalog = [
-  _JakartaCatalogItem(
-    id: 'monas',
-    name: 'Monas (National Monument)',
-    address: 'Gambir, Central Jakarta',
-    rating: 4.8,
-    durationMin: 90,
-    hours: '08:00–16:00',
-    fee: 'Rp 20.000',
-    cat: 'Heritage',
-    area: 'Central Jakarta',
-    img: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-    desc:
-        'Iconic 132m obelisk symbolizing Indonesian independence, with a history museum and panoramic observation deck.',
-    mapCoord: Offset(185, 215),
-  ),
-  _JakartaCatalogItem(
-    id: 'istiqlal',
-    name: 'Istiqlal Mosque',
-    address: 'Jl. Taman Wijaya Kusuma',
-    rating: 4.9,
-    durationMin: 60,
-    hours: '04:00–22:00',
-    fee: 'Free',
-    cat: 'Heritage',
-    area: 'Central Jakarta',
-    img: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-    desc:
-        'The largest mosque in Southeast Asia, renowned for its modernist dome, grand marble prayer hall, and guided visitor tours.',
-    mapCoord: Offset(192, 198),
-  ),
-  _JakartaCatalogItem(
-    id: 'cathedral',
-    name: 'Jakarta Cathedral',
-    address: 'Jl. Katedral No. 7B, Pasar Baru',
-    rating: 4.8,
-    durationMin: 45,
-    hours: '06:00–18:00',
-    fee: 'Free',
-    cat: 'Heritage',
-    area: 'Central Jakarta',
-    img: 'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
-    desc:
-        'Neo-Gothic 1901 landmark directly across from Istiqlal Mosque, featuring twin spires, stained glass, and a heritage museum.',
-    mapCoord: Offset(202, 202),
-  ),
-  _JakartaCatalogItem(
-    id: 'grand-indo',
-    name: 'Grand Indonesia',
-    address: 'Jl. M.H. Thamrin No. 1',
-    rating: 4.7,
-    durationMin: 120,
-    hours: '10:00–22:00',
-    fee: 'Free Entry',
-    cat: 'Markets',
-    area: 'Central Jakarta',
-    img: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-    desc:
-        'Premier lifestyle mall at Bundaran HI with Indonesian dining, Alun-Alun craft market, and air-conditioned skybridge.',
-    mapCoord: Offset(182, 245),
-  ),
-  _JakartaCatalogItem(
-    id: 'kota-tua',
-    name: 'Kota Tua (Old Town)',
-    address: 'Pinangsia, West Jakarta',
-    rating: 4.7,
-    durationMin: 120,
-    hours: '08:00–21:00',
-    fee: 'Rp 10.000',
-    cat: 'Heritage',
-    area: 'North & West',
-    img: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-    desc:
-        'Historic Dutch colonial square around Fatahillah Museum, classic cafés, street performers, and vintage bicycle rentals.',
-    mapCoord: Offset(162, 145),
-  ),
-  _JakartaCatalogItem(
-    id: 'glodok',
-    name: 'Glodok Chinatown',
-    address: 'Pancoran, West Jakarta',
-    rating: 4.6,
-    durationMin: 90,
-    hours: '09:00–21:00',
-    fee: 'Free Entry',
-    cat: 'Markets',
-    area: 'North & West',
-    img: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
-    desc:
-        'Jakarta’s vibrant historic Chinatown famous for Petak Sembilan street food, traditional herbal shops, and temples.',
-    mapCoord: Offset(160, 166),
-  ),
-  _JakartaCatalogItem(
-    id: 'museum-macan',
-    name: 'Museum MACAN',
-    address: 'Kebon Jeruk, West Jakarta',
-    rating: 4.7,
-    durationMin: 90,
-    hours: '10:00–18:00',
-    fee: 'Rp 70.000',
-    cat: 'Culture',
-    area: 'North & West',
-    img: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
-    desc:
-        'Indonesia’s leading modern and contemporary art museum with rotating international exhibitions and infinity installations.',
-    mapCoord: Offset(115, 235),
-  ),
-  _JakartaCatalogItem(
-    id: 'ancol',
-    name: 'Ancol Dreamland',
-    address: 'Pademangan, North Jakarta',
-    rating: 4.6,
-    durationMin: 150,
-    hours: '06:00–22:00',
-    fee: 'Rp 25.000',
-    cat: 'Parks',
-    area: 'North & West',
-    img: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-    desc:
-        'Breezy waterfront recreation park with seaside boardwalks, sunset beaches, and ferry access to Thousand Islands.',
-    mapCoord: Offset(205, 110),
-  ),
-  _JakartaCatalogItem(
-    id: 'taman-mini',
-    name: 'Taman Mini Indonesia',
-    address: 'Cipayung, East Jakarta',
-    rating: 4.7,
-    durationMin: 150,
-    hours: '06:00–18:00',
-    fee: 'Rp 35.000',
-    cat: 'Culture',
-    area: 'South & East',
-    img: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-    desc:
-        'Expansive cultural park showcasing traditional architecture, regional pavilions, and heritage from across Indonesia.',
-    mapCoord: Offset(280, 332),
-  ),
-  _JakartaCatalogItem(
-    id: 'ragunan',
-    name: 'Ragunan Zoo & Park',
-    address: 'Pasar Minggu, South Jakarta',
-    rating: 4.6,
-    durationMin: 120,
-    hours: '07:00–16:00',
-    fee: 'Rp 4.000',
-    cat: 'Parks',
-    area: 'South & East',
-    img: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-    desc:
-        'Lush 140-hectare tropical botanical and wildlife park home to Komodo dragons, Sumatran tigers, and shady walking paths.',
-    mapCoord: Offset(190, 368),
-  ),
-  _JakartaCatalogItem(
-    id: 'gbk-senayan',
-    name: 'Senayan & GBK Park',
-    address: 'Jl. Asia Afrika, Senayan',
-    rating: 4.7,
-    durationMin: 90,
-    hours: '06:00–22:00',
-    fee: 'Free',
-    cat: 'Parks',
-    area: 'South & East',
-    img: 'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
-    desc:
-        'Green urban park surrounding Gelora Bung Karno Stadium, ideal for sunset walks, coffee stops, and city skyline views.',
-    mapCoord: Offset(162, 278),
-  ),
-  _JakartaCatalogItem(
-    id: 'pik-cove',
-    name: 'PIK Avenue & Cove',
-    address: 'Pantai Indah Kapuk, North',
-    rating: 4.7,
-    durationMin: 90,
-    hours: '10:00–22:00',
-    fee: 'Free Entry',
-    cat: 'Markets',
-    area: 'South & East',
-    img: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
-    desc:
-        'Open-air coastal promenade in North Jakarta lined with waterfront cafés, sunset decks, and dessert spots.',
-    mapCoord: Offset(105, 105),
-  ),
-];
-
 String _fmtDur(int min) {
   final h = min ~/ 60;
   final m = min % 60;
@@ -264,17 +81,11 @@ class _MultiDayChooseDestinationsScreenState
     return first.isNotEmpty ? first : 'Jakarta';
   }
 
-  bool get _isJakarta => _cityShort.toLowerCase().contains('jakarta');
-
   @override
   void initState() {
     super.initState();
-    _catalog = _isJakarta
-        ? List<_JakartaCatalogItem>.from(_kJakartaCatalog)
-        : const [];
-    _selectedIds = _isJakarta
-        ? _kJakartaCatalog.map((item) => item.id).toList()
-        : [];
+    _catalog = const [];
+    _selectedIds = [];
     _loadCityCatalog();
   }
 
@@ -287,7 +98,7 @@ class _MultiDayChooseDestinationsScreenState
       );
       if (!mounted) return;
       final dests = resp.destinations;
-      if (dests.isNotEmpty && !_isJakarta) {
+      if (dests.isNotEmpty) {
         double minLat = dests.first.latitude;
         double maxLat = dests.first.latitude;
         double minLng = dests.first.longitude;
@@ -298,8 +109,10 @@ class _MultiDayChooseDestinationsScreenState
           if (d.longitude < minLng) minLng = d.longitude;
           if (d.longitude > maxLng) maxLng = d.longitude;
         }
-        final latSpan = (maxLat - minLat).abs() < 0.001 ? 0.05 : (maxLat - minLat);
-        final lngSpan = (maxLng - minLng).abs() < 0.001 ? 0.05 : (maxLng - minLng);
+        final latSpan =
+            (maxLat - minLat).abs() < 0.001 ? 0.05 : (maxLat - minLat);
+        final lngSpan =
+            (maxLng - minLng).abs() < 0.001 ? 0.05 : (maxLng - minLng);
 
         final fetched = dests.map((m) {
           final nx = ((m.longitude - minLng) / lngSpan).clamp(0.0, 1.0);
@@ -320,9 +133,10 @@ class _MultiDayChooseDestinationsScreenState
           );
         }).toList();
 
+        final defaultCount = (widget.draft.days * 4).clamp(1, fetched.length);
         setState(() {
           _catalog = fetched;
-          _selectedIds = fetched.map((e) => e.id).toList();
+          _selectedIds = fetched.take(defaultCount).map((e) => e.id).toList();
           _activeCat = 'All';
           _isLoadingCatalog = false;
         });
@@ -331,13 +145,7 @@ class _MultiDayChooseDestinationsScreenState
       setState(() => _isLoadingCatalog = false);
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        if (_catalog.isEmpty) {
-          _catalog = List<_JakartaCatalogItem>.from(_kJakartaCatalog);
-          _selectedIds = _catalog.map((e) => e.id).toList();
-        }
-        _isLoadingCatalog = false;
-      });
+      setState(() => _isLoadingCatalog = false);
     }
   }
 

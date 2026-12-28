@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
@@ -7,118 +8,6 @@ import 'multi_day_create_trip_screen.dart';
 import 'multi_day_optimize_routes_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
-
-const List<ActiveTripStop> _kDefaultJakartaCatalog = [
-  ActiveTripStop(
-    id: 'monas',
-    name: 'Monas (National Monument)',
-    area: 'Central Jakarta',
-    durationMin: 90,
-    hours: '08:00–16:00',
-    imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-    mapCoord: Offset(185, 215),
-  ),
-  ActiveTripStop(
-    id: 'istiqlal',
-    name: 'Istiqlal Mosque',
-    area: 'Central Jakarta',
-    durationMin: 60,
-    hours: '04:00–22:00',
-    imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-    mapCoord: Offset(192, 198),
-  ),
-  ActiveTripStop(
-    id: 'cathedral',
-    name: 'Jakarta Cathedral',
-    area: 'Central Jakarta',
-    durationMin: 45,
-    hours: '06:00–18:00',
-    imageAsset: 'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
-    mapCoord: Offset(202, 202),
-  ),
-  ActiveTripStop(
-    id: 'grand-indo',
-    name: 'Grand Indonesia',
-    area: 'Central Jakarta',
-    durationMin: 120,
-    hours: '10:00–22:00',
-    imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-    mapCoord: Offset(182, 245),
-  ),
-  ActiveTripStop(
-    id: 'kota-tua',
-    name: 'Kota Tua (Old Town)',
-    area: 'North & West',
-    durationMin: 120,
-    hours: '08:00–21:00',
-    imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-    mapCoord: Offset(162, 145),
-  ),
-  ActiveTripStop(
-    id: 'glodok',
-    name: 'Glodok Chinatown',
-    area: 'North & West',
-    durationMin: 90,
-    hours: '09:00–21:00',
-    imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
-    mapCoord: Offset(160, 166),
-  ),
-  ActiveTripStop(
-    id: 'museum-macan',
-    name: 'Museum MACAN',
-    area: 'North & West',
-    durationMin: 90,
-    hours: '10:00–18:00',
-    imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
-    mapCoord: Offset(115, 235),
-  ),
-  ActiveTripStop(
-    id: 'ancol',
-    name: 'Ancol Dreamland',
-    area: 'North & West',
-    durationMin: 150,
-    hours: '06:00–22:00',
-    imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-    mapCoord: Offset(205, 110),
-  ),
-  ActiveTripStop(
-    id: 'taman-mini',
-    name: 'Taman Mini Indonesia',
-    area: 'South & East',
-    durationMin: 150,
-    hours: '06:00–18:00',
-    imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-    mapCoord: Offset(280, 332),
-  ),
-  ActiveTripStop(
-    id: 'ragunan',
-    name: 'Ragunan Zoo & Park',
-    area: 'South & East',
-    durationMin: 120,
-    hours: '07:00–16:00',
-    imageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-    mapCoord: Offset(190, 368),
-  ),
-  ActiveTripStop(
-    id: 'gbk-senayan',
-    name: 'Senayan & GBK Park',
-    area: 'South & East',
-    durationMin: 90,
-    hours: '06:00–22:00',
-    imageAsset:
-        'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
-    mapCoord: Offset(162, 278),
-  ),
-  ActiveTripStop(
-    id: 'pik-cove',
-    name: 'PIK Avenue & Cove',
-    area: 'South & East',
-    durationMin: 90,
-    hours: '10:00–22:00',
-    imageAsset: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
-    mapCoord: Offset(105, 105),
-  ),
-];
 
 class _EditableDayPlan {
   final int day;
@@ -179,12 +68,13 @@ class MultiDayOrganizeDaysScreen extends StatefulWidget {
 
 class _MultiDayOrganizeDaysScreenState
     extends State<MultiDayOrganizeDaysScreen> {
-  late final List<ActiveTripStop> _catalog;
-  late final List<String> _selectedIds;
+  List<ActiveTripStop> _catalog = const [];
+  List<String> _selectedIds = const [];
   late List<_EditableDayPlan> _dayPlans;
 
   late String _statusMessage;
   int? _hoveredDayIdx;
+  bool _isLoadingCatalog = false;
 
   String get _cityShort {
     final part = widget.draft.city.split(',').first.trim();
@@ -203,14 +93,47 @@ class _MultiDayOrganizeDaysScreenState
     super.initState();
     _statusMessage =
         'Clustered by $_cityShort district & opening hours. Drag stops or tap arrows to adjust days.';
-    _catalog = (widget.catalog != null && widget.catalog!.isNotEmpty)
-        ? widget.catalog!
-        : _kDefaultJakartaCatalog;
-    _selectedIds =
-        (widget.selectedIds != null && widget.selectedIds!.isNotEmpty)
-            ? List<String>.from(widget.selectedIds!)
-            : _catalog.map((item) => item.id).toList();
-    _dayPlans = _buildAutoDistributedPlans();
+    if (widget.catalog != null && widget.catalog!.isNotEmpty) {
+      _catalog = List<ActiveTripStop>.from(widget.catalog!);
+      _selectedIds =
+          (widget.selectedIds != null && widget.selectedIds!.isNotEmpty)
+              ? List<String>.from(widget.selectedIds!)
+              : _catalog.map((item) => item.id).toList();
+      _dayPlans = _buildAutoDistributedPlans();
+    } else {
+      _dayPlans = List<_EditableDayPlan>.generate(
+        _dayCount,
+        (idx) => _EditableDayPlan(
+          day: idx + 1,
+          theme: _dayThemeForIndex(idx, city: widget.draft.city),
+          stopIds: <String>[],
+        ),
+      );
+      _loadCatalogFromApi();
+    }
+  }
+
+  Future<void> _loadCatalogFromApi() async {
+    setState(() => _isLoadingCatalog = true);
+    try {
+      final fetched = await MultiDayApiLoader.fetchCatalogStops(
+        city: _cityShort,
+      );
+      if (!mounted) return;
+      final defaultCount = (_dayCount * 4).clamp(1, fetched.length);
+      setState(() {
+        _catalog = fetched;
+        _selectedIds =
+            (widget.selectedIds != null && widget.selectedIds!.isNotEmpty)
+                ? List<String>.from(widget.selectedIds!)
+                : fetched.take(defaultCount).map((e) => e.id).toList();
+        _dayPlans = _buildAutoDistributedPlans();
+        _isLoadingCatalog = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingCatalog = false);
+    }
   }
 
   List<_EditableDayPlan> _buildAutoDistributedPlans() {
@@ -669,10 +592,20 @@ class _MultiDayOrganizeDaysScreenState
                     children: [
                       _buildSmartTipBanner(),
                       const SizedBox(height: 16),
-                      for (int dIdx = 0; dIdx < _dayPlans.length; dIdx++) ...[
-                        if (dIdx > 0) const SizedBox(height: 16),
-                        _buildDayCard(dIdx),
-                      ],
+                      if (_isLoadingCatalog)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: FuntaColors.primary,
+                            ),
+                          ),
+                        )
+                      else
+                        for (int dIdx = 0; dIdx < _dayPlans.length; dIdx++) ...[
+                          if (dIdx > 0) const SizedBox(height: 16),
+                          _buildDayCard(dIdx),
+                        ],
                     ],
                   ),
                 ),
