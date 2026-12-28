@@ -1793,6 +1793,7 @@ class MockRestServer {
         'longitude': coords.lng,
         'hours': (wp['hours'] as String?) ?? '',
         'duration_min': (wp['duration_min'] as num?)?.toInt() ?? 75,
+        if (wp['category'] is String) 'category': wp['category'],
       });
     }
 
@@ -1803,6 +1804,7 @@ class MockRestServer {
           (payload['departure_time'] as String?) ?? '09:00',
         ) ??
         (9 * 60);
+    final tripWeekday = (payload['trip_weekday'] as num?)?.toInt();
 
     final shouldOptimize = payload['optimize_waypoint_order'] == true;
     final orderedWaypoints = <Map<String, dynamic>>[];
@@ -1818,6 +1820,16 @@ class MockRestServer {
             )
             .toList(),
         hoursList: validWaypoints.map((wp) => wp['hours'] as String).toList(),
+        durationsMin: validWaypoints
+            .map((wp) => (wp['duration_min'] as num).toInt())
+            .toList(),
+        stopIds: validWaypoints.map((wp) => wp['id'] as String).toList(),
+        names: validWaypoints.map((wp) => wp['name'] as String).toList(),
+        categories: validWaypoints
+            .map((wp) => (wp['category'] as String?) ?? '')
+            .toList(),
+        tripWeekday: tripWeekday,
+        travelMode: travelMode,
         departureMin: departureMin,
       );
       for (final idx in order) {
@@ -1827,10 +1839,33 @@ class MockRestServer {
       orderedWaypoints.addAll(validWaypoints);
     }
 
+    final schedule = SmartLoopService.buildOpeningAwareSchedule(
+      origin: origin,
+      orderedStops: orderedWaypoints
+          .map(
+            (wp) => (
+              id: wp['id'] as String,
+              name: wp['name'] as String,
+              coord: (
+                lat: (wp['latitude'] as num).toDouble(),
+                lng: (wp['longitude'] as num).toDouble(),
+              ),
+              hours: wp['hours'] as String,
+              durationMin: (wp['duration_min'] as num).toInt(),
+            ),
+          )
+          .toList(),
+      travelMode: travelMode,
+      departureMin: departureMin,
+      tripWeekday: tripWeekday,
+    );
+
     final speedKmh = SmartLoopService.speedKmhForMode(travelMode);
     const roadFactor = 1.28;
-    final overallTraffic =
-        SmartLoopService.estimateTrafficForMinute(departureMin, travelMode);
+    final overallTraffic = SmartLoopService.estimateTrafficForMinute(
+      schedule.effectiveDepartureMin,
+      travelMode,
+    );
 
     final originName = (payload['origin'] is Map<String, dynamic>
             ? (payload['origin']['name'] as String?)
@@ -1843,13 +1878,15 @@ class MockRestServer {
 
     final chain = <({String id, String name, double lat, double lng, int stayMin})>[
       (id: 'origin', name: originName, lat: origin.lat, lng: origin.lng, stayMin: 0),
-      for (final wp in orderedWaypoints)
+      for (int i = 0; i < orderedWaypoints.length; i++)
         (
-          id: wp['id'] as String,
-          name: wp['name'] as String,
-          lat: (wp['latitude'] as num).toDouble(),
-          lng: (wp['longitude'] as num).toDouble(),
-          stayMin: (wp['duration_min'] as num).toInt(),
+          id: orderedWaypoints[i]['id'] as String,
+          name: orderedWaypoints[i]['name'] as String,
+          lat: (orderedWaypoints[i]['latitude'] as num).toDouble(),
+          lng: (orderedWaypoints[i]['longitude'] as num).toDouble(),
+          stayMin: i < schedule.stops.length
+              ? schedule.stops[i].visitDurationMin
+              : (orderedWaypoints[i]['duration_min'] as num).toInt(),
         ),
       (
         id: 'destination',
@@ -1862,7 +1899,7 @@ class MockRestServer {
 
     double totalKm = 0.0;
     int totalSeconds = 0;
-    var clockMin = departureMin;
+    var clockMin = schedule.effectiveDepartureMin;
     final legs = <Map<String, dynamic>>[];
 
     for (int i = 0; i < chain.length - 1; i++) {
@@ -1874,7 +1911,8 @@ class MockRestServer {
           SmartLoopService.estimateTrafficForMinute(clockMin, travelMode);
       final legSeconds =
           math.max(180, ((legKm / speedKmh) * 3600 * legTraffic.multiplier).round());
-      final legMin = (legSeconds / 60).round();
+      final scheduledStop =
+          i < schedule.stops.length ? schedule.stops[i] : null;
       totalKm += legKm;
       totalSeconds += legSeconds;
       final transitHint = travelMode == 'transit'
@@ -1893,31 +1931,17 @@ class MockRestServer {
         'duration_seconds': legSeconds,
         'duration_text': _formatDuration(legSeconds),
         'traffic_level': legTraffic.level,
+        if (scheduledStop != null && scheduledStop.waitBeforeOpenMin > 0)
+          'wait_before_open_min': scheduledStop.waitBeforeOpenMin,
         if (transitHint != null) 'transit_hint': transitHint,
       });
-      clockMin += legMin + to.stayMin;
+      if (scheduledStop != null) {
+        clockMin = scheduledStop.departMin;
+      } else {
+        clockMin += (legSeconds / 60).round() + to.stayMin;
+      }
     }
 
-    final warnings = SmartLoopService.computeOpeningHoursWarnings(
-      origin: origin,
-      orderedStops: orderedWaypoints
-          .map(
-            (wp) => (
-              name: wp['name'] as String,
-              coord: (
-                lat: (wp['latitude'] as num).toDouble(),
-                lng: (wp['longitude'] as num).toDouble(),
-              ),
-              hours: wp['hours'] as String,
-              durationMin: (wp['duration_min'] as num).toInt(),
-            ),
-          )
-          .toList(),
-      travelMode: travelMode,
-      departureMin: departureMin,
-    );
-
-    final tripWeekday = (payload['trip_weekday'] as num?)?.toInt();
     final closedDayWarnings = SmartLoopService.computeClosedDayWarnings(
       stops: orderedWaypoints
           .map(
@@ -1930,19 +1954,21 @@ class MockRestServer {
       weekday: tripWeekday,
     );
 
-    final totalVisitMin = orderedWaypoints.fold<int>(
+    final totalVisitMin = schedule.stops.fold<int>(
       0,
-      (sum, wp) => sum + ((wp['duration_min'] as num).toInt()),
+      (sum, s) => sum + s.visitDurationMin,
     );
-    final totalDayMinutes = (totalSeconds / 60).round() + totalVisitMin;
+    final totalDayMinutes =
+        (totalSeconds / 60).round() + totalVisitMin + schedule.lunchDurationMin;
     final middayStopName = orderedWaypoints.isNotEmpty
         ? orderedWaypoints[(orderedWaypoints.length - 1) ~/ 2]['name'] as String
         : null;
-    final lunchBreakNote = SmartLoopService.suggestLunchBreak(
-      departureMin: departureMin,
-      totalDurationMin: totalDayMinutes,
-      middayStopName: middayStopName,
-    );
+    final lunchBreakNote = schedule.lunchNote ??
+        SmartLoopService.suggestLunchBreak(
+          departureMin: schedule.effectiveDepartureMin,
+          totalDurationMin: totalDayMinutes,
+          middayStopName: middayStopName,
+        );
     final paceWarning = SmartLoopService.computePaceWarning(
       totalDayMinutes: totalDayMinutes,
       pace: payload['pace'] as String?,
@@ -1962,10 +1988,44 @@ class MockRestServer {
           'duration_text': _formatDuration(totalSeconds),
           'traffic_level': overallTraffic.level,
           'traffic_note': overallTraffic.note,
-          'opening_hour_warnings': warnings,
+          'requested_departure_time': SmartLoopService.formatMinutesAsTime(
+            schedule.requestedDepartureMin,
+          ),
+          'adjusted_departure_time': schedule.effectiveDepartureTime,
+          'was_departure_adjusted': schedule.wasDepartureAdjusted,
+          'return_time': schedule.returnTime,
+          'schedule_adjustments': schedule.adjustmentNotes,
+          'opening_hour_warnings': schedule.warnings
+              .where((w) => !w.contains('typically closed on'))
+              .toList(),
           'closed_day_warnings': closedDayWarnings,
           if (lunchBreakNote != null) 'lunch_break_note': lunchBreakNote,
+          if (schedule.lunchAfterStopIndex != null)
+            'lunch_after_stop_index': schedule.lunchAfterStopIndex,
+          if (schedule.lunchStartMin != null)
+            'lunch_start_time':
+                SmartLoopService.formatMinutesAsTime(schedule.lunchStartMin!),
+          if (schedule.lunchDurationMin > 0)
+            'lunch_duration_min': schedule.lunchDurationMin,
           if (paceWarning != null) 'pace_warning': paceWarning,
+          'scheduled_stops': schedule.stops
+              .map(
+                (s) => {
+                  'id': s.id,
+                  'name': s.name,
+                  'leg_min': s.legMin,
+                  'wait_before_open_min': s.waitBeforeOpenMin,
+                  'arrive_time': SmartLoopService.formatMinutesAsTime(s.arriveMin),
+                  'depart_time': SmartLoopService.formatMinutesAsTime(s.departMin),
+                  'visit_duration_min': s.visitDurationMin,
+                  'arrived_closed': s.arrivedClosed,
+                  'closed_on_date': s.closedOnDate,
+                  if (s.effectiveHours.isNotEmpty)
+                    'effective_hours': s.effectiveHours,
+                  if (s.adjustmentNote != null) 'adjustment_note': s.adjustmentNote,
+                },
+              )
+              .toList(),
           'optimized_waypoint_order': orderedWaypoints
               .map((wp) => wp['original_index'] as int)
               .toList(),

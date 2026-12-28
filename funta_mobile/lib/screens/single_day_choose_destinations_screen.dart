@@ -388,8 +388,8 @@ class _SingleDayChooseDestinationsScreenState
   }
 
   int get _windowMin {
-    final startMins = widget.draft.departureTime.hour * 60 +
-        widget.draft.departureTime.minute;
+    final startMins =
+        widget.draft.departureTime.hour * 60 + widget.draft.departureTime.minute;
     final returnMins =
         widget.draft.returnTime.hour * 60 + widget.draft.returnTime.minute;
     return math.max(180, returnMins - startMins);
@@ -697,8 +697,8 @@ class _SingleDayChooseDestinationsScreenState
                       color: FuntaColors.surface.withValues(alpha: 0.95),
                       border: Border(
                         bottom: BorderSide(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.25),
+                          color:
+                              FuntaColors.outlineVariant.withValues(alpha: 0.25),
                         ),
                       ),
                     ),
@@ -900,8 +900,8 @@ class _SingleDayChooseDestinationsScreenState
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: _kInverseOnSurface.withValues(
-                                      alpha: 0.75),
+                                  color: _kInverseOnSurface
+                                      .withValues(alpha: 0.75),
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -1013,8 +1013,9 @@ class _SingleDayChooseDestinationsScreenState
           final chip = chips[index];
           final active = _activeCat == chip.cat;
           return Material(
-            color:
-                active ? FuntaColors.primary : FuntaColors.surfaceContainerLow,
+            color: active
+                ? FuntaColors.primary
+                : FuntaColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: () => setState(() => _activeCat = chip.cat),
@@ -1268,7 +1269,8 @@ class _SingleDayChooseDestinationsScreenState
           ),
           const SizedBox(width: 10),
           Material(
-            color: isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
+            color:
+                isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: () => _toggleSelection(item.id),

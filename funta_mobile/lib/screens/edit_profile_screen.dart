@@ -25,8 +25,9 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  static final List<String> _interestOptions =
-      funtaDefaultCategories.where((c) => c != 'All').toList(growable: false);
+  static final List<String> _interestOptions = funtaDefaultCategories
+      .where((c) => c != 'All')
+      .toList(growable: false);
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;

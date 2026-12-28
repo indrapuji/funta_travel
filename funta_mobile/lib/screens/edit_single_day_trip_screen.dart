@@ -100,6 +100,12 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
       coords: coords,
       hoursList: hoursList,
       departureMin: depMin,
+      travelMode: widget.draft.transport,
+      durationsMin: source.map((s) => s.durationMin).toList(),
+      stopIds: source.map((s) => s.id).toList(),
+      names: source.map((s) => s.name).toList(),
+      categories: source.map((s) => s.cat).toList(),
+      tripWeekday: widget.draft.tripDate.weekday,
     );
     return order.map((idx) => source[idx]).toList();
   }

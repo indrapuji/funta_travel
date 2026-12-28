@@ -484,8 +484,7 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           duration: const Duration(milliseconds: 2400),
         ),
       );
@@ -1271,8 +1270,9 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-            color:
-                isActive ? FuntaColors.onPrimary : FuntaColors.onSurfaceVariant,
+            color: isActive
+                ? FuntaColors.onPrimary
+                : FuntaColors.onSurfaceVariant,
           ),
         ),
       ),
@@ -1389,150 +1389,150 @@ class _MultiStopSmartRouteScreenState extends State<MultiStopSmartRouteScreen> {
               onSelectStop: (idx) => setState(() => _selectedPinIdx = idx),
               fitPadding: const EdgeInsets.fromLTRB(32, 46, 32, 62),
               maxFitZoom: 13.5,
-              fitKey:
-                  'multi_stop_day_${_activeDay}_${stops.length}_$_isMapExpanded',
+              fitKey: 'multi_stop_day_${_activeDay}_${stops.length}_$_isMapExpanded',
             ),
           ),
-          Positioned(
-            top: 12,
-            left: 12,
-            right: 12,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: FuntaColors.surfaceContainerLowest
-                          .withValues(alpha: 0.95),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color:
-                            FuntaColors.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.route_rounded,
-                          size: 14,
-                          color: FuntaColors.primary,
+              Positioned(
+                top: 12,
+                left: 12,
+                right: 12,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
                         ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            _mapLegLabel(_activeDay),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: FuntaColors.onSurface,
-                            ),
+                        decoration: BoxDecoration(
+                          color: FuntaColors.surfaceContainerLowest
+                              .withValues(alpha: 0.95),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: FuntaColors.outlineVariant
+                                .withValues(alpha: 0.4),
                           ),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.route_rounded,
+                              size: 14,
+                              color: FuntaColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                _mapLegLabel(_activeDay),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: FuntaColors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Material(
+                      color: FuntaColors.surfaceContainerLowest
+                          .withValues(alpha: 0.95),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color:
+                              FuntaColors.outlineVariant.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: InkWell(
+                        onTap: () =>
+                            setState(() => _isMapExpanded = !_isMapExpanded),
+                        customBorder: const CircleBorder(),
+                        child: SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: Icon(
+                            _isMapExpanded
+                                ? Icons.close_fullscreen_rounded
+                                : Icons.open_in_full_rounded,
+                            size: 17,
+                            color: FuntaColors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Material(
-                  color: FuntaColors.surfaceContainerLowest
-                      .withValues(alpha: 0.95),
-                  shape: CircleBorder(
-                    side: BorderSide(
+              ),
+              Positioned(
+                bottom: 10,
+                left: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FuntaColors.surfaceContainerLowest
+                        .withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
                       color: FuntaColors.outlineVariant.withValues(alpha: 0.4),
                     ),
                   ),
-                  child: InkWell(
-                    onTap: () =>
-                        setState(() => _isMapExpanded = !_isMapExpanded),
-                    customBorder: const CircleBorder(),
-                    child: SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: Icon(
-                        _isMapExpanded
-                            ? Icons.close_fullscreen_rounded
-                            : Icons.open_in_full_rounded,
-                        size: 17,
-                        color: FuntaColors.onSurface,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 20,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: FuntaColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${safePinIdx + 1}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onPrimary,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          activeStop.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        activeStop.time,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: FuntaColors.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Positioned(
-            bottom: 10,
-            left: 12,
-            right: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-              decoration: BoxDecoration(
-                color:
-                    FuntaColors.surfaceContainerLowest.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: FuntaColors.outlineVariant.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 20,
-                    height: 20,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: FuntaColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${safePinIdx + 1}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      activeStop.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    activeStop.time,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: FuntaColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

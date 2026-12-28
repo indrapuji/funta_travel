@@ -227,6 +227,13 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       coords: coords,
       hoursList: hoursList,
       departureMin: depMin,
+      travelMode: travelMode,
+      durationsMin: dayPlan.stops.map((s) => s.durationMin).toList(),
+      stopIds: dayPlan.stops.map((s) => s.id).toList(),
+      names: dayPlan.stops.map((s) => s.name).toList(),
+      tripWeekday: widget.draft.checkin
+          .add(Duration(days: (dayPlan.day - 1).clamp(0, 30)))
+          .weekday,
     );
 
     final orderedStops = order.map((idx) => dayPlan.stops[idx]).toList();

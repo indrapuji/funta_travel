@@ -239,6 +239,8 @@ class _SingleDayOptimizeRouteScreenState
   int? _apiTransitMin;
   String? _trafficNote;
   String? _firstTransitHint;
+  String? _apiReturnTime;
+  List<String> _scheduleAdjustments = const [];
   List<String> _openingWarnings = const [];
 
   String get _hotelShort {
@@ -293,12 +295,35 @@ class _SingleDayOptimizeRouteScreenState
   }
 
   String get _returnTimeFormatted {
+    if (_apiReturnTime != null && _apiReturnTime!.isNotEmpty) {
+      return _apiReturnTime!;
+    }
+    final city = _cityShort;
+    final origin = SmartLoopService.resolveOriginCoords(widget.draft.hotel, city);
     final startMins = widget.draft.departureTime.hour * 60 +
         widget.draft.departureTime.minute;
-    final endMins = (startMins + _transitMin + _visitMin) % (24 * 60);
-    final hh = (endMins ~/ 60).toString().padLeft(2, '0');
-    final mm = (endMins % 60).toString().padLeft(2, '0');
-    return '$hh:$mm';
+    final sched = SmartLoopService.buildOpeningAwareSchedule(
+      origin: origin,
+      orderedStops: _stops
+          .map(
+            (s) => (
+              id: s.id,
+              name: s.name,
+              coord: SmartLoopService.resolveStopCoords(
+                s.id,
+                area: s.area,
+                city: city,
+              ),
+              hours: s.hours,
+              durationMin: s.durationMin,
+            ),
+          )
+          .toList(),
+      travelMode: widget.draft.transport,
+      departureMin: startMins,
+      tripWeekday: widget.draft.tripDate.weekday,
+    );
+    return sched.returnTime;
   }
 
   Future<void> _runSmartLoopOptimization({required bool fromButton}) async {
@@ -334,6 +359,7 @@ class _SingleDayOptimizeRouteScreenState
           return {
             'id': s.id,
             'name': s.name,
+            'category': s.cat,
             'latitude': c.lat,
             'longitude': c.lng,
             'hours': s.hours,
@@ -343,6 +369,8 @@ class _SingleDayOptimizeRouteScreenState
         travelMode: travelMode,
         optimizeWaypointOrder: true,
         departureTime: _departureTimeString,
+        tripWeekday: widget.draft.tripDate.weekday,
+        pace: widget.draft.pace,
       );
       if (!mounted) return;
 
@@ -368,9 +396,17 @@ class _SingleDayOptimizeRouteScreenState
         }
       }
 
+      final closedWarnings = result['closed_day_warnings'] is List
+          ? (result['closed_day_warnings'] as List).whereType<String>().toList()
+          : const <String>[];
       final rawWarnings = result['opening_hour_warnings'];
-      final warnings = rawWarnings is List
+      final hourWarnings = rawWarnings is List
           ? rawWarnings.whereType<String>().toList()
+          : const <String>[];
+      final warnings = [...closedWarnings, ...hourWarnings];
+      final rawAdjustments = result['schedule_adjustments'];
+      final adjustments = rawAdjustments is List
+          ? rawAdjustments.whereType<String>().toList()
           : const <String>[];
 
       setState(() {
@@ -382,8 +418,10 @@ class _SingleDayOptimizeRouteScreenState
         if (seconds != null && seconds > 0) {
           _apiTransitMin = (seconds / 60).round();
         }
+        _apiReturnTime = result['return_time'] as String?;
         _trafficNote = result['traffic_note'] as String?;
         _firstTransitHint = transitHint;
+        _scheduleAdjustments = adjustments;
         _openingWarnings = warnings;
         _optimized = true;
         if (fromButton) _optimizePressed = true;
@@ -942,6 +980,18 @@ class _SingleDayOptimizeRouteScreenState
                             height: 1.4,
                             fontWeight: FontWeight.w600,
                             color: FuntaColors.primary,
+                          ),
+                        ),
+                      ],
+                      if (_scheduleAdjustments.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Hours synced: ${_scheduleAdjustments.first}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0F766E),
                           ),
                         ),
                       ],

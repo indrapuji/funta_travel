@@ -120,8 +120,7 @@ class _MultiTransportOptimizeConfig {
   }
 }
 
-const Map<FuntaTransportKey, _MultiTransportOptimizeConfig> _kMultiModeConfigs =
-    {
+const Map<FuntaTransportKey, _MultiTransportOptimizeConfig> _kMultiModeConfigs = {
   FuntaTransportKey.transit: _MultiTransportOptimizeConfig(
     mode: FuntaTransportKey.transit,
     headerSuffix: 'Transit',
@@ -191,7 +190,9 @@ class _MultiDayOptimizeRoutesScreenState
   List<ActiveTripDayPlan> _dayPlans = const [];
   List<bool> _optimizedDays = const [];
   List<String?> _dayNotes = const [];
+  List<String?> _dayAdjustments = const [];
   List<String?> _dayWarnings = const [];
+  List<String?> _dayReturnTimes = const [];
   bool _allOptimizedPressed = false;
   bool _isOptimizing = false;
   bool _isLoadingPlans = false;
@@ -214,7 +215,9 @@ class _MultiDayOptimizeRoutesScreenState
       _dayPlans = List<ActiveTripDayPlan>.from(widget.dayPlans!);
       _optimizedDays = List<bool>.filled(_dayPlans.length, false);
       _dayNotes = List<String?>.filled(_dayPlans.length, null);
+      _dayAdjustments = List<String?>.filled(_dayPlans.length, null);
       _dayWarnings = List<String?>.filled(_dayPlans.length, null);
+      _dayReturnTimes = List<String?>.filled(_dayPlans.length, null);
       _runOptimizeAll(fromButton: false);
     } else {
       _loadPlansFromApi();
@@ -232,7 +235,9 @@ class _MultiDayOptimizeRoutesScreenState
         _dayPlans = fetched;
         _optimizedDays = List<bool>.filled(fetched.length, false);
         _dayNotes = List<String?>.filled(fetched.length, null);
+        _dayAdjustments = List<String?>.filled(fetched.length, null);
         _dayWarnings = List<String?>.filled(fetched.length, null);
+        _dayReturnTimes = List<String?>.filled(fetched.length, null);
         _isLoadingPlans = false;
       });
       if (fetched.isNotEmpty) {
@@ -287,6 +292,8 @@ class _MultiDayOptimizeRoutesScreenState
         travelMode: travelMode,
         optimizeWaypointOrder: true,
         departureTime: widget.draft.departureTime,
+        tripWeekday: widget.draft.checkin.add(Duration(days: idx)).weekday,
+        pace: widget.draft.pace,
       );
       if (!mounted) return;
 
@@ -318,12 +325,26 @@ class _MultiDayOptimizeRoutesScreenState
       }
       note ??= result['traffic_note'] as String?;
 
+      final rawClosed = result['closed_day_warnings'];
       final rawWarnings = result['opening_hour_warnings'];
-      final firstWarning = (rawWarnings is List &&
-              rawWarnings.isNotEmpty &&
-              rawWarnings.first is String)
-          ? rawWarnings.first as String
+      final firstClosed = (rawClosed is List &&
+              rawClosed.isNotEmpty &&
+              rawClosed.first is String)
+          ? rawClosed.first as String
           : null;
+      final firstWarning = firstClosed ??
+          ((rawWarnings is List &&
+                  rawWarnings.isNotEmpty &&
+                  rawWarnings.first is String)
+              ? rawWarnings.first as String
+              : null);
+      final rawAdjustments = result['schedule_adjustments'];
+      final firstAdj = (rawAdjustments is List &&
+              rawAdjustments.isNotEmpty &&
+              rawAdjustments.first is String)
+          ? rawAdjustments.first as String
+          : null;
+      final apiReturn = result['return_time'] as String?;
 
       setState(() {
         _dayPlans[idx] = ActiveTripDayPlan(
@@ -335,7 +356,9 @@ class _MultiDayOptimizeRoutesScreenState
         );
         _optimizedDays[idx] = true;
         _dayNotes[idx] = note;
+        _dayAdjustments[idx] = firstAdj;
         _dayWarnings[idx] = firstWarning;
+        _dayReturnTimes[idx] = apiReturn;
       });
     } catch (_) {
       if (!mounted) return;
@@ -814,12 +837,32 @@ class _MultiDayOptimizeRoutesScreenState
     final isPreviewSelected = _selectedPreviewDayIndex == idx;
     final visitMin =
         dp.stops.fold<int>(0, (sum, stop) => sum + stop.durationMin);
-    final returnTime = MultiDayFormatters.computeReturnTime(
-      widget.draft.departureTime,
-      dp.transitMin,
-      visitMin,
-      idx,
-    );
+    final returnTime = _dayReturnTimes[idx] ??
+        SmartLoopService.buildOpeningAwareSchedule(
+          origin: SmartLoopService.resolveOriginCoords(
+            widget.draft.hotel,
+            _cityShort,
+          ),
+          orderedStops: dp.stops
+              .map(
+                (s) => (
+                  id: s.id,
+                  name: s.name,
+                  coord: SmartLoopService.resolveStopCoords(
+                    s.id,
+                    area: s.area,
+                    city: _cityShort,
+                  ),
+                  hours: s.hours,
+                  durationMin: s.durationMin,
+                ),
+              )
+              .toList(),
+          travelMode: widget.draft.transport,
+          departureMin:
+              MultiDayFormatters.parseTimeMinutes(widget.draft.departureTime),
+          tripWeekday: widget.draft.checkin.add(Duration(days: idx)).weekday,
+        ).returnTime;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1008,8 +1051,7 @@ class _MultiDayOptimizeRoutesScreenState
               Expanded(
                 child: _metricTile(
                   label: cfg.travelMetricLabel,
-                  value:
-                      MultiDayFormatters.formatDurationCompact(dp.transitMin),
+                  value: MultiDayFormatters.formatDurationCompact(dp.transitMin),
                   valueColor: FuntaColors.onSurface,
                 ),
               ),
@@ -1031,7 +1073,9 @@ class _MultiDayOptimizeRoutesScreenState
               ),
             ],
           ),
-          if (_dayNotes[idx] != null || _dayWarnings[idx] != null) ...[
+          if (_dayNotes[idx] != null ||
+              _dayAdjustments[idx] != null ||
+              _dayWarnings[idx] != null) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1052,8 +1096,21 @@ class _MultiDayOptimizeRoutesScreenState
                         color: FuntaColors.primary,
                       ),
                     ),
-                  if (_dayWarnings[idx] != null) ...[
+                  if (_dayAdjustments[idx] != null) ...[
                     if (_dayNotes[idx] != null) const SizedBox(height: 4),
+                    Text(
+                      'Hours synced: ${_dayAdjustments[idx]!}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0F766E),
+                      ),
+                    ),
+                  ],
+                  if (_dayWarnings[idx] != null) ...[
+                    if (_dayNotes[idx] != null || _dayAdjustments[idx] != null)
+                      const SizedBox(height: 4),
                     Text(
                       'Hours check: ${_dayWarnings[idx]!}',
                       style: const TextStyle(
@@ -1111,7 +1168,6 @@ class _MultiDayOptimizeRoutesScreenState
       ),
     );
   }
-
   Widget _buildCompactLoopStrip(ActiveTripDayPlan dp, bool highlighted) {
     final nodes = <Widget>[
       _miniNode('H', FuntaColors.onSurface),

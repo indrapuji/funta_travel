@@ -364,16 +364,86 @@ class _MultiDayItineraryResultScreenState
     return _DayCostBreakdown(tickets: tickets, transit: transit);
   }
 
+  SmartDaySchedule _computeDaySchedule(
+    ActiveTripDayPlan dp, {
+    int? dayIdx,
+  }) {
+    final city = _inferredCity;
+    final origin = SmartLoopService.resolveOriginCoords(_draft.hotel, city);
+    final modeKey = resolveMultiDayTransportKey(_draft.transport);
+    final requestedDep =
+        MultiDayFormatters.parseTimeMinutes(_draft.departureTime);
+
+    List<int>? legOverrides;
+    final computed = dayIdx != null ? _computedByDay[dayIdx] : null;
+    final rawLegs = computed?['legs'];
+    if (rawLegs is List && rawLegs.length > dp.stops.length) {
+      legOverrides = [
+        for (final leg in rawLegs)
+          if (leg is Map<String, dynamic>)
+            (((leg['duration_seconds'] as num?)?.toInt() ?? 600) / 60)
+                .round()
+                .clamp(3, 240),
+      ];
+    } else {
+      legOverrides = [
+        for (int i = 0; i < dp.stops.length; i++)
+          _legMinutesForStop(
+            modeKey: modeKey,
+            toId: dp.stops[i].id,
+            index: i,
+          ),
+        _legMinutesForStop(
+          modeKey: modeKey,
+          toId: 'return',
+          index: dp.stops.length,
+        ),
+      ];
+    }
+
+    return SmartLoopService.buildOpeningAwareSchedule(
+      origin: origin,
+      orderedStops: dp.stops
+          .map(
+            (s) => (
+              id: s.id,
+              name: s.name,
+              coord: SmartLoopService.resolveStopCoords(
+                s.id,
+                area: s.area,
+                city: city,
+              ),
+              hours: s.hours,
+              durationMin: s.durationMin,
+            ),
+          )
+          .toList(),
+      travelMode: _draft.transport,
+      departureMin: requestedDep,
+      legMinsOverride: legOverrides,
+      tripWeekday: _draft.checkin
+          .add(Duration(days: dayIdx ?? (dp.day - 1).clamp(0, 30)))
+          .weekday,
+    );
+  }
+
   void _openActiveTrip() {
+    final activeIdx = _activeDayIdx.clamp(0, _dayPlans.length - 1);
+    final firstSched = _dayPlans.isNotEmpty
+        ? _computeDaySchedule(_dayPlans[activeIdx], dayIdx: activeIdx)
+        : null;
+    final effectiveDepart =
+        firstSched?.effectiveDepartureTime ?? _draft.departureTime;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ActiveMultiDayTripScreen(
           tripName: _draft.tripName,
           hotel: _draft.hotel,
           transport: _draft.transport,
-          departureTime: _draft.departureTime,
+          departureTime: effectiveDepart,
           dayPlans: _dayPlans,
           isCustomTrip: true,
+          startDate: _draft.checkin,
         ),
       ),
     );
@@ -406,6 +476,12 @@ class _MultiDayItineraryResultScreenState
   }
 
   void _handleSaveTrip() {
+    final firstSched = _dayPlans.isNotEmpty
+        ? _computeDaySchedule(_dayPlans.first, dayIdx: 0)
+        : null;
+    final effectiveDepart =
+        firstSched?.effectiveDepartureTime ?? _draft.departureTime;
+    final returnTimeStr = firstSched?.returnTime ?? '19:30';
     final stopsCount =
         _dayPlans.fold<int>(0, (sum, dp) => sum + dp.stops.length);
     final totalDistKm =
@@ -434,8 +510,8 @@ class _MultiDayItineraryResultScreenState
         destination: _draft.city,
         hotel: _draft.hotel,
         transport: _draft.transport,
-        departureTime: _draft.departureTime,
-        returnTime: '19:30',
+        departureTime: effectiveDepart,
+        returnTime: returnTimeStr,
         isMulti: true,
         totalDays: _draft.days,
         isCustom: true,
@@ -454,7 +530,7 @@ class _MultiDayItineraryResultScreenState
       'city': _draft.city,
       'hotel': _draft.hotel,
       'transport': _draft.transport,
-      'departure_time': _draft.departureTime,
+      'departure_time': effectiveDepart,
       'distance_km': double.parse(totalDistKm.toStringAsFixed(1)),
       'estimated_cost_idr': grandTotal,
       'days': _dayPlans
@@ -541,33 +617,27 @@ class _MultiDayItineraryResultScreenState
     );
     final transportBadge = modeMeta.shortLabel;
 
-    // Compute timeline stop arrival/departure windows
-    int curMin = MultiDayFormatters.parseTimeMinutes(_draft.departureTime);
-    final stopWindows = <String>[];
-    final legMins = <int>[];
-    for (int i = 0; i < dp.stops.length; i++) {
-      final leg = _legMinutesForStop(
-        modeKey: modeMeta.key,
-        toId: dp.stops[i].id,
-        index: i,
-      );
-      legMins.add(leg);
-      curMin += leg;
-      final arr = curMin;
-      final dep = curMin + dp.stops[i].durationMin;
-      curMin = dep;
-      stopWindows.add(
-        '${MultiDayFormatters.formatTimeHHmm(arr)} – ${MultiDayFormatters.formatTimeHHmm(dep)}',
-      );
-    }
-    final returnLegMin = _legMinutesForStop(
-      modeKey: modeMeta.key,
-      toId: 'return',
-      index: dp.stops.length,
-    );
-    legMins.add(returnLegMin);
-    final returnTimeStr =
-        MultiDayFormatters.formatTimeHHmm(curMin + returnLegMin);
+    // Compute opening-hours-aware timeline arrival/departure windows
+    final dayIdx = _activeDayIdx.clamp(0, _dayPlans.length - 1);
+    final daySchedule = _computeDaySchedule(dp, dayIdx: dayIdx);
+    final legMins = <int>[
+      for (int i = 0; i < dp.stops.length; i++)
+        i < daySchedule.stops.length
+            ? daySchedule.stops[i].legMin
+            : _legMinutesForStop(
+                modeKey: modeMeta.key,
+                toId: dp.stops[i].id,
+                index: i,
+              ),
+      daySchedule.returnLegMin,
+    ];
+    final stopWindows = <String>[
+      for (int i = 0; i < dp.stops.length; i++)
+        i < daySchedule.stops.length
+            ? daySchedule.stops[i].timeRange
+            : '${_draft.departureTime} – ${MultiDayFormatters.formatTimeHHmm(MultiDayFormatters.parseTimeMinutes(_draft.departureTime) + dp.stops[i].durationMin)}',
+    ];
+    final returnTimeStr = daySchedule.returnTime;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -700,10 +770,13 @@ class _MultiDayItineraryResultScreenState
                         dayPlan: dp,
                         returnTimeStr: returnTimeStr,
                       ),
-                      if (_computedByDay[_activeDayIdx] != null) ...[
+                      if (_computedByDay[dayIdx] != null ||
+                          daySchedule.adjustmentNotes.isNotEmpty ||
+                          daySchedule.warnings.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _buildDaySmartLoopInsightsCard(
-                          _computedByDay[_activeDayIdx]!,
+                          _computedByDay[dayIdx] ?? const {},
+                          daySchedule: daySchedule,
                         ),
                       ],
                       const SizedBox(height: 20),
@@ -712,6 +785,7 @@ class _MultiDayItineraryResultScreenState
                         legMins: legMins,
                         stopWindows: stopWindows,
                         returnTimeStr: returnTimeStr,
+                        daySchedule: daySchedule,
                       ),
                     ],
                   ),
@@ -732,7 +806,10 @@ class _MultiDayItineraryResultScreenState
     );
   }
 
-  Widget _buildDaySmartLoopInsightsCard(Map<String, dynamic> data) {
+  Widget _buildDaySmartLoopInsightsCard(
+    Map<String, dynamic> data, {
+    required SmartDaySchedule daySchedule,
+  }) {
     final legs = data['legs'];
     String? transitHint;
     if (legs is List) {
@@ -749,11 +826,24 @@ class _MultiDayItineraryResultScreenState
     final closed = data['closed_day_warnings'] is List
         ? (data['closed_day_warnings'] as List).whereType<String>().toList()
         : const <String>[];
-    final hours = data['opening_hour_warnings'] is List
-        ? (data['opening_hour_warnings'] as List).whereType<String>().toList()
-        : const <String>[];
+    final adjustments = daySchedule.adjustmentNotes.isNotEmpty
+        ? daySchedule.adjustmentNotes
+        : (data['schedule_adjustments'] is List
+            ? (data['schedule_adjustments'] as List).whereType<String>().toList()
+            : const <String>[]);
+    final hours = daySchedule.warnings.isNotEmpty
+        ? daySchedule.warnings
+        : (data['opening_hour_warnings'] is List
+            ? (data['opening_hour_warnings'] as List)
+                .whereType<String>()
+                .toList()
+            : const <String>[]);
     final warnings = [...closed, ...hours];
-    if (note == null && lunch == null && paceWarn == null && warnings.isEmpty) {
+    if (note == null &&
+        lunch == null &&
+        paceWarn == null &&
+        adjustments.isEmpty &&
+        warnings.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -786,6 +876,18 @@ class _MultiDayItineraryResultScreenState
                 height: 1.4,
                 fontWeight: FontWeight.w600,
                 color: FuntaColors.primary,
+              ),
+            ),
+          ],
+          for (final adj in adjustments) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Opening-hours sync: $adj',
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0F766E),
               ),
             ),
           ],
@@ -1343,8 +1445,10 @@ class _MultiDayItineraryResultScreenState
     required List<int> legMins,
     required List<String> stopWindows,
     required String returnTimeStr,
+    required SmartDaySchedule daySchedule,
   }) {
     final stops = dayPlan.stops;
+    final effectiveDepartStr = daySchedule.effectiveDepartureTime;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1397,7 +1501,9 @@ class _MultiDayItineraryResultScreenState
         // Start Anchor Card
         _buildAnchorCard(
           isStart: true,
-          badgeText: 'START · ${_draft.departureTime}',
+          badgeText: daySchedule.wasDepartureAdjusted
+              ? 'START · $effectiveDepartStr (from ${_draft.departureTime})'
+              : 'START · $effectiveDepartStr',
           title: _draft.hotel,
           trailingWidget: Material(
             color: FuntaColors.surfaceContainerLowest,
@@ -1436,12 +1542,27 @@ class _MultiDayItineraryResultScreenState
               toName: stops[i].name,
             ),
           ),
+          if (i < daySchedule.stops.length &&
+              daySchedule.stops[i].adjustmentNote != null) ...[
+            const SizedBox(height: 8),
+            _buildScheduleBufferNote(
+              daySchedule.stops[i].adjustmentNote!,
+              isWarning: daySchedule.stops[i].arrivedClosed,
+            ),
+          ],
           const SizedBox(height: 10),
           _buildStopCard(
             index: i,
             stop: stops[i],
             timeRange: stopWindows[i],
+            scheduledStop:
+                i < daySchedule.stops.length ? daySchedule.stops[i] : null,
           ),
+          if (daySchedule.lunchAfterStopIndex == i &&
+              daySchedule.lunchStartMin != null) ...[
+            const SizedBox(height: 10),
+            _buildLunchBreakTimelineCard(daySchedule),
+          ],
         ],
 
         // Return Connector & Anchor
@@ -1960,10 +2081,147 @@ class _MultiDayItineraryResultScreenState
     );
   }
 
+  Widget _buildLunchBreakTimelineCard(SmartDaySchedule schedule) {
+    final startMin = schedule.lunchStartMin ?? (12 * 60);
+    final endMin = startMin + schedule.lunchDurationMin;
+    final window =
+        '${MultiDayFormatters.formatTimeHHmm(startMin)} – ${MultiDayFormatters.formatTimeHHmm(endMin)}';
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: FuntaColors.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                Container(
+                  width: 24,
+                  height: 24,
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFF3E0),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.restaurant_rounded,
+                    size: 13,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: FuntaColors.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBF2),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'LUNCH BREAK · $window',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          schedule.lunchNote ??
+                              'Flexible midday dining break near route',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: FuntaColors.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _miniBadge(
+                    '${schedule.lunchDurationMin}m',
+                    const Color(0xFFFEF3C7),
+                    const Color(0xFF92400E),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScheduleBufferNote(String note, {bool isWarning = false}) {
+    final bg = isWarning
+        ? const Color(0xFFFEF3C7)
+        : FuntaColors.primaryFixed.withValues(alpha: 0.55);
+    final fg = isWarning
+        ? const Color(0xFF92400E)
+        : FuntaColors.onPrimaryFixedVariant;
+    return Padding(
+      padding: const EdgeInsets.only(left: 40),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: fg.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isWarning ? Icons.schedule_rounded : Icons.access_time_filled_rounded,
+              size: 14,
+              color: fg,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                note,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.3,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStopCard({
     required int index,
     required ActiveTripStop stop,
     required String timeRange,
+    SmartScheduledStop? scheduledStop,
   }) {
     final cityLabel = _inferredCity;
     final dynamicFee = SmartLoopService.formattedTicketFeeForStop(stop.id);
@@ -1977,6 +2235,7 @@ class _MultiDayItineraryResultScreenState
           highlights: const [],
         );
     final feeLabel = det.fee == 'Free' ? 'Free Entry' : 'Entry ${det.fee}';
+    final displayDur = scheduledStop?.visitDurationMin ?? stop.durationMin;
 
     return IntrinsicHeight(
       child: Row(
@@ -2067,7 +2326,7 @@ class _MultiDayItineraryResultScreenState
                                 const SizedBox(width: 6),
                                 _miniBadge(
                                   MultiDayFormatters.formatDurationHourMin(
-                                    stop.durationMin,
+                                    displayDur,
                                   ),
                                   FuntaColors.surfaceContainer,
                                   FuntaColors.onSurfaceVariant,
@@ -2136,7 +2395,7 @@ class _MultiDayItineraryResultScreenState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${det.area} · Open ${stop.hours}',
+                                  '${det.area} · Open ${(scheduledStop != null && scheduledStop.effectiveHours.isNotEmpty) ? scheduledStop.effectiveHours : stop.hours}',
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,

@@ -143,10 +143,13 @@ class _MultiDayOrganizeDaysScreenState
       origin: origin,
       travelMode: widget.draft.transport,
       idOf: (s) => s.id,
+      nameOf: (s) => s.name,
       areaOf: (s) => s.area,
       hoursOf: (s) => s.hours,
+      durationOf: (s) => s.durationMin,
       departureMin: departureMin,
       city: widget.draft.city,
+      startWeekday: widget.draft.checkin.weekday,
     );
 
     if (clusters.isEmpty) {

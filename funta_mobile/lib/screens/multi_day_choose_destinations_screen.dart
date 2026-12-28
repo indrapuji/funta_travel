@@ -125,7 +125,8 @@ class _MultiDayChooseDestinationsScreenState
           );
         }).toList();
 
-        final defaultCount = (widget.draft.days * 4).clamp(1, fetched.length);
+        final defaultCount =
+            (widget.draft.days * 4).clamp(1, fetched.length);
         setState(() {
           _catalog = fetched;
           _selectedIds = fetched.take(defaultCount).map((e) => e.id).toList();

@@ -90,6 +90,7 @@ class ActiveMultiDayTripScreen extends StatefulWidget {
   final bool isCustomTrip;
   final int initialDayIdx;
   final Map<String, bool>? initialVisitedMap;
+  final DateTime? startDate;
   final VoidCallback? onBack;
   final VoidCallback? onFinishTrip;
   final VoidCallback? onSaveExit;
@@ -104,6 +105,7 @@ class ActiveMultiDayTripScreen extends StatefulWidget {
     this.isCustomTrip = false,
     this.initialDayIdx = 0,
     this.initialVisitedMap,
+    this.startDate,
     this.onBack,
     this.onFinishTrip,
     this.onSaveExit,
@@ -118,12 +120,30 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   int _activeDayIdx = 0;
   bool _hasSavedUpdate = false;
   final Map<String, bool> _visitedMap = <String, bool>{};
+  final Map<int, int> _delayByDay = <int, int>{};
+  late List<ActiveTripDayPlan> _activePlans;
 
   @override
   void initState() {
     super.initState();
-    if (_plans.isNotEmpty) {
-      _activeDayIdx = widget.initialDayIdx.clamp(0, _plans.length - 1);
+    final source = (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
+        ? widget.dayPlans!
+        : (widget.isCustomTrip
+            ? kMultiDayCuratedFallbackPlans
+            : kMultiDayClassicFallbackPlans);
+    _activePlans = source
+        .map(
+          (p) => ActiveTripDayPlan(
+            day: p.day,
+            theme: p.theme,
+            distKm: p.distKm,
+            transitMin: p.transitMin,
+            stops: List<ActiveTripStop>.from(p.stops),
+          ),
+        )
+        .toList();
+    if (_activePlans.isNotEmpty) {
+      _activeDayIdx = widget.initialDayIdx.clamp(0, _activePlans.length - 1);
     }
     if (widget.initialVisitedMap != null) {
       _visitedMap.addAll(widget.initialVisitedMap!);
@@ -135,25 +155,179 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     });
   }
 
+  int get _activeDelayMin => _delayByDay[_activeDayIdx] ?? 0;
+
+  int _weekdayForDay(int dayIdx) =>
+      (widget.startDate ?? DateTime.now()).add(Duration(days: dayIdx)).weekday;
+
+  SmartDaySchedule _computeLiveDaySchedule(int dayIdx) {
+    final safeIdx = dayIdx.clamp(0, _activePlans.length - 1);
+    final plan = _activePlans[safeIdx];
+    final city = _inferredCity;
+    final origin = SmartLoopService.resolveOriginCoords(widget.hotel, city);
+    final baseDep =
+        SmartLoopService.parseTimeMinutes(widget.departureTime) ?? (8 * 60);
+    final delay = _delayByDay[safeIdx] ?? 0;
+    final effDep = (baseDep + delay).clamp(5 * 60, 22 * 60);
+    final legOverrides = <int>[
+      for (int i = 0; i < plan.stops.length; i++)
+        _legMinutesForLeg(plan, i, false),
+      _legMinutesForLeg(plan, plan.stops.length, true),
+    ];
+    return SmartLoopService.buildOpeningAwareSchedule(
+      origin: origin,
+      orderedStops: plan.stops
+          .map(
+            (s) => (
+              id: s.id,
+              name: s.name,
+              coord: SmartLoopService.resolveStopCoords(
+                s.id,
+                area: s.area,
+                city: city,
+              ),
+              hours: s.hours,
+              durationMin: s.durationMin,
+            ),
+          )
+          .toList(),
+      travelMode: widget.transport,
+      departureMin: effDep,
+      legMinsOverride: legOverrides,
+      allowAutoShiftDeparture: false,
+      tripWeekday: _weekdayForDay(safeIdx),
+      includeLunchBreak: true,
+    );
+  }
+
+  void _shiftDaySchedule(int deltaMin) {
+    setState(() {
+      _delayByDay[_activeDayIdx] = (_activeDelayMin + deltaMin).clamp(-60, 240);
+      _hasSavedUpdate = true;
+    });
+  }
+
+  void _resetDayScheduleShift() {
+    if (_activeDelayMin == 0) return;
+    setState(() {
+      _delayByDay[_activeDayIdx] = 0;
+    });
+  }
+
+  void _skipDayStopAt(int idx) {
+    final plan = _activePlan;
+    if (idx < 0 || idx >= plan.stops.length) return;
+    final nextStops = List<ActiveTripStop>.from(plan.stops);
+    final removed = nextStops.removeAt(idx);
+    setState(() {
+      _activePlans[_activeDayIdx] = ActiveTripDayPlan(
+        day: plan.day,
+        theme: plan.theme,
+        distKm: plan.distKm,
+        transitMin: plan.transitMin,
+        stops: nextStops,
+      );
+      _visitedMap.remove('$_activeDayIdx-${removed.id}');
+      _hasSavedUpdate = true;
+    });
+    _persistProgress();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content:
+              Text('Skipped ${removed.name}. Day ${plan.day} updated live.'),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              if (!mounted) return;
+              final cur = _activePlans[_activeDayIdx];
+              final restored = List<ActiveTripStop>.from(cur.stops);
+              restored.insert(idx.clamp(0, restored.length), removed);
+              setState(() {
+                _activePlans[_activeDayIdx] = ActiveTripDayPlan(
+                  day: cur.day,
+                  theme: cur.theme,
+                  distKm: cur.distKm,
+                  transitMin: cur.transitMin,
+                  stops: restored,
+                );
+              });
+              _persistProgress();
+            },
+          ),
+        ),
+      );
+  }
+
+  void _swapDayStopWithOpenAlt(int idx, SmartScheduledStop? scheduledStop) {
+    final plan = _activePlan;
+    if (idx < 0 || idx >= plan.stops.length) return;
+    final oldStop = plan.stops[idx];
+    final exclude = plan.stops.map((s) => s.id).toSet();
+    final wd = _weekdayForDay(_activeDayIdx);
+    final alt = SmartLoopService.suggestOpenAlternative(
+      stopId: oldStop.id,
+      city: _inferredCity,
+      tripWeekday: wd,
+      arrivalMin: scheduledStop?.arriveMin ?? (14 * 60),
+      excludeIds: exclude,
+    );
+    if (alt == null) {
+      _skipDayStopAt(idx);
+      return;
+    }
+    final coord = SmartLoopService.resolveStopCoords(
+      alt.id,
+      area: alt.area,
+      city: _inferredCity,
+    );
+    final replacement = ActiveTripStop(
+      id: alt.id,
+      name: alt.name,
+      area: alt.area,
+      durationMin: alt.durationMin,
+      hours: SmartLoopService.resolveEffectiveHours(
+        alt.id,
+        alt.hours,
+        weekday: wd,
+        name: alt.name,
+      ),
+      imageAsset: alt.imageAsset,
+      mapCoord: Offset(coord.lat, coord.lng),
+    );
+    final nextStops = List<ActiveTripStop>.from(plan.stops);
+    nextStops[idx] = replacement;
+    setState(() {
+      _activePlans[_activeDayIdx] = ActiveTripDayPlan(
+        day: plan.day,
+        theme: plan.theme,
+        distKm: plan.distKm,
+        transitMin: plan.transitMin,
+        stops: nextStops,
+      );
+      _visitedMap.remove('$_activeDayIdx-${oldStop.id}');
+      _hasSavedUpdate = true;
+    });
+    _persistProgress();
+    _showToast('Swapped ${oldStop.name} → ${alt.name} (open live).');
+  }
+
   void _persistProgress() {
     ActiveTripProgressService.instance.saveMultiDayProgress(
       tripName: widget.tripName,
       hotel: widget.hotel,
       transport: widget.transport,
       departureTime: widget.departureTime,
-      dayPlans: _plans,
+      dayPlans: _activePlans,
       isCustomTrip: widget.isCustomTrip,
       activeDayIdx: _activeDayIdx,
       visitedMap: _visitedMap,
     );
   }
 
-  List<ActiveTripDayPlan> get _plans =>
-      (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
-          ? widget.dayPlans!
-          : (widget.isCustomTrip
-              ? kMultiDayCuratedFallbackPlans
-              : kMultiDayClassicFallbackPlans);
+  List<ActiveTripDayPlan> get _plans => _activePlans;
 
   String get _inferredCity => SmartLoopService.inferCityFromContext(
         hotel: widget.hotel,
@@ -581,6 +755,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         .length;
     final allDayDone = _isDayComplete(_activeDayIdx);
     final modeMeta = _transportMeta;
+    final liveSchedule = _computeLiveDaySchedule(_activeDayIdx);
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -729,8 +904,10 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                         },
                       ),
                       const SizedBox(height: 20),
-                      _buildStartAnchorCard(),
-                      const SizedBox(height: 20),
+                      _buildStartAnchorCard(liveSchedule),
+                      const SizedBox(height: 12),
+                      _buildLiveShiftBar(liveSchedule),
+                      const SizedBox(height: 18),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -769,7 +946,18 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        _buildStopCheckInCard(plan.stops[i], i),
+                        _buildStopCheckInCard(
+                          plan.stops[i],
+                          i,
+                          i < liveSchedule.stops.length
+                              ? liveSchedule.stops[i]
+                              : null,
+                        ),
+                        if (liveSchedule.lunchAfterStopIndex == i &&
+                            liveSchedule.lunchStartMin != null) ...[
+                          const SizedBox(height: 12),
+                          _buildLiveLunchCard(liveSchedule),
+                        ],
                       ],
                       const SizedBox(height: 12),
                       _buildTransitConnector(
@@ -788,7 +976,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      _buildReturnAnchorCard(),
+                      _buildReturnAnchorCard(liveSchedule),
                     ],
                   ),
                 ),
@@ -1442,7 +1630,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     );
   }
 
-  Widget _buildStartAnchorCard() {
+  Widget _buildStartAnchorCard(SmartDaySchedule liveSchedule) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -1473,7 +1661,9 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DEPART ${widget.departureTime}',
+                  _activeDelayMin == 0
+                      ? 'DEPART ${liveSchedule.effectiveDepartureTime}'
+                      : 'DEPART ${liveSchedule.effectiveDepartureTime} (${_activeDelayMin > 0 ? '+$_activeDelayMin' : _activeDelayMin}m)',
                   style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.4,
@@ -1523,6 +1713,179 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveShiftBar(SmartDaySchedule liveSchedule) {
+    final stops = _activePlan.stops;
+    int riskCount = 0;
+    for (int i = 0; i < stops.length && i < liveSchedule.stops.length; i++) {
+      if (_visitedMap['$_activeDayIdx-${stops[i].id}'] == true) continue;
+      final st = liveSchedule.stops[i];
+      final margin = SmartLoopService.closingMarginMinutes(
+        st.effectiveHours,
+        st.arriveMin,
+      );
+      if (st.closedOnDate ||
+          st.arrivedClosed ||
+          (margin != null && margin < 45)) {
+        riskCount++;
+      }
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: riskCount > 0
+            ? const Color(0xFFFFFBEB)
+            : FuntaColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: riskCount > 0
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+              : FuntaColors.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                riskCount > 0
+                    ? Icons.warning_amber_rounded
+                    : Icons.update_rounded,
+                size: 16,
+                color: riskCount > 0
+                    ? const Color(0xFFB45309)
+                    : FuntaColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  riskCount > 0
+                      ? '$riskCount upcoming stop(s) near closing or closed — swap or skip below'
+                      : (_activeDelayMin == 0
+                          ? 'Live ETA Sync · On time (Return ${liveSchedule.returnTime})'
+                          : 'Day ${_activePlan.day} Shifted ${_activeDelayMin > 0 ? '+$_activeDelayMin' : _activeDelayMin}m · Return ${liveSchedule.returnTime}'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: riskCount > 0
+                        ? const Color(0xFF92400E)
+                        : FuntaColors.onSurface,
+                  ),
+                ),
+              ),
+              if (_activeDelayMin != 0)
+                GestureDetector(
+                  onTap: _resetDayScheduleShift,
+                  child: const Text(
+                    'Reset',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: FuntaColors.primary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _shiftChip('-15m', () => _shiftDaySchedule(-15)),
+              const SizedBox(width: 6),
+              _shiftChip('+15m Delay', () => _shiftDaySchedule(15)),
+              const SizedBox(width: 6),
+              _shiftChip('+30m Delay', () => _shiftDaySchedule(30)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _shiftChip(String label, VoidCallback onTap) {
+    return Expanded(
+      child: Material(
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: FuntaColors.primary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveLunchCard(SmartDaySchedule schedule) {
+    final startMin = schedule.lunchStartMin ?? (12 * 60);
+    final endMin = startMin + schedule.lunchDurationMin;
+    final window =
+        '${SmartLoopService.formatMinutesAsTime(startMin)} – ${SmartLoopService.formatMinutesAsTime(endMin)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF2),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFEF3C7),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.restaurant_rounded,
+              size: 16,
+              color: Color(0xFFB45309),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'LUNCH BREAK · $window',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+                Text(
+                  schedule.lunchNote ??
+                      'Flexible midday dining break near route',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: FuntaColors.onSurface,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1916,8 +2279,31 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     );
   }
 
-  Widget _buildStopCheckInCard(ActiveTripStop stop, int idx) {
+  Widget _buildStopCheckInCard(
+    ActiveTripStop stop,
+    int idx,
+    SmartScheduledStop? scheduledStop,
+  ) {
     final isDone = _visitedMap['$_activeDayIdx-${stop.id}'] == true;
+    final liveHours =
+        (scheduledStop != null && scheduledStop.effectiveHours.isNotEmpty)
+            ? scheduledStop.effectiveHours
+            : stop.hours;
+    final margin = scheduledStop != null
+        ? SmartLoopService.closingMarginMinutes(
+            liveHours,
+            scheduledStop.arriveMin,
+          )
+        : null;
+    final isClosedOrLate = !isDone &&
+        scheduledStop != null &&
+        (scheduledStop.closedOnDate || scheduledStop.arrivedClosed);
+    final isTightClosing = !isDone &&
+        !isClosedOrLate &&
+        margin != null &&
+        margin >= 0 &&
+        margin < 45;
+    final hasTimingAlert = isClosedOrLate || isTightClosing;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1927,9 +2313,11 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             : FuntaColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDone
-              ? FuntaColors.primary.withValues(alpha: 0.3)
-              : FuntaColors.outlineVariant.withValues(alpha: 0.2),
+          color: hasTimingAlert
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
+              : (isDone
+                  ? FuntaColors.primary.withValues(alpha: 0.3)
+                  : FuntaColors.outlineVariant.withValues(alpha: 0.2)),
         ),
         boxShadow: isDone
             ? null
@@ -1967,31 +2355,51 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                'Stop ${idx + 1} · ${MultiDayFormatters.formatDurationCompact(stop.durationMin)}',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isDone ? FuntaColors.primary : FuntaColors.onSurface,
+              Expanded(
+                child: Text(
+                  scheduledStop != null
+                      ? '${scheduledStop.timeRange} · ${MultiDayFormatters.formatDurationCompact(stop.durationMin)}'
+                      : 'Stop ${idx + 1} · ${MultiDayFormatters.formatDurationCompact(stop.durationMin)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: hasTimingAlert
+                        ? const Color(0xFFB45309)
+                        : (isDone
+                            ? FuntaColors.primary
+                            : FuntaColors.onSurface),
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: isDone
                       ? FuntaColors.primaryFixed
-                      : FuntaColors.surfaceContainer,
+                      : (hasTimingAlert
+                          ? const Color(0xFFFEF3C7)
+                          : FuntaColors.surfaceContainer),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isDone ? 'Visited' : 'Upcoming',
+                  isDone
+                      ? 'Visited'
+                      : (isClosedOrLate
+                          ? (scheduledStop.closedOnDate
+                              ? 'Closed Today'
+                              : 'Closed at ETA')
+                          : (isTightClosing ? 'Closing Soon' : 'Upcoming')),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: isDone
                         ? FuntaColors.onPrimaryFixedVariant
-                        : FuntaColors.onSurfaceVariant,
+                        : (hasTimingAlert
+                            ? const Color(0xFF92400E)
+                            : FuntaColors.onSurfaceVariant),
                   ),
                 ),
               ),
@@ -2028,7 +2436,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${stop.area} · Open ${stop.hours}',
+                      '${stop.area} · Open $liveHours',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -2146,6 +2554,29 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                             ),
                           ),
                         ),
+                        if (!isDone)
+                          Material(
+                            color: FuntaColors.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(999),
+                            child: InkWell(
+                              onTap: () => _skipDayStopAt(idx),
+                              borderRadius: BorderRadius.circular(999),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                child: Text(
+                                  'Skip',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: FuntaColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -2153,12 +2584,68 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
               ),
             ],
           ),
+          if (hasTimingAlert) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 15,
+                    color: Color(0xFF92400E),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      scheduledStop?.adjustmentNote ??
+                          'Only ${margin ?? 0}m left before closing ($liveHours).',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  FilledButton(
+                    onPressed: () =>
+                        _swapDayStopWithOpenAlt(idx, scheduledStop),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFB45309),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Swap Open Alt',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildReturnAnchorCard() {
+  Widget _buildReturnAnchorCard(SmartDaySchedule liveSchedule) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -2189,9 +2676,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.isCustomTrip
-                      ? 'RETURN LOOP · 18:30'
-                      : 'RETURN LOOP · 19:30',
+                  'RETURN LOOP · ${liveSchedule.returnTime}',
                   style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.4,

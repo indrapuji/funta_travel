@@ -124,10 +124,13 @@ class MultiDayApiLoader {
       origin: origin,
       travelMode: draft.transport,
       idOf: (s) => s.id,
+      nameOf: (s) => s.name,
       areaOf: (s) => s.area,
       hoursOf: (s) => s.hours,
+      durationOf: (s) => s.durationMin,
       departureMin: departureMin,
       city: draft.city,
+      startWeekday: draft.checkin.weekday,
     );
 
     final travelMode = SmartLoopService.normalizeTravelMode(draft.transport);
@@ -138,6 +141,7 @@ class MultiDayApiLoader {
       final cluster = clusters[i];
       double distKm = 12.0;
       int transitMin = 35;
+      var dayStops = cluster.stops;
 
       if (cluster.stops.isNotEmpty) {
         try {
@@ -173,6 +177,19 @@ class MultiDayApiLoader {
             tripWeekday: draft.checkin.add(Duration(days: i)).weekday,
             pace: draft.pace,
           );
+          final orderRaw = res['optimized_waypoint_order'];
+          if (orderRaw is List && orderRaw.length == cluster.stops.length) {
+            final reordered = <ActiveTripStop>[];
+            for (final rawIdx in orderRaw) {
+              final k = (rawIdx as num).toInt();
+              if (k >= 0 && k < cluster.stops.length) {
+                reordered.add(cluster.stops[k]);
+              }
+            }
+            if (reordered.length == cluster.stops.length) {
+              dayStops = reordered;
+            }
+          }
           final apiDist = (res['distance_km'] as num?)?.toDouble();
           final apiSec = (res['duration_seconds'] as num?)?.toInt();
           if (apiDist != null && apiDist > 0) distKm = apiDist;
@@ -190,7 +207,7 @@ class MultiDayApiLoader {
           theme: cluster.theme,
           distKm: distKm,
           transitMin: transitMin,
-          stops: cluster.stops,
+          stops: dayStops,
         ),
       );
     }

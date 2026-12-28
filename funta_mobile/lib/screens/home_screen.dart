@@ -522,16 +522,21 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }).toList();
 
+        final catById = {for (final m in selected) m.id: m.category};
         final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
           stops: stops,
           dayCount: durationDays,
           origin: origin,
           travelMode: travelMode,
           idOf: (s) => s.id,
+          nameOf: (s) => s.name,
+          categoryOf: (s) => catById[s.id] ?? '',
           areaOf: (s) => s.area,
           hoursOf: (s) => s.hours,
+          durationOf: (s) => s.durationMin,
           departureMin: 8 * 60,
           city: cityShort,
+          startWeekday: startDay.weekday,
         );
 
         final dayPlans = clusters
@@ -596,6 +601,12 @@ class _HomeScreenState extends State<HomeScreen> {
           coords: coords,
           hoursList: rawStops.map((s) => s.hours).toList(),
           departureMin: 8 * 60,
+          travelMode: travelMode,
+          durationsMin: rawStops.map((s) => s.durationMin).toList(),
+          stopIds: rawStops.map((s) => s.id).toList(),
+          names: rawStops.map((s) => s.name).toList(),
+          categories: rawStops.map((s) => s.cat).toList(),
+          tripWeekday: startDay.weekday,
         );
         final orderedStops = [for (final idx in order) rawStops[idx]];
 
