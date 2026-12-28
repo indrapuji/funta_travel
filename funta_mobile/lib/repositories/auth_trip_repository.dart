@@ -63,8 +63,22 @@ class AuthTripRepository {
     return AuthSession.fromJson(data);
   }
 
-  Future<List<TripModel>> fetchMyTrips({required String token}) async {
-    final uri = Uri.parse('$baseUrl/api/v1/trips');
+  Future<List<TripModel>> fetchMyTrips({
+    required String token,
+    String? status,
+    String? tripType,
+    String? planMode,
+  }) async {
+    final queryParams = <String, String>{
+      if (status != null && status.trim().isNotEmpty) 'status': status.trim(),
+      if (tripType != null && tripType.trim().isNotEmpty)
+        'trip_type': tripType.trim(),
+      if (planMode != null && planMode.trim().isNotEmpty)
+        'plan_mode': planMode.trim(),
+    };
+    final uri = Uri.parse('$baseUrl/api/v1/trips').replace(
+      queryParameters: queryParams.isEmpty ? null : queryParams,
+    );
     final response = await _client.get(
       uri,
       headers: {
@@ -93,6 +107,39 @@ class AuthTripRepository {
         .toList();
   }
 
+  Future<TripModel> fetchTripById({
+    required String token,
+    required String tripId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}');
+    final response = await _client.get(
+      uri,
+      headers: {
+        'accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message:
+            (decoded['message'] as String?) ?? 'Gagal memuat detail perjalanan',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const AuthTripApiException(
+        statusCode: 500,
+        message: 'Format data perjalanan dari server tidak valid',
+      );
+    }
+
+    return TripModel.fromJson(data);
+  }
+
   Future<TripModel> createTrip({
     required String token,
     required TripModel trip,
@@ -112,6 +159,16 @@ class AuthTripRepository {
         'destination_count': trip.destinationCount,
         'total_distance_km': trip.totalDistanceKm,
         'status': trip.status.trim(),
+        'trip_type': trip.tripType,
+        'duration_days': trip.durationDays,
+        'is_multi_day': trip.isMultiDay,
+        'is_custom': trip.isCustom,
+        'plan_mode': trip.planMode,
+        'transport': trip.transport,
+        'hotel': trip.hotel,
+        if (trip.imageAsset != null && trip.imageAsset!.trim().isNotEmpty)
+          'image_asset': trip.imageAsset!.trim(),
+        if (trip.completedAtMs > 0) 'completed_at_ms': trip.completedAtMs,
       }),
     );
 

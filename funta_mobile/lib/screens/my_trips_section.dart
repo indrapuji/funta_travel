@@ -328,20 +328,24 @@ class _MyTripsSectionState extends State<MyTripsSection> {
         _trips.where((t) => t.status.toLowerCase() == 'completed').toList();
 
     for (final trip in apiCompleted) {
+      final transportLabel = trip.transport.trim().isNotEmpty
+          ? trip.transport.trim()
+          : 'Public Transit';
       items.add(
         _CompletedCardItem(
           id: 'api-${trip.id}',
           title: trip.title,
           dateLabel: trip.dateRange,
-          durationShort: trip.city.split(',').first.trim(),
+          durationShort: trip.durationShort,
           metaSubtitle:
-              '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km',
-          imageAsset: _coverAssetForCity(trip.city),
-          completedAtMs: 0,
+              '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km · $transportLabel',
+          imageAsset: trip.imageAsset ?? _coverAssetForCity(trip.city),
+          completedAtMs: trip.completedAtMs,
           apiTrip: trip,
         ),
       );
     }
+    items.sort((a, b) => b.completedAtMs.compareTo(a.completedAtMs));
     return items;
   }
 

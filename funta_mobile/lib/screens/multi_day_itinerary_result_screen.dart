@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'edit_multi_day_trip_screen.dart';
@@ -548,27 +550,195 @@ class _MultiDayItineraryResultScreenState
   late List<ActiveTripDayPlan> _dayPlans;
   int _activeDayIdx = 0;
   bool _isSaved = false;
+  final Map<int, Map<String, dynamic>> _computedByDay = {};
 
   @override
   void initState() {
     super.initState();
     _draft = widget.draft;
-    _dayPlans = (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
-        ? widget.dayPlans!
-        : _kDefaultResultDayPlans;
+    _dayPlans = List<ActiveTripDayPlan>.from(
+      (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
+          ? widget.dayPlans!
+          : _kDefaultResultDayPlans,
+    );
+    _hydrateComputedDays();
+  }
+
+  Future<void> _hydrateComputedDays() async {
+    final origin = SmartLoopService.resolveOriginCoords(
+      _draft.hotel,
+      _draft.city,
+    );
+    final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
+    final updated = <int, Map<String, dynamic>>{};
+    final updatedPlans = List<ActiveTripDayPlan>.from(_dayPlans);
+
+    await Future.wait([
+      for (int i = 0; i < _dayPlans.length; i++)
+        () async {
+          final dp = _dayPlans[i];
+          if (dp.stops.isEmpty) return;
+          try {
+            final res = await FuntaApiRepository.instance.computeRoute(
+              origin: {
+                'name': _draft.hotel.split(',').first.trim(),
+                'latitude': origin.lat,
+                'longitude': origin.lng,
+              },
+              destination: {
+                'name': _draft.hotel.split(',').first.trim(),
+                'latitude': origin.lat,
+                'longitude': origin.lng,
+              },
+              waypoints: dp.stops.map((s) {
+                final c = SmartLoopService.resolveStopCoords(
+                  s.id,
+                  area: s.area,
+                  city: _draft.city,
+                );
+                return {
+                  'id': s.id,
+                  'name': s.name,
+                  'latitude': c.lat,
+                  'longitude': c.lng,
+                  'hours': s.hours,
+                  'duration_min': s.durationMin,
+                };
+              }).toList(),
+              travelMode: travelMode,
+              optimizeWaypointOrder: false,
+              departureTime: _draft.departureTime,
+              tripWeekday: _draft.checkin.add(Duration(days: i)).weekday,
+              pace: _draft.pace,
+            );
+            updated[i] = res;
+            final distKm = (res['distance_km'] as num?)?.toDouble();
+            final sec = (res['duration_seconds'] as num?)?.toInt();
+            updatedPlans[i] = ActiveTripDayPlan(
+              day: dp.day,
+              theme: dp.theme,
+              distKm: distKm != null
+                  ? double.parse(distKm.toStringAsFixed(1))
+                  : dp.distKm,
+              transitMin: (sec != null && sec > 0)
+                  ? (sec / 60).round()
+                  : dp.transitMin,
+              stops: dp.stops,
+            );
+          } catch (_) {
+            // Keep existing day plan numbers if API call fails.
+          }
+        }(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _computedByDay
+        ..clear()
+        ..addAll(updated);
+      _dayPlans = updatedPlans;
+    });
+  }
+
+  String get _inferredCity {
+    final first = _draft.city.split(',').first.trim();
+    if (first.isNotEmpty) return first;
+    return SmartLoopService.inferCityFromContext(
+      hotel: _draft.hotel,
+      tripName: _draft.tripName,
+      stopIds: _dayPlans.expand((p) => p.stops.map((s) => s.id)).toList(),
+    );
+  }
+
+  _TransitGuideInfo _transitGuideForLeg({
+    required String fromId,
+    required String toId,
+    required String fromName,
+    required String toName,
+  }) {
+    final city = _inferredCity;
+    final isJakarta = SmartLoopService.isJakartaContext(city: city);
+    if (toId == 'return' || toId == 'hotel') {
+      if (isJakarta) {
+        return _kPublicTransitGuides['return']!;
+      }
+      final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+        fromId: fromId,
+        toId: 'hotel',
+        fromName: fromName,
+        toName: _draft.hotel,
+        city: city,
+      );
+      return _TransitGuideInfo(
+        how: dynamicGuide.how,
+        price: dynamicGuide.price,
+        transferNote: dynamicGuide.transferNote,
+        rides: dynamicGuide.rides
+            ?.map(
+              (r) => _TransitRideInfo(line: r.line, route: r.route, fare: r.fare),
+            )
+            .toList(),
+      );
+    }
+    if (isJakarta && _kPublicTransitGuides.containsKey(toId)) {
+      return _kPublicTransitGuides[toId]!;
+    }
+    final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+      fromId: fromId,
+      toId: toId,
+      fromName: fromName,
+      toName: toName,
+      city: city,
+    );
+    return _TransitGuideInfo(
+      how: dynamicGuide.how,
+      price: dynamicGuide.price,
+      transferNote: dynamicGuide.transferNote,
+      rides: dynamicGuide.rides
+          ?.map(
+            (r) => _TransitRideInfo(line: r.line, route: r.route, fare: r.fare),
+          )
+          .toList(),
+    );
   }
 
   _DayCostBreakdown _calcDayCost(ActiveTripDayPlan dp) {
+    final city = _inferredCity;
+    final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
     int tickets = 0;
     int transit = 0;
-    for (final stop in dp.stops) {
+    for (int i = 0; i < dp.stops.length; i++) {
+      final stop = dp.stops[i];
       final det = _kStopDetails[stop.id];
-      tickets += _parseRupiah(det?.fee ?? 'Free');
-      final guide =
-          _kPublicTransitGuides[stop.id] ?? _kPublicTransitGuides['return']!;
-      transit += _parseRupiah(guide.price);
+      tickets += det != null
+          ? _parseRupiah(det.fee)
+          : SmartLoopService.ticketPriceIdrForStop(stop.id);
+      if (travelMode == 'transit') {
+        final prev = i == 0 ? null : dp.stops[i - 1];
+        final guide = _transitGuideForLeg(
+          fromId: prev?.id ?? 'hotel',
+          toId: stop.id,
+          fromName: prev?.name ?? _draft.hotel,
+          toName: stop.name,
+        );
+        transit += _parseRupiah(guide.price);
+      } else if (travelMode == 'driving' || travelMode == 'two-wheeler') {
+        transit += SmartLoopService.parkingFeeIdrForStop(
+          stop.id,
+          city: city,
+          travelMode: _draft.transport,
+        );
+      }
     }
-    transit += _parseRupiah(_kPublicTransitGuides['return']!.price);
+    if (travelMode == 'transit' && dp.stops.isNotEmpty) {
+      final last = dp.stops.last;
+      final returnGuide = _transitGuideForLeg(
+        fromId: last.id,
+        toId: 'return',
+        fromName: last.name,
+        toName: _draft.hotel,
+      );
+      transit += _parseRupiah(returnGuide.price);
+    }
     return _DayCostBreakdown(tickets: tickets, transit: transit);
   }
 
@@ -590,7 +760,7 @@ class _MultiDayItineraryResultScreenState
   void _applyEditedTrip(EditMultiDayTripResult result) {
     setState(() {
       _draft = result.draft;
-      _dayPlans = result.dayPlans;
+      _dayPlans = List<ActiveTripDayPlan>.from(result.dayPlans);
       if (_dayPlans.isNotEmpty) {
         _activeDayIdx = _activeDayIdx.clamp(0, _dayPlans.length - 1);
       } else {
@@ -598,6 +768,7 @@ class _MultiDayItineraryResultScreenState
       }
       _isSaved = false;
     });
+    _hydrateComputedDays();
   }
 
   void _openMapView() {
@@ -615,13 +786,28 @@ class _MultiDayItineraryResultScreenState
   void _handleSaveTrip() {
     final stopsCount =
         _dayPlans.fold<int>(0, (sum, dp) => sum + dp.stops.length);
-    final heroImg = (_dayPlans.isNotEmpty && _dayPlans.first.stops.isNotEmpty)
-        ? _dayPlans.first.stops.first.imageAsset
-        : 'assets/images/dest_scbd_ashta_jakarta.jpg';
+    final totalDistKm =
+        _dayPlans.fold<double>(0.0, (sum, dp) => sum + dp.distKm);
+    final grandTotal = _dayPlans.fold<int>(
+      0,
+      (sum, p) => sum + _calcDayCost(p).total,
+    );
+    final costLabel = grandTotal <= 0
+        ? 'Free'
+        : (grandTotal >= 1000
+            ? 'Rp ${(grandTotal / 1000).round()}K'
+            : _formatRupiah(grandTotal));
+    final firstNonEmptyStop = _dayPlans
+        .expand((dp) => dp.stops)
+        .cast<ActiveTripStop?>()
+        .firstWhere((s) => s != null && s.imageAsset.isNotEmpty,
+            orElse: () => null);
+    final heroImg = firstNonEmptyStop?.imageAsset ??
+        'assets/images/dest_scbd_ashta_jakarta.jpg';
 
     ActiveTripProgressService.instance.saveTrip(
       SavedTripSnapshot(
-        id: 'multi-custom-${_draft.tripName.toLowerCase()}-${_draft.days}',
+        id: 'multi-custom-${_draft.tripName.toLowerCase()}-${_draft.days}-${_inferredCity.toLowerCase()}',
         tripName: _draft.tripName,
         destination: _draft.city,
         hotel: _draft.hotel,
@@ -632,12 +818,44 @@ class _MultiDayItineraryResultScreenState
         totalDays: _draft.days,
         isCustom: true,
         stopsCount: stopsCount,
-        distanceLabel: '71.6 km',
-        costLabel: 'Build From Scratch',
+        distanceLabel: '${totalDistKm.toStringAsFixed(1)} km',
+        costLabel: costLabel,
         imageAsset: heroImg,
         savedAtMs: DateTime.now().millisecondsSinceEpoch,
+        estimatedCostIdr: grandTotal,
+        multiDraft: _draft,
+        dayPlans: List<ActiveTripDayPlan>.unmodifiable(_dayPlans),
       ),
     );
+    ActiveTripProgressService.instance.syncItinerary({
+      'trip_name': _draft.tripName,
+      'city': _draft.city,
+      'hotel': _draft.hotel,
+      'transport': _draft.transport,
+      'departure_time': _draft.departureTime,
+      'distance_km': double.parse(totalDistKm.toStringAsFixed(1)),
+      'estimated_cost_idr': grandTotal,
+      'days': _dayPlans
+          .map(
+            (dp) => {
+              'day': dp.day,
+              'theme': dp.theme,
+              'distance_km': dp.distKm,
+              'transit_min': dp.transitMin,
+              'stops': dp.stops
+                  .map((s) => {
+                        'id': s.id,
+                        'name': s.name,
+                        'area': s.area,
+                        'duration_min': s.durationMin,
+                        'hours': s.hours,
+                        'image_asset': s.imageAsset,
+                      })
+                  .toList(),
+            },
+          )
+          .toList(),
+    });
     setState(() {
       _isSaved = true;
     });
@@ -666,12 +884,14 @@ class _MultiDayItineraryResultScreenState
   }
 
   void _openStopDetailModal(ActiveTripStop stop, String timeRange) {
+    final cityLabel = _inferredCity;
+    final dynamicFee = SmartLoopService.formattedTicketFeeForStop(stop.id);
     final det = _kStopDetails[stop.id] ??
         _StopDetailMeta(
           area: stop.area,
-          fee: 'Free',
+          fee: dynamicFee,
           ticketNote: 'Standard public entry.',
-          desc: 'Custom selected destination on your Jakarta route.',
+          desc: 'Custom selected destination on your $cityLabel route.',
           tip: 'Custom selected stop',
           highlights: const ['Custom Pick'],
         );
@@ -1194,6 +1414,12 @@ class _MultiDayItineraryResultScreenState
                         dayPlan: dp,
                         returnTimeStr: returnTimeStr,
                       ),
+                      if (_computedByDay[_activeDayIdx] != null) ...[
+                        const SizedBox(height: 12),
+                        _buildDaySmartLoopInsightsCard(
+                          _computedByDay[_activeDayIdx]!,
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       _buildTimelineSection(
                         dayPlan: dp,
@@ -1215,6 +1441,104 @@ class _MultiDayItineraryResultScreenState
             bottom: 0,
             child: _buildBottomBar(dp),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDaySmartLoopInsightsCard(Map<String, dynamic> data) {
+    final legs = data['legs'];
+    String? transitHint;
+    if (legs is List) {
+      for (final leg in legs) {
+        if (leg is Map<String, dynamic> && leg['transit_hint'] is String) {
+          transitHint = leg['transit_hint'] as String;
+          break;
+        }
+      }
+    }
+    final note = transitHint ?? (data['traffic_note'] as String?);
+    final lunch = data['lunch_break_note'] as String?;
+    final paceWarn = data['pace_warning'] as String?;
+    final closed = data['closed_day_warnings'] is List
+        ? (data['closed_day_warnings'] as List).whereType<String>().toList()
+        : const <String>[];
+    final hours = data['opening_hour_warnings'] is List
+        ? (data['opening_hour_warnings'] as List).whereType<String>().toList()
+        : const <String>[];
+    final warnings = [...closed, ...hours];
+    if (note == null && lunch == null && paceWarn == null && warnings.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: FuntaColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Smart Loop Insights',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: FuntaColors.onSurface,
+            ),
+          ),
+          if (note != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              note,
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: FuntaColors.primary,
+              ),
+            ),
+          ],
+          if (lunch != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              lunch,
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+                color: FuntaColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (paceWarn != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              paceWarn,
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB45309),
+              ),
+            ),
+          ],
+          for (final w in warnings) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Heads-up: $w',
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFB45309),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1393,9 +1717,22 @@ class _MultiDayItineraryResultScreenState
     required int grandTotal,
   }) {
     final isPublic = _isPublicTransport(_draft.transport);
-    final subtitle = isPublic
-        ? 'Entry tickets + public transit'
-        : 'Entry tickets + est. ${_draft.transport.toLowerCase()} transit';
+    final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
+    final subtitle = switch (travelMode) {
+      'walking' => 'Entry tickets · Free on foot',
+      'cycling' => 'Entry tickets · Free by bike',
+      'driving' || 'two-wheeler' => 'Entry tickets + est. parking',
+      _ => 'Entry tickets + public transit',
+    };
+    final transportTileLabel = switch (travelMode) {
+      'walking' => 'Walking',
+      'cycling' => 'Cycling',
+      'driving' || 'two-wheeler' => 'Parking',
+      _ => 'Transit',
+    };
+    final transportTileIcon = (travelMode == 'driving' || travelMode == 'two-wheeler')
+        ? Icons.local_parking_rounded
+        : _transportIcon(_draft.transport);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1496,8 +1833,8 @@ class _MultiDayItineraryResultScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _costMiniTile(
-                  icon: Icons.directions_transit_rounded,
-                  label: isPublic ? 'Transit' : 'Est. Transit',
+                  icon: transportTileIcon,
+                  label: isPublic ? 'Transit' : transportTileLabel,
                   amount: _formatRupiah(dayCost.transit),
                 ),
               ),
@@ -1795,8 +2132,12 @@ class _MultiDayItineraryResultScreenState
           _buildTransitConnector(
             labelText: i == 0 ? 'Stay → Stop 1' : 'Stop $i → Stop ${i + 1}',
             timeText: '${legMins[i]} min',
-            guide: _kPublicTransitGuides[stops[i].id] ??
-                _kPublicTransitGuides['return']!,
+            guide: _transitGuideForLeg(
+              fromId: i == 0 ? 'hotel' : stops[i - 1].id,
+              toId: stops[i].id,
+              fromName: i == 0 ? _draft.hotel : stops[i - 1].name,
+              toName: stops[i].name,
+            ),
           ),
           const SizedBox(height: 10),
           _buildStopCard(
@@ -1810,8 +2151,14 @@ class _MultiDayItineraryResultScreenState
         const SizedBox(height: 10),
         _buildTransitConnector(
           labelText: 'Stop ${stops.length} → Return',
-          timeText: '15 min',
-          guide: _kPublicTransitGuides['return']!,
+          timeText:
+              '${legMins.length > stops.length ? legMins.last : 15} min',
+          guide: _transitGuideForLeg(
+            fromId: stops.isNotEmpty ? stops.last.id : 'return',
+            toId: 'return',
+            fromName: stops.isNotEmpty ? stops.last.name : 'Last Stop',
+            toName: _draft.hotel,
+          ),
         ),
         const SizedBox(height: 10),
         _buildAnchorCard(
@@ -2280,12 +2627,14 @@ class _MultiDayItineraryResultScreenState
     required ActiveTripStop stop,
     required String timeRange,
   }) {
+    final cityLabel = _inferredCity;
+    final dynamicFee = SmartLoopService.formattedTicketFeeForStop(stop.id);
     final det = _kStopDetails[stop.id] ??
         _StopDetailMeta(
           area: stop.area,
-          fee: 'Free',
+          fee: dynamicFee,
           ticketNote: 'Standard entry.',
-          desc: 'Selected stop on your Jakarta trip.',
+          desc: 'Selected stop on your $cityLabel trip.',
           tip: 'Custom selected stop',
           highlights: const [],
         );

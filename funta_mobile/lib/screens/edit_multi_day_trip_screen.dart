@@ -1,15 +1,15 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../repositories/destination_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
-const Offset _kHotelCoord = Offset(185, 245);
 const int _kMinDurationMin = 30;
 const int _kMaxDurationMin = 240;
 const int _kDurationStep = 15;
@@ -273,6 +273,16 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     return 'Public Transportation';
   }
 
+  String get _inferredCity {
+    final first = widget.draft.city.split(',').first.trim();
+    if (first.isNotEmpty) return first;
+    return SmartLoopService.inferCityFromContext(
+      hotel: widget.draft.hotel,
+      tripName: widget.draft.tripName,
+      stopIds: _days.expand((d) => d.stops.map((s) => s.id)).toList(),
+    );
+  }
+
   String get _shortHotelName {
     final raw = widget.draft.hotel.trim();
     if (raw.isEmpty) return 'Thamrin Skyline Hotel';
@@ -287,70 +297,59 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     return m > 0 ? '${h}h ${m}m' : '${h}h';
   }
 
-  double _distanceBetween(Offset a, Offset b) {
-    final dx = a.dx - b.dx;
-    final dy = a.dy - b.dy;
-    return math.sqrt(dx * dx + dy * dy);
-  }
-
-  double _minutesPerKm(String transport) {
-    switch (transport) {
-      case 'Driving':
-        return 2.4;
-      case 'Cycling':
-        return 4.2;
-      case 'Walking':
-        return 11.0;
-      case 'Public Transportation':
-      default:
-        return 3.3;
-    }
+  int _departureMinutes() {
+    final parts = _departureTime.split(':');
+    final h = int.tryParse(parts[0]) ?? 8;
+    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return h * 60 + m;
   }
 
   void _optimizeDayPlan(_EditableDayPlan dayPlan) {
-    if (dayPlan.stops.length > 1) {
-      final remaining = List<ActiveTripStop>.from(dayPlan.stops);
-      final ordered = <ActiveTripStop>[];
-      Offset cursor = _kHotelCoord;
-
-      while (remaining.isNotEmpty) {
-        int bestIdx = 0;
-        double bestDist = _distanceBetween(cursor, remaining.first.mapCoord);
-        for (int i = 1; i < remaining.length; i++) {
-          final d = _distanceBetween(cursor, remaining[i].mapCoord);
-          if (d < bestDist) {
-            bestDist = d;
-            bestIdx = i;
-          }
-        }
-        final next = remaining.removeAt(bestIdx);
-        ordered.add(next);
-        cursor = next.mapCoord;
-      }
-
-      dayPlan.stops
-        ..clear()
-        ..addAll(ordered);
-    }
-
     if (dayPlan.stops.isEmpty) {
       dayPlan.distKm = 0.0;
       dayPlan.transitMin = 0;
       return;
     }
 
-    double totalPx = 0;
-    Offset prev = _kHotelCoord;
-    for (final stop in dayPlan.stops) {
-      totalPx += _distanceBetween(prev, stop.mapCoord);
-      prev = stop.mapCoord;
-    }
-    totalPx += _distanceBetween(prev, _kHotelCoord);
+    final city = _inferredCity;
+    final origin = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      city,
+    );
+    final travelMode = SmartLoopService.normalizeTravelMode(_transport);
+    final depMin = _departureMinutes();
 
-    final km = double.parse((totalPx * 0.044).clamp(1.2, 60.0).toStringAsFixed(1));
-    final transit = (km * _minutesPerKm(_transport)).round().clamp(8, 240);
-    dayPlan.distKm = km;
-    dayPlan.transitMin = transit;
+    final coords = dayPlan.stops
+        .map(
+          (s) => SmartLoopService.resolveStopCoords(
+            s.id,
+            area: s.area,
+            city: city,
+          ),
+        )
+        .toList();
+    final hoursList = dayPlan.stops.map((s) => s.hours).toList();
+    final order = SmartLoopService.optimizeLoopIndices(
+      origin: origin,
+      coords: coords,
+      hoursList: hoursList,
+      departureMin: depMin,
+    );
+
+    final orderedStops = order.map((idx) => dayPlan.stops[idx]).toList();
+    final orderedCoords = order.map((idx) => coords[idx]).toList();
+    dayPlan.stops
+      ..clear()
+      ..addAll(orderedStops);
+
+    final metrics = SmartLoopService.estimateLoopMetrics(
+      origin: origin,
+      coords: orderedCoords,
+      travelMode: travelMode,
+      departureMin: depMin,
+    );
+    dayPlan.distKm = metrics.distKm;
+    dayPlan.transitMin = metrics.transitMin;
   }
 
   Future<void> _pickDepartureTime() async {
@@ -399,6 +398,81 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     });
   }
 
+  void _moveStopToDay(int fromDayIdx, int stopIdx, int toDayIdx) {
+    if (fromDayIdx == toDayIdx) return;
+    if (fromDayIdx < 0 ||
+        fromDayIdx >= _days.length ||
+        toDayIdx < 0 ||
+        toDayIdx >= _days.length) {
+      return;
+    }
+    if (stopIdx < 0 || stopIdx >= _days[fromDayIdx].stops.length) return;
+
+    final movedStop = _days[fromDayIdx].stops[stopIdx];
+    setState(() {
+      _days[fromDayIdx].stops.removeAt(stopIdx);
+      final alreadyInTarget =
+          _days[toDayIdx].stops.any((s) => s.id == movedStop.id);
+      if (!alreadyInTarget) {
+        _days[toDayIdx].stops.add(movedStop);
+      }
+      _reoptimizedDayIndices.remove(fromDayIdx);
+      _reoptimizedDayIndices.remove(toDayIdx);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Moved "${movedStop.name}" to Day ${_days[toDayIdx].day}.',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _openAddStopsSheet(int dayIdx) async {
+    if (dayIdx < 0 || dayIdx >= _days.length) return;
+    final dayPlan = _days[dayIdx];
+    final currentStops = List<ActiveTripStop>.from(dayPlan.stops);
+    final selectedIds = currentStops.map((s) => s.id).toSet();
+
+    final scheduledElsewhere = <String, int>{};
+    for (int d = 0; d < _days.length; d++) {
+      if (d == dayIdx) continue;
+      for (final s in _days[d].stops) {
+        scheduledElsewhere[s.id] = _days[d].day;
+      }
+    }
+
+    final legacyCatalog = <ActiveTripStop>[
+      for (final dp in _kDefaultEditDayPlans) ...dp.stops,
+    ];
+
+    final updatedStops = await showModalBottomSheet<List<ActiveTripStop>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: _kInverseSurface.withValues(alpha: 0.45),
+      builder: (_) => _AddMultiDayStopsSheet(
+        city: _inferredCity,
+        dayNumber: dayPlan.day,
+        currentDayStops: currentStops,
+        selectedIds: selectedIds,
+        scheduledElsewhere: scheduledElsewhere,
+        legacyJakartaStops: legacyCatalog,
+      ),
+    );
+
+    if (updatedStops == null || !mounted) return;
+    setState(() {
+      dayPlan.stops
+        ..clear()
+        ..addAll(updatedStops);
+      _reoptimizedDayIndices.remove(dayIdx);
+    });
+  }
+
   void _handleReoptimizeDay(int dayIdx) {
     _doneTimers[dayIdx]?.cancel();
     setState(() {
@@ -414,6 +488,19 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
   }
 
   Future<void> _openConfirmDialog() async {
+    final totalStops = _days.fold<int>(0, (sum, d) => sum + d.stops.length);
+    if (totalStops == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please keep at least 1 destination in your multi-day trip.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       barrierColor: _kInverseSurface.withValues(alpha: 0.60),
@@ -1003,6 +1090,38 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                 ],
               ],
             ),
+          const SizedBox(height: 10),
+          Material(
+            color: FuntaColors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: () => _openAddStopsSheet(dayIdx),
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.add_circle_outline_rounded,
+                      size: 16,
+                      color: FuntaColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Add Destination to Day ${dayPlan.day}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1081,7 +1200,54 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
             enabled: canIncrease,
             onTap: () => _adjustStopDuration(dayIdx, stopIdx, _kDurationStep),
           ),
-          const SizedBox(width: 4),
+          if (_days.length > 1) ...[
+            const SizedBox(width: 2),
+            PopupMenuButton<int>(
+              tooltip: 'Move to another day',
+              padding: EdgeInsets.zero,
+              color: FuntaColors.surfaceContainerLowest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              onSelected: (targetDayIdx) =>
+                  _moveStopToDay(dayIdx, stopIdx, targetDayIdx),
+              itemBuilder: (_) => [
+                for (int d = 0; d < _days.length; d++)
+                  if (d != dayIdx)
+                    PopupMenuItem<int>(
+                      value: d,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.drive_file_move_outlined,
+                            size: 16,
+                            color: FuntaColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Move to Day ${_days[d].day}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
+              child: const SizedBox(
+                width: 28,
+                height: 28,
+                child: Icon(
+                  Icons.drive_file_move_outlined,
+                  size: 16,
+                  color: FuntaColors.primary,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 2),
           Tooltip(
             message: 'Remove ${stop.name}',
             child: Material(
@@ -1202,6 +1368,366 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddMultiDayStopsSheet extends StatefulWidget {
+  final String city;
+  final int dayNumber;
+  final List<ActiveTripStop> currentDayStops;
+  final Set<String> selectedIds;
+  final Map<String, int> scheduledElsewhere;
+  final List<ActiveTripStop> legacyJakartaStops;
+
+  const _AddMultiDayStopsSheet({
+    required this.city,
+    required this.dayNumber,
+    required this.currentDayStops,
+    required this.selectedIds,
+    required this.scheduledElsewhere,
+    required this.legacyJakartaStops,
+  });
+
+  @override
+  State<_AddMultiDayStopsSheet> createState() =>
+      _AddMultiDayStopsSheetState();
+}
+
+class _AddMultiDayStopsSheetState extends State<_AddMultiDayStopsSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  late final Set<String> _selectedIds;
+  late final Map<String, ActiveTripStop> _existingById;
+  late List<ActiveTripStop> _catalog;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIds = Set<String>.from(widget.selectedIds);
+    _existingById = {for (final s in widget.currentDayStops) s.id: s};
+    final isJakarta = SmartLoopService.isJakartaContext(city: widget.city);
+    final initial = <String, ActiveTripStop>{
+      for (final s in widget.currentDayStops) s.id: s,
+      if (isJakarta)
+        for (final s in widget.legacyJakartaStops) s.id: s,
+    };
+    _catalog = initial.values.toList();
+    _loadCityCatalog();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCityCatalog() async {
+    setState(() => _isLoading = true);
+    try {
+      final resp = await DestinationRepository.instance.fetchDestinations(
+        city: widget.city,
+        limit: 50,
+      );
+      if (!mounted) return;
+      final fetched = resp.destinations.map((m) {
+        final canvasPt = SmartLoopService.projectCityCoordToCanvas(
+          lat: m.latitude,
+          lng: m.longitude,
+          city: widget.city,
+        );
+        return ActiveTripStop(
+          id: m.id,
+          name: m.name,
+          area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
+          durationMin: m.estimatedVisitMins,
+          hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+          imageAsset: m.imageUrl,
+          mapCoord: Offset(canvasPt.dx, canvasPt.dy),
+        );
+      }).toList();
+
+      if (fetched.isNotEmpty) {
+        final merged = <String, ActiveTripStop>{
+          for (final stop in widget.currentDayStops) stop.id: stop,
+          for (final item in fetched) item.id: item,
+        };
+        if (SmartLoopService.isJakartaContext(city: widget.city)) {
+          for (final legacy in widget.legacyJakartaStops) {
+            merged.putIfAbsent(legacy.id, () => legacy);
+          }
+        }
+        setState(() {
+          _catalog = merged.values.toList();
+          _isLoading = false;
+        });
+        return;
+      }
+      setState(() => _isLoading = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
+  }
+
+  List<ActiveTripStop> get _filteredCatalog {
+    final q = _searchController.text.trim().toLowerCase();
+    if (q.isEmpty) return _catalog;
+    return _catalog
+        .where(
+          (item) =>
+              item.name.toLowerCase().contains(q) ||
+              item.area.toLowerCase().contains(q),
+        )
+        .toList();
+  }
+
+  void _toggle(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _applySelection() {
+    final result = <ActiveTripStop>[];
+    for (final stop in widget.currentDayStops) {
+      if (_selectedIds.contains(stop.id)) {
+        result.add(stop);
+      }
+    }
+    for (final catItem in _catalog) {
+      if (_selectedIds.contains(catItem.id) &&
+          !_existingById.containsKey(catItem.id)) {
+        result.add(catItem);
+      }
+    }
+    Navigator.of(context).pop(result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.of(context).size.height * 0.84;
+    final items = _filteredCatalog;
+
+    return SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 448, maxHeight: maxHeight),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            decoration: BoxDecoration(
+              color: FuntaColors.surfaceContainerLowest,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(
+                top: BorderSide(
+                  color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                ),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Day ${widget.dayNumber} Destinations',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: FuntaColors.onSurface,
+                            ),
+                          ),
+                          Text(
+                            '${widget.city} catalog (${_catalog.length})',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Search destinations in ${widget.city}...',
+                    hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: FuntaColors.onSurfaceVariant,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: FuntaColors.onSurfaceVariant,
+                    ),
+                    filled: true,
+                    fillColor: FuntaColors.surfaceContainerLow,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (_isLoading && _catalog.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Text(
+                      'No matching destinations found.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: FuntaColors.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final item = items[i];
+                        final selected = _selectedIds.contains(item.id);
+                        final otherDay = widget.scheduledElsewhere[item.id];
+                        return Material(
+                          color: selected
+                              ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
+                              : FuntaColors.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            onTap: () => _toggle(item.id),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.asset(
+                                      item.imageAsset,
+                                      width: 44,
+                                      height: 44,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        width: 44,
+                                        height: 44,
+                                        color: FuntaColors.surfaceContainer,
+                                        child: const Icon(
+                                          Icons.place_outlined,
+                                          size: 20,
+                                          color: FuntaColors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: FuntaColors.onSurface,
+                                          ),
+                                        ),
+                                        Text(
+                                          otherDay != null
+                                              ? 'Also on Day $otherDay · Open ${item.hours}'
+                                              : '${item.area} · Open ${item.hours}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: FuntaColors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Icon(
+                                    selected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.add_circle_outline_rounded,
+                                    color: selected
+                                        ? FuntaColors.primary
+                                        : FuntaColors.onSurfaceVariant,
+                                    size: 22,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: _applySelection,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: FuntaColors.primary,
+                      foregroundColor: FuntaColors.onPrimary,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      'Update Day ${widget.dayNumber} (${_selectedIds.length})',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -3,6 +3,8 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../repositories/destination_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'single_day_create_trip_screen.dart';
 import 'single_day_optimize_route_screen.dart';
@@ -220,14 +222,6 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
   ),
 ];
 
-const List<_CategoryChipData> _kCategoryChips = [
-  _CategoryChipData(cat: 'All', label: 'All (12)'),
-  _CategoryChipData(cat: 'Heritage', label: 'Heritage'),
-  _CategoryChipData(cat: 'Markets', label: 'Shopping & Culinary'),
-  _CategoryChipData(cat: 'Parks', label: 'Parks & Coast'),
-  _CategoryChipData(cat: 'Culture', label: 'Culture & Arts'),
-];
-
 const List<String> _kDefaultSelectedIds = [
   'monas',
   'istiqlal',
@@ -261,18 +255,108 @@ class SingleDayChooseDestinationsScreen extends StatefulWidget {
 class _SingleDayChooseDestinationsScreenState
     extends State<SingleDayChooseDestinationsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  late final List<String> _selectedIds;
+  late List<SingleDayDestinationItem> _catalog;
+  late List<String> _selectedIds;
   String _activeCat = 'All';
+  bool _isLoadingCatalog = false;
+
+  String get _cityShort {
+    final first = widget.draft.city.split(',').first.trim();
+    return first.isNotEmpty ? first : 'Jakarta';
+  }
+
+  bool get _isJakarta => _cityShort.toLowerCase().contains('jakarta');
 
   @override
   void initState() {
     super.initState();
+    _catalog = _isJakarta
+        ? List<SingleDayDestinationItem>.from(kSingleDayJakartaCatalog)
+        : const [];
     final provided = widget.initialSelectedIds;
     if (provided != null && provided.isNotEmpty) {
       _selectedIds = List<String>.from(provided);
-    } else {
+    } else if (_isJakarta) {
       _selectedIds = List<String>.from(_kDefaultSelectedIds);
+    } else {
+      _selectedIds = [];
     }
+    _loadCityCatalog();
+  }
+
+  Future<void> _loadCityCatalog() async {
+    setState(() => _isLoadingCatalog = true);
+    try {
+      final resp = await DestinationRepository.instance.fetchDestinations(
+        city: _cityShort,
+        limit: 50,
+      );
+      if (!mounted) return;
+      final fetched = resp.destinations.map((m) {
+        final fee = m.formattedTicketPrice;
+        final hours = SmartLoopService.normalizeHoursLabel(m.openHours);
+        return SingleDayDestinationItem(
+          id: m.id,
+          name: m.name,
+          address: '${m.district}, ${m.city}',
+          rating: m.rating,
+          durationMin: m.estimatedVisitMins,
+          hours: hours,
+          fee: fee,
+          cat: m.category,
+          area: m.district.isNotEmpty ? m.district : m.city,
+          img: m.imageUrl,
+          desc: m.description,
+        );
+      }).toList();
+
+      if (fetched.isNotEmpty) {
+        // Only swap Jakarta's curated default catalog if the user didn't pass
+        // specific legacy Jakarta IDs (monas/istiqlal/cathedral/grand-indo).
+        final hasLegacyIds = _selectedIds.any(
+          (id) => kSingleDayJakartaCatalog.any((k) => k.id == id),
+        );
+        if (!_isJakarta || !hasLegacyIds) {
+          setState(() {
+            _catalog = fetched;
+            if (widget.initialSelectedIds == null ||
+                widget.initialSelectedIds!.isEmpty) {
+              _selectedIds = fetched.take(4).map((e) => e.id).toList();
+            } else {
+              final validIds = fetched.map((e) => e.id).toSet();
+              _selectedIds =
+                  _selectedIds.where((id) => validIds.contains(id)).toList();
+              if (_selectedIds.isEmpty) {
+                _selectedIds = fetched.take(4).map((e) => e.id).toList();
+              }
+            }
+            _activeCat = 'All';
+            _isLoadingCatalog = false;
+          });
+          return;
+        }
+      }
+      setState(() => _isLoadingCatalog = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_catalog.isEmpty) {
+          _catalog =
+              List<SingleDayDestinationItem>.from(kSingleDayJakartaCatalog);
+          _selectedIds = List<String>.from(_kDefaultSelectedIds);
+        }
+        _isLoadingCatalog = false;
+      });
+    }
+  }
+
+  List<_CategoryChipData> get _categoryChips {
+    final cats = <String>{for (final item in _catalog) item.cat}.toList()
+      ..sort();
+    return [
+      _CategoryChipData(cat: 'All', label: 'All (${_catalog.length})'),
+      for (final c in cats) _CategoryChipData(cat: c, label: c),
+    ];
   }
 
   @override
@@ -283,7 +367,7 @@ class _SingleDayChooseDestinationsScreenState
 
   List<SingleDayDestinationItem> get _filteredCatalog {
     final q = _searchController.text.trim().toLowerCase();
-    return kSingleDayJakartaCatalog.where((item) {
+    return _catalog.where((item) {
       final matchCat = _activeCat == 'All' || item.cat == _activeCat;
       final matchQ = q.isEmpty ||
           item.name.toLowerCase().contains(q) ||
@@ -295,7 +379,7 @@ class _SingleDayChooseDestinationsScreenState
   int get _totalVisitMin {
     final set = _selectedIds.toSet();
     int total = 0;
-    for (final item in kSingleDayJakartaCatalog) {
+    for (final item in _catalog) {
       if (set.contains(item.id)) total += item.durationMin;
     }
     return total;
@@ -327,10 +411,8 @@ class _SingleDayChooseDestinationsScreenState
   void _handleOptimizeRoute() {
     final selectedSet = _selectedIds.toSet();
     final chosenStops = _selectedIds.isNotEmpty
-        ? kSingleDayJakartaCatalog
-            .where((item) => selectedSet.contains(item.id))
-            .toList()
-        : kSingleDayJakartaCatalog.take(3).toList();
+        ? _catalog.where((item) => selectedSet.contains(item.id)).toList()
+        : _catalog.take(3).toList();
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -882,7 +964,7 @@ class _SingleDayChooseDestinationsScreenState
         color: FuntaColors.onSurface,
       ),
       decoration: InputDecoration(
-        hintText: 'Search Jakarta landmarks, heritage, parks...',
+        hintText: 'Search $_cityShort landmarks, food, parks...',
         hintStyle: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w400,
@@ -918,14 +1000,15 @@ class _SingleDayChooseDestinationsScreenState
   }
 
   Widget _buildCategoryChipRow() {
+    final chips = _categoryChips;
     return SizedBox(
       height: 32,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _kCategoryChips.length,
+        itemCount: chips.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (_, index) {
-          final chip = _kCategoryChips[index];
+          final chip = chips[index];
           final active = _activeCat == chip.cat;
           return Material(
             color: active
@@ -973,28 +1056,34 @@ class _SingleDayChooseDestinationsScreenState
           ),
         ],
       ),
-      child: const Column(
+      child: Column(
         children: [
           Icon(
-            Icons.location_off_outlined,
+            _isLoadingCatalog
+                ? Icons.explore_outlined
+                : Icons.location_off_outlined,
             size: 32,
             color: FuntaColors.outline,
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
-            'No destinations match your search',
+            _isLoadingCatalog
+                ? 'Loading $_cityShort destinations...'
+                : 'No destinations match your search',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: FuntaColors.onSurface,
             ),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
-            'Try a different keyword or switch back to All (12).',
+            _isLoadingCatalog
+                ? 'Fetching top spots for your Smart Loop.'
+                : 'Try a different keyword or switch back to All (${_catalog.length}).',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
               color: FuntaColors.onSurfaceVariant,
             ),

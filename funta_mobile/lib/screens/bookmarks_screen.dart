@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/festival_details_data.dart';
 import '../data/festivals_data.dart';
 import '../repositories/destination_repository.dart';
+import '../repositories/funta_api_repository.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'destination_details_screen.dart';
@@ -50,6 +51,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
   late Set<String> _favoritePlaceIds;
   late Set<String> _tripIds;
   List<DestinationModel> _catalogDestinations = const [];
+  List<FuntaFestivalItem> _catalogFestivals = const [];
   bool _isLoadingPlaces = true;
 
   @override
@@ -73,13 +75,20 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
   Future<void> _loadDestinations() async {
     try {
-      final response = await DestinationRepository.instance.fetchDestinations(
-        city: 'All',
-        limit: 100,
-      );
+      final results = await Future.wait([
+        DestinationRepository.instance.fetchDestinations(
+          city: 'All',
+          limit: 100,
+        ),
+        FuntaApiRepository.instance.fetchFestivals(),
+      ]);
       if (!mounted) return;
+      final destResponse = results[0] as PaginatedDestinationsResponse;
+      final rawFestivals = results[1] as List<Map<String, dynamic>>;
       setState(() {
-        _catalogDestinations = response.destinations;
+        _catalogDestinations = destResponse.destinations;
+        _catalogFestivals =
+            rawFestivals.map(FuntaFestivalItem.fromJson).toList();
         _isLoadingPlaces = false;
       });
     } catch (_) {
@@ -187,7 +196,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
-    final bookmarkedFestivals = funtaFestivals2026
+    final bookmarkedFestivals = _catalogFestivals
         .where((f) => _savedFestivalIds.contains(f.id))
         .toList();
     final bookmarkedPlaces = _catalogDestinations

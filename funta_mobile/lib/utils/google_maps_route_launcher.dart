@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/smart_loop_service.dart';
 
 /// Maps Funta transport labels to Google Maps Directions URL `travelmode` values.
 String googleMapsTravelMode(String transport) {
@@ -87,23 +88,53 @@ const Map<String, String> _kPlaceCoordsById = {
 String resolveGoogleMapsPlaceQuery({
   required String id,
   required String name,
+  String? city,
 }) {
   final normId = id.trim().toLowerCase();
   final cleanName = name.trim();
   final lowerName = cleanName.toLowerCase();
+  final inferredCity = (city != null && city.trim().isNotEmpty)
+      ? city.split(',').first.trim()
+      : SmartLoopService.inferCityFromContext(
+          hotel: normId == 'hotel' ? cleanName : null,
+          tripName: cleanName,
+          stopIds: [normId],
+        );
 
   if (normId == 'hotel') {
-    if (lowerName.contains('thamrin skyline') || lowerName.isEmpty) {
-      return '-6.193100,106.823100';
+    final hotelCoord = SmartLoopService.resolveOriginCoords(
+      cleanName,
+      inferredCity,
+    );
+    final isKnownCityOrHotel = lowerName.isEmpty ||
+        lowerName.contains('thamrin') ||
+        lowerName.contains('scbd') ||
+        lowerName.contains('kota tua') ||
+        lowerName.contains('malioboro') ||
+        lowerName.contains('braga') ||
+        lowerName.contains('tunjungan') ||
+        lowerName.contains('sanur') ||
+        lowerName.contains('yogyakarta') ||
+        lowerName.contains('bandung') ||
+        lowerName.contains('surabaya') ||
+        lowerName.contains('denpasar') ||
+        lowerName.contains('jakarta');
+    if (isKnownCityOrHotel) {
+      return '${hotelCoord.lat.toStringAsFixed(6)},${hotelCoord.lng.toStringAsFixed(6)}';
     }
-    if (lowerName.contains('jakarta')) {
+    if (lowerName.contains(inferredCity.toLowerCase())) {
       return cleanName;
     }
-    return '$cleanName, Jakarta, Indonesia';
+    return '$cleanName, $inferredCity, Indonesia';
   }
 
   final byId = _kPlaceCoordsById[normId];
   if (byId != null) return byId;
+
+  final smartCoord = SmartLoopService.exactCoordForId(normId);
+  if (smartCoord != null) {
+    return '${smartCoord.lat.toStringAsFixed(6)},${smartCoord.lng.toStringAsFixed(6)}';
+  }
 
   if (lowerName.contains('monas') || lowerName.contains('monumen nasional')) {
     return _kPlaceCoordsById['monas']!;
@@ -187,17 +218,21 @@ String resolveGoogleMapsPlaceQuery({
     return _kPlaceCoordsById['dest_jkt_20']!;
   }
 
-  if (cleanName.isEmpty) return '-6.193100,106.823100';
-  if (lowerName.contains('jakarta')) return cleanName;
-  return '$cleanName, Jakarta, Indonesia';
+  if (cleanName.isEmpty) {
+    final c = SmartLoopService.resolveStopCoords(normId, city: inferredCity);
+    return '${c.lat.toStringAsFixed(6)},${c.lng.toStringAsFixed(6)}';
+  }
+  if (lowerName.contains(inferredCity.toLowerCase())) return cleanName;
+  return '$cleanName, $inferredCity, Indonesia';
 }
 
 /// Resolves a stop or anchor into finite latitude/longitude coordinates for map rendering.
 ({double lat, double lng}) resolvePlaceCoordinates({
   required String id,
   required String name,
+  String? city,
 }) {
-  final query = resolveGoogleMapsPlaceQuery(id: id, name: name);
+  final query = resolveGoogleMapsPlaceQuery(id: id, name: name, city: city);
   final parts = query.split(',');
   if (parts.length == 2) {
     final lat = double.tryParse(parts[0].trim());
@@ -206,7 +241,16 @@ String resolveGoogleMapsPlaceQuery({
       return (lat: lat, lng: lng);
     }
   }
-  return (lat: -6.193100, lng: 106.823100);
+  final fallback = SmartLoopService.resolveStopCoords(
+    id,
+    city: city ??
+        SmartLoopService.inferCityFromContext(
+          hotel: id.trim().toLowerCase() == 'hotel' ? name : null,
+          tripName: name,
+          stopIds: [id],
+        ),
+  );
+  return (lat: fallback.lat, lng: fallback.lng);
 }
 
 Future<void> _launchGoogleMapsUri(
@@ -251,11 +295,27 @@ Future<void> launchGoogleMapsLeg(
   required String toId,
   required String toName,
   required String transport,
+  String? city,
 }) async {
+  final resolvedCity = city ??
+      SmartLoopService.inferCityFromContext(
+        hotel: fromId == 'hotel'
+            ? fromName
+            : (toId == 'hotel' ? toName : null),
+        stopIds: [fromId, toId],
+      );
   final queryParams = <String, String>{
     'api': '1',
-    'origin': resolveGoogleMapsPlaceQuery(id: fromId, name: fromName),
-    'destination': resolveGoogleMapsPlaceQuery(id: toId, name: toName),
+    'origin': resolveGoogleMapsPlaceQuery(
+      id: fromId,
+      name: fromName,
+      city: resolvedCity,
+    ),
+    'destination': resolveGoogleMapsPlaceQuery(
+      id: toId,
+      name: toName,
+      city: resolvedCity,
+    ),
     'travelmode': googleMapsTravelMode(transport),
   };
 
@@ -276,9 +336,19 @@ Future<void> launchGoogleMapsCircularRoute(
   required List<({String id, String name})> stops,
   required String transport,
   int activeLegIdx = 0,
+  String? city,
 }) async {
+  final resolvedCity = city ??
+      SmartLoopService.inferCityFromContext(
+        hotel: hotel,
+        stopIds: stops.map((s) => s.id).toList(),
+      );
   if (stops.isEmpty) {
-    final hotelQuery = resolveGoogleMapsPlaceQuery(id: 'hotel', name: hotel);
+    final hotelQuery = resolveGoogleMapsPlaceQuery(
+      id: 'hotel',
+      name: hotel,
+      city: resolvedCity,
+    );
     final uri = Uri.https('www.google.com', '/maps/dir/', {
       'api': '1',
       'destination': hotelQuery,
@@ -304,13 +374,24 @@ Future<void> launchGoogleMapsCircularRoute(
       toId: toId,
       toName: toName,
       transport: transport,
+      city: resolvedCity,
     );
     return;
   }
 
-  final hotelQuery = resolveGoogleMapsPlaceQuery(id: 'hotel', name: hotel);
+  final hotelQuery = resolveGoogleMapsPlaceQuery(
+    id: 'hotel',
+    name: hotel,
+    city: resolvedCity,
+  );
   final waypointQueries = stops
-      .map((s) => resolveGoogleMapsPlaceQuery(id: s.id, name: s.name))
+      .map(
+        (s) => resolveGoogleMapsPlaceQuery(
+          id: s.id,
+          name: s.name,
+          city: resolvedCity,
+        ),
+      )
       .toList();
 
   final queryParams = <String, String>{

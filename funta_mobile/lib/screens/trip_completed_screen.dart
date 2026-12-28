@@ -326,6 +326,8 @@ _CompletedTransportKey _resolveCompletedTransport(String mode) {
   }
   if (m.contains('driv') ||
       m.contains('car') ||
+      m.contains('scooter') ||
+      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('ride') ||
       m.contains('taxi') ||

@@ -331,9 +331,8 @@ class FuntaMyTripsSkeleton extends StatelessWidget {
           final double maxWidth = constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : MediaQuery.of(context).size.width;
-          final double cardWidth =
-              (maxWidth - horizontalPadding - cardGap - rightPeek)
-                  .clamp(220.0, 440.0);
+          final double cardWidth = (maxWidth - horizontalPadding - cardGap - rightPeek)
+              .clamp(220.0, 440.0);
 
           return SizedBox(
             height: 192,

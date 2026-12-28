@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../repositories/destination_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
@@ -228,14 +230,6 @@ const List<_JakartaCatalogItem> _kJakartaCatalog = [
   ),
 ];
 
-const List<_CategoryChipData> _kCategoryChips = [
-  _CategoryChipData(cat: 'All', label: 'All (12)'),
-  _CategoryChipData(cat: 'Heritage', label: 'Heritage'),
-  _CategoryChipData(cat: 'Markets', label: 'Shopping & Culinary'),
-  _CategoryChipData(cat: 'Parks', label: 'Parks & Coast'),
-  _CategoryChipData(cat: 'Culture', label: 'Culture & Arts'),
-];
-
 String _fmtDur(int min) {
   final h = min ~/ 60;
   final m = min % 60;
@@ -260,13 +254,100 @@ class MultiDayChooseDestinationsScreen extends StatefulWidget {
 class _MultiDayChooseDestinationsScreenState
     extends State<MultiDayChooseDestinationsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  late final List<String> _selectedIds;
+  late List<_JakartaCatalogItem> _catalog;
+  late List<String> _selectedIds;
   String _activeCat = 'All';
+  bool _isLoadingCatalog = false;
+
+  String get _cityShort {
+    final first = widget.draft.city.split(',').first.trim();
+    return first.isNotEmpty ? first : 'Jakarta';
+  }
+
+  bool get _isJakarta => _cityShort.toLowerCase().contains('jakarta');
 
   @override
   void initState() {
     super.initState();
-    _selectedIds = _kJakartaCatalog.map((item) => item.id).toList();
+    _catalog = _isJakarta
+        ? List<_JakartaCatalogItem>.from(_kJakartaCatalog)
+        : const [];
+    _selectedIds = _isJakarta
+        ? _kJakartaCatalog.map((item) => item.id).toList()
+        : [];
+    _loadCityCatalog();
+  }
+
+  Future<void> _loadCityCatalog() async {
+    setState(() => _isLoadingCatalog = true);
+    try {
+      final resp = await DestinationRepository.instance.fetchDestinations(
+        city: _cityShort,
+        limit: 50,
+      );
+      if (!mounted) return;
+      final dests = resp.destinations;
+      if (dests.isNotEmpty && !_isJakarta) {
+        double minLat = dests.first.latitude;
+        double maxLat = dests.first.latitude;
+        double minLng = dests.first.longitude;
+        double maxLng = dests.first.longitude;
+        for (final d in dests) {
+          if (d.latitude < minLat) minLat = d.latitude;
+          if (d.latitude > maxLat) maxLat = d.latitude;
+          if (d.longitude < minLng) minLng = d.longitude;
+          if (d.longitude > maxLng) maxLng = d.longitude;
+        }
+        final latSpan = (maxLat - minLat).abs() < 0.001 ? 0.05 : (maxLat - minLat);
+        final lngSpan = (maxLng - minLng).abs() < 0.001 ? 0.05 : (maxLng - minLng);
+
+        final fetched = dests.map((m) {
+          final nx = ((m.longitude - minLng) / lngSpan).clamp(0.0, 1.0);
+          final ny = (1.0 - (m.latitude - minLat) / latSpan).clamp(0.0, 1.0);
+          return _JakartaCatalogItem(
+            id: m.id,
+            name: m.name,
+            address: '${m.district}, ${m.city}',
+            rating: m.rating,
+            durationMin: m.estimatedVisitMins,
+            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+            fee: m.formattedTicketPrice,
+            cat: m.category,
+            area: m.district.isNotEmpty ? m.district : m.city,
+            img: m.imageUrl,
+            desc: m.description,
+            mapCoord: Offset(105 + nx * 175, 105 + ny * 260),
+          );
+        }).toList();
+
+        setState(() {
+          _catalog = fetched;
+          _selectedIds = fetched.map((e) => e.id).toList();
+          _activeCat = 'All';
+          _isLoadingCatalog = false;
+        });
+        return;
+      }
+      setState(() => _isLoadingCatalog = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_catalog.isEmpty) {
+          _catalog = List<_JakartaCatalogItem>.from(_kJakartaCatalog);
+          _selectedIds = _catalog.map((e) => e.id).toList();
+        }
+        _isLoadingCatalog = false;
+      });
+    }
+  }
+
+  List<_CategoryChipData> get _categoryChips {
+    final cats = <String>{for (final item in _catalog) item.cat}.toList()
+      ..sort();
+    return [
+      _CategoryChipData(cat: 'All', label: 'All (${_catalog.length})'),
+      for (final c in cats) _CategoryChipData(cat: c, label: c),
+    ];
   }
 
   @override
@@ -277,7 +358,7 @@ class _MultiDayChooseDestinationsScreenState
 
   List<_JakartaCatalogItem> get _filteredCatalog {
     final q = _searchController.text.trim().toLowerCase();
-    return _kJakartaCatalog.where((item) {
+    return _catalog.where((item) {
       final matchCat = _activeCat == 'All' || item.cat == _activeCat;
       final matchQ = q.isEmpty ||
           item.name.toLowerCase().contains(q) ||
@@ -289,7 +370,7 @@ class _MultiDayChooseDestinationsScreenState
   int get _totalVisitMin {
     final set = _selectedIds.toSet();
     int total = 0;
-    for (final item in _kJakartaCatalog) {
+    for (final item in _catalog) {
       if (set.contains(item.id)) total += item.durationMin;
     }
     return total;
@@ -550,9 +631,9 @@ class _MultiDayChooseDestinationsScreenState
   void _handleOrganizeTrip() {
     final finalIds = _selectedIds.isNotEmpty
         ? List<String>.from(_selectedIds)
-        : _kJakartaCatalog.take(3).map((item) => item.id).toList();
+        : _catalog.take(3).map((item) => item.id).toList();
 
-    final catalogStops = _kJakartaCatalog
+    final catalogStops = _catalog
         .map(
           (item) => ActiveTripStop(
             id: item.id,
@@ -839,7 +920,7 @@ class _MultiDayChooseDestinationsScreenState
         color: FuntaColors.onSurface,
       ),
       decoration: InputDecoration(
-        hintText: 'Search Jakarta landmarks, heritage, parks...',
+        hintText: 'Search $_cityShort landmarks, food, parks...',
         hintStyle: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w400,
@@ -875,14 +956,15 @@ class _MultiDayChooseDestinationsScreenState
   }
 
   Widget _buildCategoryChipRow() {
+    final chips = _categoryChips;
     return SizedBox(
       height: 32,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _kCategoryChips.length,
+        itemCount: chips.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (_, index) {
-          final chip = _kCategoryChips[index];
+          final chip = chips[index];
           final active = _activeCat == chip.cat;
           return Material(
             color:
@@ -929,28 +1011,34 @@ class _MultiDayChooseDestinationsScreenState
           ),
         ],
       ),
-      child: const Column(
+      child: Column(
         children: [
           Icon(
-            Icons.location_off_outlined,
+            _isLoadingCatalog
+                ? Icons.explore_outlined
+                : Icons.location_off_outlined,
             size: 32,
             color: FuntaColors.outline,
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
-            'No destinations match your search',
+            _isLoadingCatalog
+                ? 'Loading $_cityShort destinations...'
+                : 'No destinations match your search',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: FuntaColors.onSurface,
             ),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
-            'Try a different keyword or switch back to All (12).',
+            _isLoadingCatalog
+                ? 'Fetching top spots for your multi-day loop.'
+                : 'Try a different keyword or switch back to All (${_catalog.length}).',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
               color: FuntaColors.onSurfaceVariant,
             ),

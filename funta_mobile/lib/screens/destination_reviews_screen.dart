@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/reviews_data.dart';
 import '../models/destination_model.dart';
+import '../repositories/funta_api_repository.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 
 enum _ReviewFilter { all, withPhotos, fiveStars }
@@ -33,10 +35,24 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadApiReviews();
     if (widget.autoFocusComposer) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scrollToComposer(focusInput: true);
       });
+    }
+  }
+
+  Future<void> _loadApiReviews() async {
+    try {
+      final raw = await FuntaApiRepository.instance.fetchDestinationReviews(
+        widget.destination.id,
+      );
+      if (!mounted) return;
+      FuntaReviewStore.mergeApiReviews(widget.destination.id, raw);
+      setState(() {});
+    } catch (_) {
+      // Keep local fallback reviews if API call fails.
     }
   }
 
@@ -92,7 +108,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
     _showToast('Photo attached to your review.');
   }
 
-  void _handleSubmitReview() {
+  Future<void> _handleSubmitReview() async {
     final text = _commentCtrl.text.trim();
     if (text.length < 4) {
       _showToast('Please write a short review before submitting.');
@@ -116,19 +132,43 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
     ];
     final now = DateTime.now();
     final visitedLabel = 'Visited ${months[now.month - 1]} ${now.year}';
+    final chosenTags = _selectedTags.isNotEmpty
+        ? _selectedTags.toList()
+        : const ['Great View'];
+    final token = ActiveTripProgressService.instance.authToken;
+    String reviewId = 'rev_user_${now.millisecondsSinceEpoch}';
+    String author = 'Indra Pratama';
+    String initials = 'IP';
 
+    if (token != null && token.isNotEmpty) {
+      try {
+        final created =
+            await FuntaApiRepository.instance.submitDestinationReview(
+          token: token,
+          destinationId: widget.destination.id,
+          rating: _selectedRating,
+          comment: text,
+          tags: chosenTags,
+        );
+        reviewId = (created['id'] as String?) ?? reviewId;
+        author = (created['author'] as String?) ?? author;
+        initials = (created['initials'] as String?) ?? initials;
+      } catch (_) {
+        // Fall back to local store so submission still feels responsive.
+      }
+    }
+
+    if (!mounted) return;
     final newReview = FuntaDestinationReview(
-      id: 'rev_user_${now.millisecondsSinceEpoch}',
-      author: 'Indra Pratama',
-      initials: 'IP',
+      id: reviewId,
+      author: author,
+      initials: initials,
       avatarBg: const Color(0xFFE6E4FF),
       avatarText: const Color(0xFF4F44EB),
       visitedLabel: visitedLabel,
       rating: _selectedRating,
       comment: text,
-      tags: _selectedTags.isNotEmpty
-          ? _selectedTags.toList()
-          : const ['Great View'],
+      tags: chosenTags,
       photoAssets: List<String>.from(_attachedPhotos),
       helpfulCount: 0,
       isUserSubmitted: true,

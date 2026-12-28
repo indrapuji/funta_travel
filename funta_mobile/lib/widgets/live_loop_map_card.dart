@@ -1,6 +1,7 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 
@@ -53,8 +54,17 @@ class _FuntaLiveLoopMapCardState extends State<FuntaLiveLoopMapCard> {
   String get _fitKey =>
       '${widget.hotel}|${widget.stops.map((s) => '${s.id}:${s.name}').join(',')}';
 
+  String get _inferredCity => SmartLoopService.inferCityFromContext(
+        hotel: widget.hotel,
+        stopIds: widget.stops.map((s) => s.id).toList(),
+      );
+
   LatLng _coordFor(String id, String name) {
-    final c = resolvePlaceCoordinates(id: id, name: name);
+    final c = resolvePlaceCoordinates(
+      id: id,
+      name: name,
+      city: _inferredCity,
+    );
     return LatLng(c.lat, c.lng);
   }
 
@@ -130,6 +140,7 @@ class _FuntaLiveLoopMapCardState extends State<FuntaLiveLoopMapCard> {
       stops: widget.stops.map((s) => (id: s.id, name: s.name)).toList(),
       transport: widget.transport,
       activeLegIdx: widget.activeLegIdx,
+      city: _inferredCity,
     );
   }
 

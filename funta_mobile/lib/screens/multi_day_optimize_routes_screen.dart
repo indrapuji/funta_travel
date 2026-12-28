@@ -1,5 +1,7 @@
 import 'dart:ui' show PathMetric;
 import 'package:material_ui/material_ui.dart';
+import '../repositories/funta_api_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
@@ -190,9 +192,12 @@ class _MultiDayOptimizeRoutesScreenState
     extends State<MultiDayOptimizeRoutesScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _dashController;
-  late final List<ActiveTripDayPlan> _dayPlans;
+  late List<ActiveTripDayPlan> _dayPlans;
   late List<bool> _optimizedDays;
+  late List<String?> _dayNotes;
+  late List<String?> _dayWarnings;
   bool _allOptimizedPressed = false;
+  bool _isOptimizing = false;
 
   String get _hotelShort {
     final part = widget.draft.hotel.split(',').first.trim();
@@ -206,10 +211,15 @@ class _MultiDayOptimizeRoutesScreenState
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     )..repeat();
-    _dayPlans = (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
-        ? widget.dayPlans!
-        : _kDefaultOptimizedPlans;
-    _optimizedDays = List<bool>.filled(_dayPlans.length, true);
+    _dayPlans = List<ActiveTripDayPlan>.from(
+      (widget.dayPlans != null && widget.dayPlans!.isNotEmpty)
+          ? widget.dayPlans!
+          : _kDefaultOptimizedPlans,
+    );
+    _optimizedDays = List<bool>.filled(_dayPlans.length, false);
+    _dayNotes = List<String?>.filled(_dayPlans.length, null);
+    _dayWarnings = List<String?>.filled(_dayPlans.length, null);
+    _runOptimizeAll(fromButton: false);
   }
 
   @override
@@ -218,17 +228,126 @@ class _MultiDayOptimizeRoutesScreenState
     super.dispose();
   }
 
-  void _optimizeAllDays() {
+  Future<void> _runOptimizeDay(int idx) async {
+    if (idx < 0 || idx >= _dayPlans.length) return;
+    final dp = _dayPlans[idx];
+    if (dp.stops.isEmpty) return;
+
+    final origin = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      widget.draft.city,
+    );
+    final travelMode = SmartLoopService.normalizeTravelMode(
+      widget.draft.transport,
+    );
+
+    try {
+      final result = await FuntaApiRepository.instance.computeRoute(
+        origin: {
+          'name': _hotelShort,
+          'latitude': origin.lat,
+          'longitude': origin.lng,
+        },
+        destination: {
+          'name': _hotelShort,
+          'latitude': origin.lat,
+          'longitude': origin.lng,
+        },
+        waypoints: dp.stops.map((s) {
+          final c = SmartLoopService.resolveStopCoords(
+            s.id,
+            area: s.area,
+            city: widget.draft.city,
+          );
+          return {
+            'id': s.id,
+            'name': s.name,
+            'latitude': c.lat,
+            'longitude': c.lng,
+            'hours': s.hours,
+            'duration_min': s.durationMin,
+          };
+        }).toList(),
+        travelMode: travelMode,
+        optimizeWaypointOrder: true,
+        departureTime: widget.draft.departureTime,
+      );
+      if (!mounted) return;
+
+      final orderRaw = result['optimized_waypoint_order'];
+      final reordered = <ActiveTripStop>[];
+      if (orderRaw is List && orderRaw.length == dp.stops.length) {
+        for (final rawIdx in orderRaw) {
+          final i = (rawIdx as num).toInt();
+          if (i >= 0 && i < dp.stops.length) {
+            reordered.add(dp.stops[i]);
+          }
+        }
+      }
+      final distKm = (result['distance_km'] as num?)?.toDouble() ?? dp.distKm;
+      final durationSec = (result['duration_seconds'] as num?)?.toInt();
+      final transitMin =
+          durationSec != null && durationSec > 0
+              ? (durationSec / 60).round()
+              : dp.transitMin;
+
+      String? note;
+      final legs = result['legs'];
+      if (legs is List) {
+        for (final leg in legs) {
+          if (leg is Map<String, dynamic> && leg['transit_hint'] is String) {
+            note = leg['transit_hint'] as String;
+            break;
+          }
+        }
+      }
+      note ??= result['traffic_note'] as String?;
+
+      final rawWarnings = result['opening_hour_warnings'];
+      final firstWarning =
+          (rawWarnings is List && rawWarnings.isNotEmpty && rawWarnings.first is String)
+              ? rawWarnings.first as String
+              : null;
+
+      setState(() {
+        _dayPlans[idx] = ActiveTripDayPlan(
+          day: dp.day,
+          theme: dp.theme,
+          distKm: double.parse(distKm.toStringAsFixed(1)),
+          transitMin: transitMin,
+          stops: reordered.length == dp.stops.length ? reordered : dp.stops,
+        );
+        _optimizedDays[idx] = true;
+        _dayNotes[idx] = note;
+        _dayWarnings[idx] = firstWarning;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _optimizedDays[idx] = true;
+      });
+    }
+  }
+
+  Future<void> _runOptimizeAll({required bool fromButton}) async {
+    if (_isOptimizing) return;
+    setState(() => _isOptimizing = true);
+    await Future.wait([
+      for (int i = 0; i < _dayPlans.length; i++) _runOptimizeDay(i),
+    ]);
+    if (!mounted) return;
     setState(() {
-      _optimizedDays = List<bool>.filled(_dayPlans.length, true);
-      _allOptimizedPressed = true;
+      _isOptimizing = false;
+      if (fromButton) _allOptimizedPressed = true;
     });
   }
 
+  void _optimizeAllDays() {
+    _runOptimizeAll(fromButton: true);
+  }
+
   void _optimizeSingleDay(int idx) {
-    setState(() {
-      _optimizedDays[idx] = true;
-    });
+    _runOptimizeDay(idx);
   }
 
   void _viewOptimizedItinerary() {
@@ -690,6 +809,43 @@ class _MultiDayOptimizeRoutesScreenState
               ),
             ],
           ),
+          if (_dayNotes[idx] != null || _dayWarnings[idx] != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: FuntaColors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_dayNotes[idx] != null)
+                    Text(
+                      _dayNotes[idx]!,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  if (_dayWarnings[idx] != null) ...[
+                    if (_dayNotes[idx] != null) const SizedBox(height: 4),
+                    Text(
+                      'Hours check: ${_dayWarnings[idx]!}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

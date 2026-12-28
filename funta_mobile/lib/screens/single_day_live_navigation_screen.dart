@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../services/location_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 import '../widgets/live_loop_map_card.dart';
@@ -433,6 +435,12 @@ class _SingleDayLiveNavigationScreenState
     _activeLegIdx = widget.initialLegIdx < 0 ? 0 : widget.initialLegIdx;
   }
 
+  String get _inferredCity => SmartLoopService.inferCityFromContext(
+        hotel: widget.hotel,
+        tripName: widget.tripName,
+        stopIds: widget.stops.map((s) => s.guideKey ?? s.id).toList(),
+      );
+
   _LiveNavTransportKey get _modeKey =>
       _resolveLiveNavTransport(widget.transport);
 
@@ -441,6 +449,9 @@ class _SingleDayLiveNavigationScreenState
   ({List<_RouteNode> nodes, List<_RouteLeg> legs}) _buildRoute() {
     final activeStops =
         widget.stops.isNotEmpty ? widget.stops : _kFallbackNavStops;
+    final city = _inferredCity;
+    final originGeo = SmartLoopService.resolveOriginCoords(widget.hotel, city);
+
     final nodes = <_RouteNode>[
       _RouteNode(
         id: 'hotel',
@@ -469,15 +480,35 @@ class _SingleDayLiveNavigationScreenState
     ];
 
     final modeKey = _modeKey;
+    final speedKmh = SmartLoopService.speedKmhForMode(widget.transport);
     final legs = <_RouteLeg>[];
     for (int i = 0; i < nodes.length - 1; i++) {
       final from = nodes[i];
       final to = nodes[i + 1];
-      final dx = to.coord.dx - from.coord.dx;
-      final dy = to.coord.dy - from.coord.dy;
-      final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
-      final baseMins = math.max(6, (km * 3.2).round());
-      final mins = _legMinutesForNavMode(baseMins, modeKey);
+      final fromExact = from.id == 'hotel'
+          ? originGeo
+          : SmartLoopService.exactCoordForId(from.guideKey ?? from.id);
+      final toExact = to.id == 'hotel'
+          ? originGeo
+          : SmartLoopService.exactCoordForId(to.guideKey ?? to.id);
+
+      final int mins;
+      if (fromExact != null && toExact != null) {
+        final km = FuntaLocationService.haversineDistanceKm(
+              fromExact.lat,
+              fromExact.lng,
+              toExact.lat,
+              toExact.lng,
+            ) *
+            1.28;
+        mins = ((km / speedKmh) * 60).round().clamp(4, 180);
+      } else {
+        final dx = to.coord.dx - from.coord.dx;
+        final dy = to.coord.dy - from.coord.dy;
+        final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
+        final baseMins = math.max(6, (km * 3.2).round());
+        mins = _legMinutesForNavMode(baseMins, modeKey);
+      }
       legs.add(
         _RouteLeg(
           idx: i,
@@ -492,23 +523,65 @@ class _SingleDayLiveNavigationScreenState
   }
 
   _NavTransitGuide _getLegGuide(_RouteLeg leg) {
+    final city = _inferredCity;
+    final isJakarta = SmartLoopService.isJakartaContext(city: city);
+
     if (leg.isReturn) {
-      return widget.isCustom
-          ? _kCustomNavTransitGuides['return']!
-          : _kNavTransitGuides['return']!;
+      if (isJakarta) {
+        return widget.isCustom
+            ? _kCustomNavTransitGuides['return']!
+            : _kNavTransitGuides['return']!;
+      }
+      final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+        fromId: leg.from.id,
+        toId: 'hotel',
+        fromName: leg.from.name,
+        toName: widget.hotel,
+        city: city,
+      );
+      return _NavTransitGuide(
+        how: dynamicGuide.how,
+        price: dynamicGuide.price,
+        transferNote: dynamicGuide.transferNote,
+        rides: dynamicGuide.rides
+            ?.map(
+              (r) =>
+                  _NavTransitRide(line: r.line, route: r.route, fare: r.fare),
+            )
+            .toList(),
+      );
     }
     final key = leg.to.guideKey ?? leg.to.id;
-    if (widget.isCustom) {
-      if (_kCustomNavTransitGuides.containsKey(key)) {
-        return _kCustomNavTransitGuides[key]!;
+    if (isJakarta) {
+      if (widget.isCustom) {
+        if (_kCustomNavTransitGuides.containsKey(key)) {
+          return _kCustomNavTransitGuides[key]!;
+        }
+        if (_kCustomNavTransitGuides.containsKey(leg.to.id)) {
+          return _kCustomNavTransitGuides[leg.to.id]!;
+        }
       }
-      if (_kCustomNavTransitGuides.containsKey(leg.to.id)) {
-        return _kCustomNavTransitGuides[leg.to.id]!;
-      }
+      final curated = _kNavTransitGuides[key] ?? _kNavTransitGuides[leg.to.id];
+      if (curated != null) return curated;
     }
-    return _kNavTransitGuides[key] ??
-        _kNavTransitGuides[leg.to.id] ??
-        _kNavTransitGuides['return']!;
+
+    final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+      fromId: leg.from.id,
+      toId: leg.to.id,
+      fromName: leg.from.name,
+      toName: leg.to.name,
+      city: city,
+    );
+    return _NavTransitGuide(
+      how: dynamicGuide.how,
+      price: dynamicGuide.price,
+      transferNote: dynamicGuide.transferNote,
+      rides: dynamicGuide.rides
+          ?.map(
+            (r) => _NavTransitRide(line: r.line, route: r.route, fare: r.fare),
+          )
+          .toList(),
+    );
   }
 
   String _getLegSummaryText(_NavTransitGuide guide) {
@@ -540,8 +613,9 @@ class _SingleDayLiveNavigationScreenState
       if (widget.isCustom && feeKey == 'kota-tua') {
         curEntryFee = 'Free';
       } else {
-        curEntryFee =
-            _kNavStopFees[feeKey] ?? _kNavStopFees[cur.to.id] ?? 'Free';
+        curEntryFee = _kNavStopFees[feeKey] ??
+            _kNavStopFees[cur.to.id] ??
+            SmartLoopService.formattedTicketFeeForStop(cur.to.id);
       }
     }
 
@@ -1086,6 +1160,7 @@ class _SingleDayLiveNavigationScreenState
                   toId: cur.to.guideKey ?? cur.to.id,
                   toName: cur.to.name,
                   transport: widget.transport,
+                  city: _inferredCity,
                 ),
                 borderRadius: BorderRadius.circular(999),
                 child: const Padding(

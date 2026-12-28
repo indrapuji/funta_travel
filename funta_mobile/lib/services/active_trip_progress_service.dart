@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import '../repositories/funta_api_repository.dart';
 import '../screens/active_multi_day_trip_screen.dart';
 import '../screens/active_single_day_trip_screen.dart';
+import '../screens/multi_day_create_trip_screen.dart';
+import '../screens/single_day_choose_destinations_screen.dart';
+import '../screens/single_day_create_trip_screen.dart';
 
 class MultiDayProgressSnapshot {
   final String tripName;
@@ -178,7 +182,8 @@ class ActiveInProgressTrip {
 
   bool get isMultiDay => multiDay != null;
 
-  String get title => isMultiDay ? multiDay!.tripName : singleDay!.tripName;
+  String get title =>
+      isMultiDay ? multiDay!.tripName : singleDay!.tripName;
 
   String get typeLabel =>
       isMultiDay ? multiDay!.typeLabel : singleDay!.typeLabel;
@@ -209,6 +214,11 @@ class SavedTripSnapshot {
   final String costLabel;
   final String imageAsset;
   final int savedAtMs;
+  final int? estimatedCostIdr;
+  final MultiDayTripDraft? multiDraft;
+  final List<ActiveTripDayPlan>? dayPlans;
+  final SingleDayTripDraft? singleDraft;
+  final List<SingleDayDestinationItem>? singleDayStops;
 
   const SavedTripSnapshot({
     required this.id,
@@ -226,6 +236,11 @@ class SavedTripSnapshot {
     required this.costLabel,
     required this.imageAsset,
     required this.savedAtMs,
+    this.estimatedCostIdr,
+    this.multiDraft,
+    this.dayPlans,
+    this.singleDraft,
+    this.singleDayStops,
   });
 }
 
@@ -238,10 +253,62 @@ class ActiveTripProgressService extends ChangeNotifier {
   MultiDayProgressSnapshot? _multiDay;
   SingleDayProgressSnapshot? _singleDay;
   final List<SavedTripSnapshot> _savedTrips = [];
+  String? _authToken;
+  String? _syncedTripId;
 
   MultiDayProgressSnapshot? get multiDaySnapshot => _multiDay;
   SingleDayProgressSnapshot? get singleDaySnapshot => _singleDay;
   List<SavedTripSnapshot> get savedTrips => List.unmodifiable(_savedTrips);
+  String? get authToken => _authToken;
+  String? get syncedTripId => _syncedTripId;
+
+  void setAuthSession({String? authToken, String? syncedTripId}) {
+    _authToken = (authToken != null && authToken.trim().isNotEmpty)
+        ? authToken.trim()
+        : null;
+    if (syncedTripId != null && syncedTripId.trim().isNotEmpty) {
+      _syncedTripId = syncedTripId.trim();
+    } else if (_authToken == null) {
+      _syncedTripId = null;
+    }
+  }
+
+  Future<void> syncItinerary(Map<String, dynamic> itinerary,
+      {String? tripId}) async {
+    final token = _authToken;
+    final targetId = (tripId != null && tripId.trim().isNotEmpty)
+        ? tripId.trim()
+        : _syncedTripId;
+    if (token == null || targetId == null) return;
+    try {
+      await FuntaApiRepository.instance.updateTripItinerary(
+        token: token,
+        tripId: targetId,
+        itinerary: itinerary,
+      );
+    } catch (_) {
+      // Keep local state authoritative on transient mock errors.
+    }
+  }
+
+  void _syncProgressToApi({
+    List<String>? visitedStopIds,
+    int? activeDayIdx,
+    bool? isCompleted,
+  }) {
+    final token = _authToken;
+    final targetId = _syncedTripId;
+    if (token == null || targetId == null) return;
+    FuntaApiRepository.instance
+        .updateTripProgress(
+          token: token,
+          tripId: targetId,
+          visitedStopIds: visitedStopIds,
+          activeDayIdx: activeDayIdx,
+          isCompleted: isCompleted,
+        )
+        .catchError((_) => <String, dynamic>{});
+  }
 
   ActiveInProgressTrip? get latestInProgressTrip {
     final multiActive =
@@ -297,6 +364,15 @@ class ActiveTripProgressService extends ChangeNotifier {
       savedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     notifyListeners();
+    final visitedIds = visitedMap.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toList();
+    _syncProgressToApi(
+      visitedStopIds: visitedIds,
+      activeDayIdx: activeDayIdx,
+      isCompleted: false,
+    );
   }
 
   void markMultiDayCompleted() {
@@ -306,6 +382,7 @@ class ActiveTripProgressService extends ChangeNotifier {
       savedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     notifyListeners();
+    _syncProgressToApi(isCompleted: true);
   }
 
   void saveSingleDayProgress({
@@ -333,6 +410,11 @@ class ActiveTripProgressService extends ChangeNotifier {
       savedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     notifyListeners();
+    _syncProgressToApi(
+      visitedStopIds: visitedIds.toList(),
+      activeDayIdx: 0,
+      isCompleted: false,
+    );
   }
 
   void markSingleDayCompleted() {
@@ -342,5 +424,6 @@ class ActiveTripProgressService extends ChangeNotifier {
       savedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
     notifyListeners();
+    _syncProgressToApi(isCompleted: true);
   }
 }

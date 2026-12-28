@@ -1,12 +1,12 @@
-import 'dart:math' as math;
 import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../repositories/destination_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
-import 'single_day_route_map_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
 const int _kMinDurationMin = 30;
@@ -51,6 +51,16 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
         : kSingleDayJakartaCatalog.take(4).toList();
   }
 
+  String get _inferredCity {
+    final first = widget.draft.city.split(',').first.trim();
+    if (first.isNotEmpty) return first;
+    return SmartLoopService.inferCityFromContext(
+      hotel: widget.draft.hotel,
+      tripName: widget.draft.tripName,
+      stopIds: _stops.map((s) => s.id).toList(),
+    );
+  }
+
   String get _shortHotelName {
     final raw = widget.draft.hotel.trim();
     if (raw.isEmpty) return 'Thamrin Skyline Hotel';
@@ -64,43 +74,34 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
     return m > 0 ? '${h}h ${m}m' : '${h}h';
   }
 
-  double _distanceBetween(Offset a, Offset b) {
-    final dx = a.dx - b.dx;
-    final dy = a.dy - b.dy;
-    return math.sqrt(dx * dx + dy * dy);
-  }
-
-  Offset _coordForStop(SingleDayDestinationItem stop, int fallbackIdx) {
-    return kSingleDayMapCoords[stop.id]?.pos ??
-        Offset(140.0 + (fallbackIdx % 3) * 40, 150.0 + fallbackIdx * 38);
-  }
-
   List<SingleDayDestinationItem> _computeNearestLoop(
     List<SingleDayDestinationItem> source,
   ) {
     if (source.length <= 1) return List<SingleDayDestinationItem>.from(source);
-    final remaining = List<SingleDayDestinationItem>.from(source);
-    final ordered = <SingleDayDestinationItem>[];
-    Offset cursor = kSingleDayDefaultHotelCoord.pos;
-
-    while (remaining.isNotEmpty) {
-      int bestIdx = 0;
-      double bestDist = _distanceBetween(
-        cursor,
-        _coordForStop(remaining.first, 0),
-      );
-      for (int i = 1; i < remaining.length; i++) {
-        final d = _distanceBetween(cursor, _coordForStop(remaining[i], i));
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-        }
-      }
-      final next = remaining.removeAt(bestIdx);
-      ordered.add(next);
-      cursor = _coordForStop(next, ordered.length);
-    }
-    return ordered;
+    final city = _inferredCity;
+    final origin = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      city,
+    );
+    final coords = source
+        .map(
+          (s) => SmartLoopService.resolveStopCoords(
+            s.id,
+            area: s.area,
+            city: city,
+          ),
+        )
+        .toList();
+    final hoursList = source.map((s) => s.hours).toList();
+    final depMin = widget.draft.departureTime.hour * 60 +
+        widget.draft.departureTime.minute;
+    final order = SmartLoopService.optimizeLoopIndices(
+      origin: origin,
+      coords: coords,
+      hoursList: hoursList,
+      departureMin: depMin,
+    );
+    return order.map((idx) => source[idx]).toList();
   }
 
   void _adjustStopDuration(int index, int delta) {
@@ -142,6 +143,7 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
       backgroundColor: Colors.transparent,
       barrierColor: FuntaColors.onSurface.withValues(alpha: 0.45),
       builder: (_) => _AddSingleDayStopsSheet(
+        city: _inferredCity,
         currentStops: _stops,
         selectedIds: selectedIds,
       ),
@@ -781,10 +783,12 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
 }
 
 class _AddSingleDayStopsSheet extends StatefulWidget {
+  final String city;
   final List<SingleDayDestinationItem> currentStops;
   final Set<String> selectedIds;
 
   const _AddSingleDayStopsSheet({
+    required this.city,
     required this.currentStops,
     required this.selectedIds,
   });
@@ -797,12 +801,67 @@ class _AddSingleDayStopsSheet extends StatefulWidget {
 class _AddSingleDayStopsSheetState extends State<_AddSingleDayStopsSheet> {
   late final Set<String> _selectedIds;
   late final Map<String, SingleDayDestinationItem> _existingById;
+  late List<SingleDayDestinationItem> _catalog;
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     _selectedIds = Set<String>.from(widget.selectedIds);
     _existingById = {for (final s in widget.currentStops) s.id: s};
+    final isJakarta = SmartLoopService.isJakartaContext(city: widget.city);
+    _catalog = isJakarta
+        ? List<SingleDayDestinationItem>.from(kSingleDayJakartaCatalog)
+        : List<SingleDayDestinationItem>.from(widget.currentStops);
+    _loadCityCatalog();
+  }
+
+  Future<void> _loadCityCatalog() async {
+    setState(() => _isLoading = true);
+    try {
+      final resp = await DestinationRepository.instance.fetchDestinations(
+        city: widget.city,
+        limit: 50,
+      );
+      if (!mounted) return;
+      final fetched = resp.destinations.map((m) {
+        return SingleDayDestinationItem(
+          id: m.id,
+          name: m.name,
+          address: '${m.district}, ${m.city}',
+          rating: m.rating,
+          durationMin: m.estimatedVisitMins,
+          hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+          fee: m.formattedTicketPrice,
+          cat: m.category,
+          area: m.district.isNotEmpty ? m.district : m.city,
+          img: m.imageUrl,
+          desc: m.description,
+        );
+      }).toList();
+
+      if (fetched.isNotEmpty) {
+        final isJakarta = SmartLoopService.isJakartaContext(city: widget.city);
+        final hasLegacyIds = widget.currentStops.any(
+          (s) => kSingleDayJakartaCatalog.any((k) => k.id == s.id),
+        );
+        if (!isJakarta || !hasLegacyIds) {
+          final byId = <String, SingleDayDestinationItem>{
+            for (final stop in widget.currentStops) stop.id: stop,
+            for (final item in fetched) item.id: item,
+          };
+          setState(() {
+            _catalog = byId.values.toList();
+            _isLoading = false;
+          });
+          return;
+        }
+      }
+      setState(() => _isLoading = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
   }
 
   void _toggle(String id) {
@@ -822,7 +881,7 @@ class _AddSingleDayStopsSheetState extends State<_AddSingleDayStopsSheet> {
         result.add(stop);
       }
     }
-    for (final catItem in kSingleDayJakartaCatalog) {
+    for (final catItem in _catalog) {
       if (_selectedIds.contains(catItem.id) &&
           !_existingById.containsKey(catItem.id)) {
         result.add(catItem);
@@ -858,14 +917,27 @@ class _AddSingleDayStopsSheetState extends State<_AddSingleDayStopsSheet> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Add or Remove Destinations',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: FuntaColors.onSurface,
-                        ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Add or Remove Destinations',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: FuntaColors.onSurface,
+                            ),
+                          ),
+                          Text(
+                            '${widget.city} catalog (${_catalog.length})',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     IconButton(
@@ -875,90 +947,101 @@ class _AddSingleDayStopsSheetState extends State<_AddSingleDayStopsSheet> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: kSingleDayJakartaCatalog.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) {
-                      final item = kSingleDayJakartaCatalog[i];
-                      final selected = _selectedIds.contains(item.id);
-                      return Material(
-                        color: selected
-                            ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
-                            : FuntaColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
-                          onTap: () => _toggle(item.id),
+                if (_isLoading && _catalog.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _catalog.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final item = _catalog[i];
+                        final selected = _selectedIds.contains(item.id);
+                        return Material(
+                          color: selected
+                              ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
+                              : FuntaColors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.asset(
-                                    item.img,
-                                    width: 44,
-                                    height: 44,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
+                          child: InkWell(
+                            onTap: () => _toggle(item.id),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.asset(
+                                      item.img,
                                       width: 44,
                                       height: 44,
-                                      color: FuntaColors.surfaceContainer,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        width: 44,
+                                        height: 44,
+                                        color: FuntaColors.surfaceContainer,
+                                        child: const Icon(
+                                          Icons.place_outlined,
+                                          size: 20,
+                                          color: FuntaColors.primary,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: FuntaColors.onSurface,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: FuntaColors.onSurface,
+                                          ),
                                         ),
-                                      ),
-                                      Text(
-                                        '${item.address} · Open ${item.hours}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                          color: FuntaColors.onSurfaceVariant,
+                                        Text(
+                                          '${item.address} · Open ${item.hours}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: FuntaColors.onSurfaceVariant,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  selected
-                                      ? Icons.check_circle_rounded
-                                      : Icons.add_circle_outline_rounded,
-                                  color: selected
-                                      ? FuntaColors.primary
-                                      : FuntaColors.onSurfaceVariant,
-                                  size: 22,
-                                ),
-                              ],
+                                  const SizedBox(width: 8),
+                                  Icon(
+                                    selected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.add_circle_outline_rounded,
+                                    color: selected
+                                        ? FuntaColors.primary
+                                        : FuntaColors.onSurfaceVariant,
+                                    size: 22,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 48,

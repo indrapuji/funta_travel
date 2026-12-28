@@ -1395,6 +1395,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
         costLabel: costLabel,
         imageAsset: heroImg,
         savedAtMs: DateTime.now().millisecondsSinceEpoch,
+        estimatedCostIdr: totalCost,
+        dayPlans: widget.isMulti ? _buildActiveDayPlans() : null,
       ),
     );
     setState(() => _isSaved = true);

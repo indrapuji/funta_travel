@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/reviews_data.dart';
 import '../repositories/destination_repository.dart';
+import '../repositories/funta_api_repository.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/destination_map_preview.dart';
 import 'destination_reviews_screen.dart';
@@ -44,6 +45,20 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
     _isBookmarked = widget.initialIsBookmarked;
     _isAddedToTrip = widget.initialIsAddedToTrip;
     _loadNearbyPlaces();
+    _loadApiReviews();
+  }
+
+  Future<void> _loadApiReviews() async {
+    try {
+      final raw = await FuntaApiRepository.instance.fetchDestinationReviews(
+        widget.destination.id,
+      );
+      if (!mounted) return;
+      FuntaReviewStore.mergeApiReviews(widget.destination.id, raw);
+      setState(() {});
+    } catch (_) {
+      // Keep fallback summary cleanly if API call fails.
+    }
   }
 
   Future<void> _loadNearbyPlaces() async {

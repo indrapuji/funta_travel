@@ -3,9 +3,12 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../data/destinations_data.dart';
 import '../data/festivals_data.dart';
+import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
+import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/location_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_buttons.dart';
 import '../widgets/funta_skeleton.dart';
@@ -20,45 +23,28 @@ import 'explore_destinations_screen.dart';
 import 'festival_details_screen.dart';
 import 'festivals_events_screen.dart';
 import 'login_screen.dart';
+import 'multi_day_create_trip_screen.dart';
+import 'multi_day_itinerary_result_screen.dart';
 import 'my_trips_screen.dart';
 import 'my_trips_section.dart';
 import 'notifications_screen.dart';
+import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
+import 'single_day_choose_destinations_screen.dart';
+import 'single_day_create_trip_screen.dart';
+import 'single_day_itinerary_result_screen.dart';
 
 class _CityTip {
   final String tip;
   final String routeLabel;
+  final String? presetId;
 
-  const _CityTip({required this.tip, required this.routeLabel});
+  const _CityTip({
+    required this.tip,
+    required this.routeLabel,
+    this.presetId,
+  });
 }
-
-const Map<String, _CityTip> _cityTravelTips = {
-  'Jakarta': _CityTip(
-    tip:
-        'Pair Monas and Kota Tua in one morning loop to beat midday Central Jakarta traffic.',
-    routeLabel: 'Central Jakarta · Morning Loop',
-  ),
-  'Yogyakarta': _CityTip(
-    tip:
-        'Visit Borobudur at sunrise, then swing past Taman Sari and Malioboro for an effortless cultural loop.',
-    routeLabel: 'Magelang & Kraton · Sunrise Loop',
-  ),
-  'Bandung': _CityTip(
-    tip:
-        'Start early at Gedung Sate and Jalan Braga before heading south toward Ciwidey highland views.',
-    routeLabel: 'Central Bandung · Heritage Loop',
-  ),
-  'Surabaya': _CityTip(
-    tip:
-        'Group Tugu Pahlawan, House of Sampoerna, and North Quay for a smooth harbor-to-heritage drive.',
-    routeLabel: 'North Surabaya · Harbor Loop',
-  ),
-  'Denpasar': _CityTip(
-    tip:
-        'Catch golden hour along Sanur Beach before looping inland to Bajra Sandhi and Museum Bali.',
-    routeLabel: 'Sanur & Renon · Coastal Loop',
-  ),
-};
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -77,6 +63,8 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenProfileTab;
   final VoidCallback? onTripsChanged;
   final ValueChanged<bool>? onHasTripsChanged;
+  final ValueChanged<String>? onLocationChanged;
+  final TravelPreferencesData? preferences;
 
   const HomeScreen({
     super.key,
@@ -96,6 +84,8 @@ class HomeScreen extends StatefulWidget {
     this.onOpenProfileTab,
     this.onTripsChanged,
     this.onHasTripsChanged,
+    this.onLocationChanged,
+    this.preferences,
   });
 
   @override
@@ -120,20 +110,57 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<String> _locations = funtaDefaultLocations;
   final List<String> _categories = funtaDefaultCategories;
   List<FuntaDestinationItem> _destinations = const [];
+  List<FuntaFestivalItem> _festivals = const [];
+  Map<String, _CityTip> _tipsByCity = const {};
   bool _isLoadingCatalog = true;
   bool _isLocating = false;
+  bool _isPreviewingRoute = false;
   String? _catalogError;
   int _requestSequence = 0;
 
   String get _selectedCityName => _selectedLocation.split(',').first.trim();
 
   _CityTip get _activeTip =>
-      _cityTravelTips[_selectedCityName] ?? _cityTravelTips['Jakarta']!;
+      _tipsByCity[_selectedCityName] ??
+      _tipsByCity['Jakarta'] ??
+      const _CityTip(
+        tip: 'Loading smart route tip...',
+        routeLabel: 'Circular Loop',
+      );
 
   @override
   void initState() {
     super.initState();
     _loadCityDestinations();
+    _loadFestivalsAndTips();
+  }
+
+  Future<void> _loadFestivalsAndTips() async {
+    try {
+      final results = await Future.wait([
+        FuntaApiRepository.instance.fetchFestivals(),
+        FuntaApiRepository.instance.fetchTips(),
+      ]);
+      if (!mounted) return;
+      final festivalItems =
+          results[0].map(FuntaFestivalItem.fromJson).toList();
+      final tipMap = <String, _CityTip>{};
+      for (final raw in results[1]) {
+        final city = (raw['city'] as String? ?? '').trim();
+        if (city.isEmpty) continue;
+        tipMap[city] = _CityTip(
+          tip: (raw['tip'] as String? ?? '').trim(),
+          routeLabel: (raw['route_label'] as String? ?? '').trim(),
+          presetId: (raw['preset_id'] as String?)?.trim(),
+        );
+      }
+      setState(() {
+        _festivals = festivalItems;
+        _tipsByCity = tipMap;
+      });
+    } catch (_) {
+      // Leave current state intact on transient errors.
+    }
   }
 
   Future<void> _loadCityDestinations({bool forceRefresh = false}) async {
@@ -267,6 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedCategory = 'All';
       _searchQuery = '';
     });
+    widget.onLocationChanged?.call(resolved.nearestLocation);
     _loadCityDestinations(forceRefresh: true);
     _showToast('Location detected: ${resolved.nearestCity}');
   }
@@ -356,9 +384,247 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => PlanFirstTripScreen(isFirstTrip: isFirstTrip),
+        builder: (_) => PlanFirstTripScreen(
+          isFirstTrip: isFirstTrip,
+          initialDestination: _selectedLocation,
+          initialPreferences: widget.preferences,
+        ),
       ),
     );
+  }
+
+  Future<void> _previewSmartCityRoute() async {
+    if (_isPreviewingRoute) return;
+    setState(() => _isPreviewingRoute = true);
+
+    try {
+      final cityShort = _selectedCityName;
+      final results = await Future.wait([
+        FuntaApiRepository.instance.fetchRoutePresets(city: cityShort),
+        DestinationRepository.instance.fetchDestinations(
+          city: cityShort,
+          limit: 50,
+        ),
+      ]);
+      if (!mounted) return;
+
+      final presets = results[0] as List<Map<String, dynamic>>;
+      final resp = results[1] as PaginatedDestinationsResponse;
+      final cityCatalog = resp.destinations;
+
+      final preferredId = _activeTip.presetId;
+      Map<String, dynamic>? preset;
+      if (preferredId != null && preferredId.isNotEmpty) {
+        for (final p in presets) {
+          if (p['id'] == preferredId) {
+            preset = p;
+            break;
+          }
+        }
+      }
+      preset ??= presets.isNotEmpty ? presets.first : null;
+
+      final durationDays =
+          ((preset?['duration_days'] as num?)?.toInt() ?? 1).clamp(1, 7);
+      final title = (preset?['title'] as String?)?.trim().isNotEmpty == true
+          ? (preset!['title'] as String).trim()
+          : '$cityShort Smart Loop';
+      final resolvedCity =
+          (preset?['city'] as String?)?.trim().isNotEmpty == true
+              ? (preset!['city'] as String).trim()
+              : _selectedLocation;
+      final hotel = (preset?['hotel'] as String?)?.trim().isNotEmpty == true
+          ? (preset!['hotel'] as String).trim()
+          : '$cityShort Central Stay';
+      final transport =
+          (preset?['transport'] as String?)?.trim().isNotEmpty == true
+              ? (preset!['transport'] as String).trim()
+              : 'Public Transit';
+      final stopIds = (preset?['stop_ids'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[];
+
+      if (SmartLoopService.isJakartaContext(
+        city: cityShort,
+        stopId: stopIds.isNotEmpty ? stopIds.first : null,
+      )) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PickedForYouScreen(
+              isMulti: durationDays > 1,
+              totalDays: durationDays,
+              tripName: title,
+              destination: resolvedCity,
+              hotel: hotel,
+              transport: transport,
+              departureTime: '08:00',
+              returnTime: durationDays > 1 ? '19:30' : '20:00',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final byId = <String, DestinationModel>{
+        for (final d in cityCatalog) d.id: d,
+      };
+      final selected = <DestinationModel>[];
+      final seenIds = <String>{};
+      for (final id in stopIds) {
+        final model = byId[id];
+        if (model != null && seenIds.add(id)) {
+          selected.add(model);
+        }
+      }
+      final sortedCatalog = List<DestinationModel>.of(cityCatalog)
+        ..sort((a, b) => b.rating.compareTo(a.rating));
+      final minStops = durationDays > 1 ? 4 : 3;
+      for (final model in sortedCatalog) {
+        if (selected.length >= minStops) break;
+        if (seenIds.add(model.id)) {
+          selected.add(model);
+        }
+      }
+
+      if (selected.isEmpty) {
+        _openPlanFirstTrip(isFirstTrip: !_hasUserTrips);
+        return;
+      }
+
+      final origin = SmartLoopService.resolveOriginCoords(hotel, cityShort);
+      final travelMode = SmartLoopService.normalizeTravelMode(transport);
+      final now = DateTime.now();
+      final startDay = DateTime(now.year, now.month, now.day)
+          .add(const Duration(days: 1));
+
+      final preferredPace = switch (widget.preferences?.dailyPace) {
+        TravelDailyPace.relaxed => 'Relaxed',
+        TravelDailyPace.fast => 'Packed',
+        _ => 'Balanced',
+      };
+
+      if (durationDays > 1) {
+        final stops = selected.map((m) {
+          final canvasPt = SmartLoopService.projectCityCoordToCanvas(
+            lat: m.latitude,
+            lng: m.longitude,
+            city: cityShort,
+          );
+          return ActiveTripStop(
+            id: m.id,
+            name: m.name,
+            area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
+            durationMin: m.estimatedVisitMins,
+            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+            imageAsset: m.imageUrl,
+            mapCoord: Offset(canvasPt.dx, canvasPt.dy),
+          );
+        }).toList();
+
+        final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
+          stops: stops,
+          dayCount: durationDays,
+          origin: origin,
+          travelMode: travelMode,
+          idOf: (s) => s.id,
+          areaOf: (s) => s.area,
+          hoursOf: (s) => s.hours,
+          departureMin: 8 * 60,
+          city: cityShort,
+        );
+
+        final dayPlans = clusters
+            .map(
+              (c) => ActiveTripDayPlan(
+                day: c.day,
+                theme: c.theme,
+                distKm: c.distKm,
+                transitMin: c.transitMin,
+                stops: c.stops,
+              ),
+            )
+            .toList();
+
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MultiDayItineraryResultScreen(
+              draft: MultiDayTripDraft(
+                tripName: title,
+                city: resolvedCity,
+                hotel: hotel,
+                checkin: startDay,
+                checkout: startDay.add(Duration(days: dayPlans.length - 1)),
+                days: dayPlans.length,
+                transport: transport,
+                pace: preferredPace,
+                departureTime: '08:00',
+              ),
+              dayPlans: dayPlans,
+            ),
+          ),
+        );
+      } else {
+        final rawStops = selected.map((m) {
+          return SingleDayDestinationItem(
+            id: m.id,
+            name: m.name,
+            address:
+                m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
+            rating: m.rating,
+            durationMin: m.estimatedVisitMins,
+            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+            fee: m.formattedTicketPrice,
+            cat: m.category,
+            area: m.district.isNotEmpty ? m.district : m.city,
+            img: m.imageUrl,
+            desc: m.description,
+          );
+        }).toList();
+
+        final coords = rawStops
+            .map(
+              (s) => SmartLoopService.resolveStopCoords(
+                s.id,
+                area: s.area,
+                city: cityShort,
+              ),
+            )
+            .toList();
+        final order = SmartLoopService.optimizeLoopIndices(
+          origin: origin,
+          coords: coords,
+          hoursList: rawStops.map((s) => s.hours).toList(),
+          departureMin: 8 * 60,
+        );
+        final orderedStops = [for (final idx in order) rawStops[idx]];
+
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SingleDayItineraryResultScreen(
+              draft: SingleDayTripDraft(
+                tripName: title,
+                city: resolvedCity,
+                hotel: hotel,
+                tripDate: startDay,
+                departureTime: const TimeOfDay(hour: 8, minute: 0),
+                returnTime: const TimeOfDay(hour: 20, minute: 0),
+                transport: transport,
+                pace: preferredPace,
+              ),
+              selectedStops: orderedStops,
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _openPlanFirstTrip(isFirstTrip: !_hasUserTrips);
+    } finally {
+      if (mounted) {
+        setState(() => _isPreviewingRoute = false);
+      }
+    }
   }
 
   void _openProfile() {
@@ -590,6 +856,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _selectedCategory = 'All';
                   _searchQuery = '';
                 });
+                widget.onLocationChanged?.call(loc);
                 _loadCityDestinations(forceRefresh: true);
                 _showToast('Showing top places in ${loc.split(',').first}');
               },
@@ -861,9 +1128,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 FuntaSmartTipCard(
                   tip: _activeTip.tip,
                   routeLabel: _activeTip.routeLabel,
-                  actionLabel: 'Preview Route',
-                  onLearnMore: () =>
-                      _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
+                  actionLabel:
+                      _isPreviewingRoute ? 'Loading Route...' : 'Preview Route',
+                  onLearnMore: _previewSmartCityRoute,
                 ),
               ],
             ),
@@ -1373,10 +1640,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildFestivalsSection() {
     final filtered = (_selectedFestivalCity == 'All'
-        ? [...funtaFestivals2026]
-        : funtaFestivals2026
-            .where((f) => f.city == _selectedFestivalCity)
-            .toList())
+        ? [..._festivals]
+        : _festivals.where((f) => f.city == _selectedFestivalCity).toList())
       ..sort((a, b) => a.startDate.compareTo(b.startDate));
 
     final featured = filtered.isNotEmpty ? filtered.first : null;
@@ -1454,7 +1719,7 @@ class _HomeScreenState extends State<HomeScreen> {
               final city = funtaFestivalCityFilters[index];
               final active = _selectedFestivalCity == city;
               final label =
-                  city == 'All' ? 'All (${funtaFestivals2026.length})' : city;
+                  city == 'All' ? 'All (${_festivals.length})' : city;
               return Material(
                 color: active
                     ? FuntaColors.primaryContainer

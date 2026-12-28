@@ -3,6 +3,7 @@ import '../data/destinations_data.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/profile_favorite_repository.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/debug_screen_logger.dart';
 import '../widgets/home_bottom_nav.dart';
@@ -53,6 +54,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   };
   final Set<String> _tripIds = {};
 
+  String _homeLocation = funtaDefaultLocations.first;
   String _exploreLocation = funtaDefaultLocations.first;
   String _exploreCategory = 'All';
   bool _preloadedCatalog = false;
@@ -79,6 +81,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
     } else {
       _activeTab = widget.initialTab;
     }
+    ActiveTripProgressService.instance.setAuthSession(
+      authToken: widget.isGuest ? null : widget.authToken,
+      syncedTripId: (!widget.isGuest && widget.authToken != null)
+          ? 'trip_003'
+          : null,
+    );
     debugLogTabScreen(_activeTab, action: 'TAB_INIT');
   }
 
@@ -311,6 +319,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         isGuest: widget.isGuest,
         authToken: widget.authToken,
         tripsRefreshTick: _tripsRefreshTick,
+        preferences: _preferences,
         favoriteIds: _favoriteIds,
         bookmarkedIds: _bookmarkedIds,
         tripIds: _tripIds,
@@ -326,6 +335,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onOpenMyTripsTab: () => _switchToTab('trips'),
         onOpenProfileTab: () => _switchToTab('profile'),
         onTripsChanged: () => setState(() => _tripsRefreshTick++),
+        onLocationChanged: (loc) => setState(() => _homeLocation = loc),
         onHasTripsChanged: (hasTrips) {
           if (_hasUserTrips != hasTrips) {
             setState(() => _hasUserTrips = hasTrips);
@@ -380,8 +390,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 }
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        PlanFirstTripScreen(isFirstTrip: !_hasUserTrips),
+                    builder: (_) => PlanFirstTripScreen(
+                      isFirstTrip: !_hasUserTrips,
+                      initialDestination: _homeLocation,
+                      initialPreferences: _preferences,
+                    ),
                   ),
                 );
               },

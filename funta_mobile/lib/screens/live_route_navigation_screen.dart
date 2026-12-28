@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../services/location_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 import '../widgets/live_loop_map_card.dart';
@@ -386,6 +388,8 @@ _NavTransportKey _resolveNavTransport(String mode) {
   }
   if (m.contains('driv') ||
       m.contains('car') ||
+      m.contains('scooter') ||
+      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('ride') ||
       m.contains('taxi') ||
@@ -403,19 +407,65 @@ _NavTransportMeta _getNavTransportMeta(String mode) {
 _NavTransitGuide _getNavLegGuide(
   _NavRouteLeg leg, {
   bool isCustomTrip = false,
+  String? city,
+  String? hotelName,
 }) {
+  final resolvedCity = city ??
+      SmartLoopService.inferCityFromContext(
+        hotel: hotelName,
+        stopIds: [leg.from.id, leg.to.id],
+      );
+  final isJakarta = SmartLoopService.isJakartaContext(city: resolvedCity);
+
   if (leg.isReturn) {
-    return isCustomTrip
-        ? _kCustomNavTransitGuides['return']!
-        : _kNavPublicTransitGuides['return']!;
-  }
-  if (isCustomTrip && _kCustomNavTransitGuides.containsKey(leg.to.id)) {
-    return _kCustomNavTransitGuides[leg.to.id]!;
-  }
-  return _kNavPublicTransitGuides[leg.to.id] ??
-      (isCustomTrip
+    if (isJakarta) {
+      return isCustomTrip
           ? _kCustomNavTransitGuides['return']!
-          : _kNavPublicTransitGuides['return']!);
+          : _kNavPublicTransitGuides['return']!;
+    }
+    final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+      fromId: leg.from.id,
+      toId: 'hotel',
+      fromName: leg.from.name,
+      toName: hotelName ?? leg.to.name,
+      city: resolvedCity,
+    );
+    return _NavTransitGuide(
+      how: dynamicGuide.how,
+      price: dynamicGuide.price,
+      transferNote: dynamicGuide.transferNote,
+      rides: dynamicGuide.rides
+          ?.map(
+            (r) => _NavTransitRide(line: r.line, route: r.route, fare: r.fare),
+          )
+          .toList(),
+    );
+  }
+  if (isJakarta) {
+    if (isCustomTrip && _kCustomNavTransitGuides.containsKey(leg.to.id)) {
+      return _kCustomNavTransitGuides[leg.to.id]!;
+    }
+    if (_kNavPublicTransitGuides.containsKey(leg.to.id)) {
+      return _kNavPublicTransitGuides[leg.to.id]!;
+    }
+  }
+  final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+    fromId: leg.from.id,
+    toId: leg.to.id,
+    fromName: leg.from.name,
+    toName: leg.to.name,
+    city: resolvedCity,
+  );
+  return _NavTransitGuide(
+    how: dynamicGuide.how,
+    price: dynamicGuide.price,
+    transferNote: dynamicGuide.transferNote,
+    rides: dynamicGuide.rides
+        ?.map(
+          (r) => _NavTransitRide(line: r.line, route: r.route, fare: r.fare),
+        )
+        .toList(),
+  );
 }
 
 String _getNavLegSummaryText(_NavTransitGuide guide) {
@@ -708,11 +758,17 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
       ? widget.dayPlans!
       : (widget.isCustomTrip ? _kCustomFallbackNavPlans : _kFallbackNavPlans);
 
+  String get _inferredCity => SmartLoopService.inferCityFromContext(
+        hotel: widget.hotel,
+        tripName: widget.tripName,
+        stopIds: _plans.expand((p) => p.stops.map((s) => s.id)).toList(),
+      );
+
   String _navStopFee(String id) {
     if (widget.isCustomTrip && _kCustomNavStopFees.containsKey(id)) {
       return _kCustomNavStopFees[id]!;
     }
-    return _kNavStopFees[id] ?? 'Free';
+    return _kNavStopFees[id] ?? SmartLoopService.formattedTicketFeeForStop(id);
   }
 
   @override
@@ -768,15 +824,36 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     List<_NavRouteNode> nodes,
     _NavTransportMeta modeMeta,
   ) {
+    final city = _inferredCity;
+    final originGeo = SmartLoopService.resolveOriginCoords(widget.hotel, city);
+    final speedKmh = SmartLoopService.speedKmhForMode(widget.transport);
     final legs = <_NavRouteLeg>[];
     for (int i = 0; i < nodes.length - 1; i++) {
       final from = nodes[i];
       final to = nodes[i + 1];
-      final dx = to.coord.dx - from.coord.dx;
-      final dy = to.coord.dy - from.coord.dy;
-      final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
-      final baseMins = math.max(6, (km * 3.2).round());
-      final mins = math.max(4, (baseMins * modeMeta.timeMultiplier).round());
+      final fromExact = from.id == 'hotel'
+          ? originGeo
+          : SmartLoopService.exactCoordForId(from.id);
+      final toExact = to.id == 'hotel'
+          ? originGeo
+          : SmartLoopService.exactCoordForId(to.id);
+      final int mins;
+      if (fromExact != null && toExact != null) {
+        final km = FuntaLocationService.haversineDistanceKm(
+              fromExact.lat,
+              fromExact.lng,
+              toExact.lat,
+              toExact.lng,
+            ) *
+            1.28;
+        mins = ((km / speedKmh) * 60).round().clamp(4, 180);
+      } else {
+        final dx = to.coord.dx - from.coord.dx;
+        final dy = to.coord.dy - from.coord.dy;
+        final km = math.max(1.2, math.sqrt(dx * dx + dy * dy) / 28);
+        final baseMins = math.max(6, (km * 3.2).round());
+        mins = math.max(4, (baseMins * modeMeta.timeMultiplier).round());
+      }
       legs.add(
         _NavRouteLeg(
           idx: i,
@@ -823,7 +900,12 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     final currentLeg = legs.isNotEmpty ? legs[safeLegIdx] : null;
     final showPublic = modeMeta.key == _NavTransportKey.transit;
     final currentGuide = currentLeg != null
-        ? _getNavLegGuide(currentLeg, isCustomTrip: widget.isCustomTrip)
+        ? _getNavLegGuide(
+            currentLeg,
+            isCustomTrip: widget.isCustomTrip,
+            city: _inferredCity,
+            hotelName: widget.hotel,
+          )
         : _kNavPublicTransitGuides['return']!;
 
     return Scaffold(
@@ -1451,6 +1533,7 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                   toId: leg.to.id,
                   toName: leg.to.name,
                   transport: widget.transport,
+                  city: _inferredCity,
                 ),
                 borderRadius: BorderRadius.circular(999),
                 child: const Padding(
@@ -1555,7 +1638,12 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     required bool isCurrent,
     required bool showPublic,
   }) {
-    final guide = _getNavLegGuide(leg, isCustomTrip: widget.isCustomTrip);
+    final guide = _getNavLegGuide(
+      leg,
+      isCustomTrip: widget.isCustomTrip,
+      city: _inferredCity,
+      hotelName: widget.hotel,
+    );
     return Material(
       color: isCurrent
           ? FuntaColors.primaryFixed.withValues(alpha: 0.5)

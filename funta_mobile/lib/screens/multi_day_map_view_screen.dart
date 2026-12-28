@@ -1,8 +1,12 @@
-import 'dart:ui' show FontFeature, ImageFilter, PathMetric;
+import 'dart:ui' show FontFeature, ImageFilter;
 
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/google_maps_route_launcher.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'edit_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
@@ -29,6 +33,7 @@ class _FlatMapStop {
   final int num;
   final Color color;
   final Offset pos;
+  final LatLng geoPoint;
   final String name;
   final String area;
   final String hours;
@@ -40,6 +45,7 @@ class _FlatMapStop {
     required this.num,
     required this.color,
     required this.pos,
+    required this.geoPoint,
     required this.name,
     required this.area,
     required this.hours,
@@ -47,11 +53,9 @@ class _FlatMapStop {
   });
 }
 
-const double _kMapWidth = 390;
-const double _kMapHeight = 540;
-const double _kMinZoom = 0.9;
-const double _kMaxZoom = 2.2;
-const double _kZoomStep = 0.25;
+const double _kMinZoom = 5.0;
+const double _kMaxZoom = 19.0;
+const double _kZoomStep = 1.0;
 
 const List<Color> _kDayColors = [
   FuntaColors.primary,
@@ -327,8 +331,8 @@ class MultiDayMapViewScreen extends StatefulWidget {
 }
 
 class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
-  final TransformationController _transformationController =
-      TransformationController();
+  final MapController _mapController = MapController();
+  bool _mapReady = false;
 
   late MultiDayTripDraft _draft;
   late List<ActiveTripDayPlan> _dayPlans;
@@ -337,7 +341,6 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
   int? _selectedDayIndex;
   int _selectedFlatIdx = 0;
   bool _isHotelSelected = false;
-  Size _viewportSize = const Size(_kMapWidth, _kMapHeight);
 
   @override
   void initState() {
@@ -350,8 +353,18 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
 
   @override
   void dispose() {
-    _transformationController.dispose();
+    _mapController.dispose();
     super.dispose();
+  }
+
+  String get _inferredCity {
+    final first = _draft.city.split(',').first.trim();
+    if (first.isNotEmpty) return first;
+    return SmartLoopService.inferCityFromContext(
+      hotel: _draft.hotel,
+      tripName: _draft.tripName,
+      stopIds: _dayPlans.expand((p) => p.stops.map((s) => s.id)).toList(),
+    );
   }
 
   String get _shortHotelName {
@@ -367,11 +380,21 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
       final area = parts.sublist(1).join(',').trim();
       if (area.isNotEmpty) return area;
     }
-    return _kDefaultHotelMeta.area;
+    return _inferredCity;
+  }
+
+  LatLng get _hotelPoint {
+    final c = resolvePlaceCoordinates(
+      id: 'hotel',
+      name: _draft.hotel,
+      city: _inferredCity,
+    );
+    return LatLng(c.lat, c.lng);
   }
 
   List<_FlatMapStop> get _flatStops {
     final list = <_FlatMapStop>[];
+    final city = _inferredCity;
     for (int dIdx = 0; dIdx < _dayPlans.length; dIdx++) {
       if (_selectedDayIndex != null && _selectedDayIndex != dIdx) continue;
       final dp = _dayPlans[dIdx];
@@ -379,15 +402,26 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
       for (int sIdx = 0; sIdx < dp.stops.length; sIdx++) {
         final stop = dp.stops[sIdx];
         final meta = _kMapCoords[stop.id];
+        final c = resolvePlaceCoordinates(
+          id: stop.id,
+          name: stop.name,
+          city: city,
+        );
+        final canvasPt = SmartLoopService.projectCityCoordToCanvas(
+          lat: c.lat,
+          lng: c.lng,
+          city: city,
+        );
         list.add(
           _FlatMapStop(
             id: stop.id,
             day: dp.day,
             num: sIdx + 1,
             color: color,
-            pos: meta?.pos ?? stop.mapCoord,
+            pos: meta?.pos ?? Offset(canvasPt.dx, canvasPt.dy),
+            geoPoint: LatLng(c.lat, c.lng),
             name: stop.name.isNotEmpty ? stop.name : (meta?.name ?? stop.id),
-            area: stop.area.isNotEmpty ? stop.area : (meta?.area ?? 'Jakarta'),
+            area: stop.area.isNotEmpty ? stop.area : (meta?.area ?? city),
             hours: stop.hours.isNotEmpty
                 ? stop.hours
                 : (meta?.hours ?? '08:00–18:00'),
@@ -401,11 +435,40 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
     return list;
   }
 
+  void _fitVisibleLoop([List<_FlatMapStop>? stopsOverride]) {
+    if (!_mapReady) return;
+    final stops = stopsOverride ?? _flatStops;
+    final points = <LatLng>[_hotelPoint, ...stops.map((s) => s.geoPoint)];
+    try {
+      if (points.length <= 1) {
+        _mapController.move(points.first, 14.0);
+        return;
+      }
+      final bounds = LatLngBounds.fromPoints(points);
+      final samePoint = bounds.southWest.latitude == bounds.northEast.latitude &&
+          bounds.southWest.longitude == bounds.northEast.longitude;
+      if (samePoint) {
+        _mapController.move(points.first, 14.0);
+        return;
+      }
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.fromLTRB(48, 56, 48, 130),
+          maxZoom: 15.0,
+        ),
+      );
+    } catch (_) {}
+  }
+
   void _selectFilter(int? dayIdx) {
     setState(() {
       _selectedDayIndex = dayIdx;
       _selectedFlatIdx = 0;
       _isHotelSelected = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fitVisibleLoop();
     });
   }
 
@@ -440,6 +503,9 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
       _selectedFlatIdx = 0;
       _isHotelSelected = false;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fitVisibleLoop();
+    });
     widget.onTripUpdated?.call(result);
   }
 
@@ -456,25 +522,30 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
   }
 
   void _adjustZoom(double delta) {
-    final current = _transformationController.value.clone();
-    final currentScale = current.getMaxScaleOnAxis();
-    final targetScale = (currentScale + delta).clamp(_kMinZoom, _kMaxZoom);
-    if ((targetScale - currentScale).abs() < 0.001) return;
-
-    final ratio = targetScale / currentScale;
-    final focalX = _viewportSize.width / 2;
-    final focalY = _viewportSize.height / 2;
-
-    final translateToOrigin = Matrix4.translationValues(-focalX, -focalY, 0.0);
-    final scaleMatrix = Matrix4.diagonal3Values(ratio, ratio, 1.0);
-    final translateBack = Matrix4.translationValues(focalX, focalY, 0.0);
-
-    _transformationController.value =
-        translateBack * scaleMatrix * translateToOrigin * current;
+    if (!_mapReady) return;
+    try {
+      final cam = _mapController.camera;
+      final nextZoom = (cam.zoom + delta).clamp(_kMinZoom, _kMaxZoom);
+      _mapController.move(cam.center, nextZoom);
+    } catch (_) {}
   }
 
   void _resetView() {
-    _transformationController.value = Matrix4.identity();
+    _fitVisibleLoop();
+  }
+
+  Future<void> _openGoogleMaps() async {
+    if (_dayPlans.isEmpty) return;
+    final dayIdx = _selectedDayIndex ?? 0;
+    final dp = _dayPlans[dayIdx.clamp(0, _dayPlans.length - 1)];
+    await launchGoogleMapsCircularRoute(
+      context,
+      hotel: _draft.hotel,
+      stops: dp.stops.map((s) => (id: s.id, name: s.name)).toList(),
+      transport: _draft.transport,
+      activeLegIdx: 0,
+      city: _inferredCity,
+    );
   }
 
   @override
@@ -483,18 +554,45 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
     final safeIdx =
         stops.isEmpty ? 0 : _selectedFlatIdx.clamp(0, stops.length - 1);
     final selectedStop = stops.isEmpty ? null : stops[safeIdx];
+    final hotelPt = _hotelPoint;
+    final city = _inferredCity;
 
-    final routeLoops = <_DayRouteLoop>[];
+    final polylines = <Polyline>[];
     for (int dIdx = 0; dIdx < _dayPlans.length; dIdx++) {
       if (_selectedDayIndex != null && _selectedDayIndex != dIdx) continue;
       final dp = _dayPlans[dIdx];
+      if (dp.stops.isEmpty) continue;
       final color = _kDayColors[dIdx % _kDayColors.length];
-      final pts = <Offset>[
-        _kDefaultHotelMeta.pos,
-        ...dp.stops.map((stop) => _kMapCoords[stop.id]?.pos ?? stop.mapCoord),
-        _kDefaultHotelMeta.pos,
+      final pts = <LatLng>[
+        hotelPt,
+        ...dp.stops.map((stop) {
+          final c = resolvePlaceCoordinates(
+            id: stop.id,
+            name: stop.name,
+            city: city,
+          );
+          return LatLng(c.lat, c.lng);
+        }),
+        hotelPt,
       ];
-      routeLoops.add(_DayRouteLoop(color: color, points: pts));
+      polylines.add(
+        Polyline(
+          points: pts,
+          color: Colors.white.withValues(alpha: 0.9),
+          strokeWidth: 7.0,
+          strokeCap: StrokeCap.round,
+          strokeJoin: StrokeJoin.round,
+        ),
+      );
+      polylines.add(
+        Polyline(
+          points: pts,
+          color: color.withValues(alpha: 0.85),
+          strokeWidth: 4.0,
+          strokeCap: StrokeCap.round,
+          strokeJoin: StrokeJoin.round,
+        ),
+      );
     }
 
     return Scaffold(
@@ -508,72 +606,67 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
                 constraints: const BoxConstraints(maxWidth: 448),
                 child: Container(
                   width: double.infinity,
-                  color: FuntaColors.surfaceContainer,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      _viewportSize = Size(
-                        constraints.maxWidth,
-                        constraints.maxHeight,
-                      );
-                      return Stack(
-                        children: [
-                          Positioned.fill(
-                            child: ClipRect(
-                              child: InteractiveViewer(
-                                transformationController:
-                                    _transformationController,
-                                minScale: _kMinZoom,
-                                maxScale: _kMaxZoom,
-                                boundaryMargin: const EdgeInsets.all(220),
-                                child: SizedBox(
-                                  width: constraints.maxWidth,
-                                  height: constraints.maxHeight,
-                                  child: FittedBox(
-                                    fit: BoxFit.contain,
-                                    alignment: Alignment.topCenter,
-                                    child: SizedBox(
-                                      width: _kMapWidth,
-                                      height: _kMapHeight,
-                                      child: Stack(
-                                        clipBehavior: Clip.none,
-                                        children: [
-                                          Positioned.fill(
-                                            child: CustomPaint(
-                                              painter: _JakartaMapPainter(
-                                                routeLoops: routeLoops,
-                                              ),
-                                            ),
-                                          ),
-                                          ..._buildStopMarkers(stops, safeIdx),
-                                          _buildHotelMarker(),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                  color: const Color(0xFFEEF3F7),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: FlutterMap(
+                          mapController: _mapController,
+                          options: MapOptions(
+                            initialCenter: hotelPt,
+                            initialZoom: 12.6,
+                            minZoom: _kMinZoom,
+                            maxZoom: _kMaxZoom,
+                            interactionOptions: const InteractionOptions(
+                              flags: InteractiveFlag.all &
+                                  ~InteractiveFlag.rotate,
                             ),
+                            onMapReady: () {
+                              _mapReady = true;
+                              _fitVisibleLoop(stops);
+                            },
                           ),
-                          Positioned(
-                            top: 16,
-                            right: 16,
-                            child: _buildZoomControls(),
-                          ),
-                          Positioned(
-                            left: 16,
-                            right: 16,
-                            bottom: 16,
-                            child: SafeArea(
-                              top: false,
-                              child: _buildBottomInfoCard(
-                                selectedStop: selectedStop,
-                                totalStops: stops.length,
-                              ),
+                          children: [
+                            TileLayer(
+                              urlTemplate:
+                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'id.funta.app',
+                              maxZoom: 19,
                             ),
+                            if (polylines.isNotEmpty)
+                              PolylineLayer(polylines: polylines),
+                            MarkerLayer(
+                              markers: [
+                                _buildGeoHotelMarker(hotelPt),
+                                ..._buildGeoStopMarkers(stops, safeIdx),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        top: 16,
+                        left: 16,
+                        child: _buildGoogleMapsButton(),
+                      ),
+                      Positioned(
+                        top: 16,
+                        right: 16,
+                        child: _buildZoomControls(),
+                      ),
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 16,
+                        child: SafeArea(
+                          top: false,
+                          child: _buildBottomInfoCard(
+                            selectedStop: selectedStop,
+                            totalStops: stops.length,
                           ),
-                        ],
-                      );
-                    },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -639,7 +732,7 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
                                 ),
                                 const SizedBox(height: 1),
                                 Text(
-                                  'Jakarta · $_shortHotelName',
+                                  '$_inferredCity · $_shortHotelName',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -754,20 +847,54 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
     );
   }
 
-  List<Widget> _buildStopMarkers(List<_FlatMapStop> stops, int selectedIdx) {
-    final markers = <Widget>[];
-    const hitSize = 36.0;
-    const circleSize = 24.0;
+  Widget _buildGoogleMapsButton() {
+    return Material(
+      color: FuntaColors.surfaceContainerLowest.withValues(alpha: 0.96),
+      borderRadius: BorderRadius.circular(999),
+      elevation: 3,
+      shadowColor: const Color(0x26202033),
+      child: InkWell(
+        onTap: _openGoogleMaps,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.directions_rounded,
+                size: 16,
+                color: FuntaColors.primary,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                _selectedDayIndex == null
+                    ? 'Google Maps (Day 1)'
+                    : 'Google Maps (Day ${_dayPlans[_selectedDayIndex!].day})',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: FuntaColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
+  List<Marker> _buildGeoStopMarkers(List<_FlatMapStop> stops, int selectedIdx) {
+    final markers = <Marker>[];
     for (int i = 0; i < stops.length; i++) {
       final stop = stops[i];
       final isSelected = !_isHotelSelected && i == selectedIdx;
       markers.add(
-        Positioned(
-          left: stop.pos.dx - hitSize / 2,
-          top: stop.pos.dy - hitSize / 2,
-          width: hitSize,
-          height: hitSize,
+        Marker(
+          point: stop.geoPoint,
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
           child: Semantics(
             button: true,
             label: 'Day ${stop.day} stop ${stop.num}: ${stop.name}',
@@ -782,8 +909,8 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
               child: Center(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
-                  width: isSelected ? circleSize + 6 : circleSize,
-                  height: isSelected ? circleSize + 6 : circleSize,
+                  width: isSelected ? 32 : 26,
+                  height: isSelected ? 32 : 26,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: stop.color,
@@ -828,15 +955,12 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
     return markers;
   }
 
-  Widget _buildHotelMarker() {
-    const hitSize = 40.0;
-    const circleSize = 30.0;
-    final pos = _kDefaultHotelMeta.pos;
-    return Positioned(
-      left: pos.dx - hitSize / 2,
-      top: pos.dy - hitSize / 2,
-      width: hitSize,
-      height: hitSize,
+  Marker _buildGeoHotelMarker(LatLng hotelPt) {
+    return Marker(
+      point: hotelPt,
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
       child: Semantics(
         button: true,
         label: 'Base hotel: $_shortHotelName',
@@ -850,8 +974,8 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
-              width: _isHotelSelected ? circleSize + 4 : circleSize,
-              height: _isHotelSelected ? circleSize + 4 : circleSize,
+              width: _isHotelSelected ? 34 : 30,
+              height: _isHotelSelected ? 34 : 30,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: FuntaColors.onSurface,
@@ -1100,153 +1224,5 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
         ],
       ),
     );
-  }
-}
-
-class _DayRouteLoop {
-  final Color color;
-  final List<Offset> points;
-
-  const _DayRouteLoop({
-    required this.color,
-    required this.points,
-  });
-}
-
-class _JakartaMapPainter extends CustomPainter {
-  final List<_DayRouteLoop> routeLoops;
-
-  const _JakartaMapPainter({
-    required this.routeLoops,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Background land
-    final bgPaint = Paint()..color = FuntaColors.surfaceContainer;
-    canvas.drawRect(Offset.zero & size, bgPaint);
-
-    // Jakarta Bay & Coastline
-    final bayPath = Path()
-      ..moveTo(0, 0)
-      ..lineTo(390, 0)
-      ..lineTo(390, 64)
-      ..quadraticBezierTo(260, 95, 160, 72)
-      ..quadraticBezierTo(70, 50, 0, 82)
-      ..close();
-    final bayPaint = Paint()
-      ..color = FuntaColors.primaryFixedDim.withValues(alpha: 0.55);
-    canvas.drawPath(bayPath, bayPaint);
-
-    // District labels
-    _drawLabel(
-      canvas,
-      text: 'Jakarta Bay',
-      baselineOrigin: const Offset(155, 42),
-      color: FuntaColors.secondary,
-      fontWeight: FontWeight.w700,
-    );
-    _drawLabel(
-      canvas,
-      text: 'Kota Tua',
-      baselineOrigin: const Offset(125, 130),
-      color: FuntaColors.outline,
-      fontWeight: FontWeight.w600,
-    );
-    _drawLabel(
-      canvas,
-      text: 'Central Thamrin',
-      baselineOrigin: const Offset(165, 235),
-      color: FuntaColors.outline,
-      fontWeight: FontWeight.w600,
-    );
-    _drawLabel(
-      canvas,
-      text: 'Senayan & South',
-      baselineOrigin: const Offset(145, 345),
-      color: FuntaColors.outline,
-      fontWeight: FontWeight.w600,
-    );
-    _drawLabel(
-      canvas,
-      text: 'East Jakarta',
-      baselineOrigin: const Offset(275, 365),
-      color: FuntaColors.outline,
-      fontWeight: FontWeight.w600,
-    );
-
-    // Dashed route loops
-    for (final loop in routeLoops) {
-      if (loop.points.length < 2) continue;
-      final path = Path()..moveTo(loop.points.first.dx, loop.points.first.dy);
-      for (int i = 1; i < loop.points.length; i++) {
-        path.lineTo(loop.points[i].dx, loop.points[i].dy);
-      }
-
-      final strokePaint = Paint()
-        ..color = loop.color.withValues(alpha: 0.88)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-
-      _drawDashedPath(canvas, path, strokePaint, dashLength: 6, gapLength: 4);
-    }
-  }
-
-  void _drawLabel(
-    Canvas canvas, {
-    required String text,
-    required Offset baselineOrigin,
-    required Color color,
-    required FontWeight fontWeight,
-  }) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: fontWeight,
-          color: color,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final baseline = tp.computeDistanceToActualBaseline(
-      TextBaseline.alphabetic,
-    );
-    tp.paint(canvas, Offset(baselineOrigin.dx, baselineOrigin.dy - baseline));
-  }
-
-  void _drawDashedPath(
-    Canvas canvas,
-    Path source,
-    Paint paint, {
-    required double dashLength,
-    required double gapLength,
-  }) {
-    for (final PathMetric metric in source.computeMetrics()) {
-      double distance = 0;
-      while (distance < metric.length) {
-        final next = (distance + dashLength).clamp(0.0, metric.length);
-        final segment = metric.extractPath(distance, next);
-        canvas.drawPath(segment, paint);
-        distance += dashLength + gapLength;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _JakartaMapPainter oldDelegate) {
-    if (oldDelegate.routeLoops.length != routeLoops.length) return true;
-    for (int i = 0; i < routeLoops.length; i++) {
-      final a = oldDelegate.routeLoops[i];
-      final b = routeLoops[i];
-      if (a.color != b.color || a.points.length != b.points.length) return true;
-      for (int j = 0; j < a.points.length; j++) {
-        if (a.points[j] != b.points[j]) return true;
-      }
-    }
-    return false;
   }
 }

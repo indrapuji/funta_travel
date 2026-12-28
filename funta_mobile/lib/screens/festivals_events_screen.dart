@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/festivals_data.dart';
+import '../repositories/funta_api_repository.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'festival_details_screen.dart';
@@ -37,6 +38,25 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<String> _localTripIds = <String>{};
+  List<FuntaFestivalItem> _festivals = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFestivals();
+  }
+
+  Future<void> _loadFestivals() async {
+    try {
+      final raw = await FuntaApiRepository.instance.fetchFestivals();
+      if (!mounted) return;
+      setState(() {
+        _festivals = raw.map(FuntaFestivalItem.fromJson).toList();
+      });
+    } catch (_) {
+      // Keep empty state on failure.
+    }
+  }
 
   bool _isAdded(String destinationId) {
     return (widget.tripIds?.contains(destinationId) ?? false) ||
@@ -98,7 +118,7 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
 
   List<FuntaFestivalItem> get _filteredFestivals {
     final q = _searchQuery.trim().toLowerCase();
-    final items = funtaFestivals2026.where((item) {
+    final items = _festivals.where((item) {
       final matchesCity = _selectedCity == 'All' || item.city == _selectedCity;
       final matchesQuery = q.isEmpty ||
           item.title.toLowerCase().contains(q) ||
@@ -367,7 +387,7 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
                 final city = funtaFestivalCityFilters[index];
                 final active = _selectedCity == city;
                 final label =
-                    city == 'All' ? 'All (${funtaFestivals2026.length})' : city;
+                    city == 'All' ? 'All (${_festivals.length})' : city;
                 return Material(
                   color: active
                       ? FuntaColors.primaryContainer

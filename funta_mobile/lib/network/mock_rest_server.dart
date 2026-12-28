@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import '../services/smart_loop_service.dart';
+import 'mock_seed_data.dart';
 
 class MockRestServer {
   static const String tokenWithTrips = 'mock_token_with_trips';
@@ -76,40 +78,99 @@ class MockRestServer {
     tokenEmptyTrips: <String>[],
   };
 
-  static int _tripIdCounter = 4;
+  static int _tripIdCounter = 5;
 
   static final Map<String, List<Map<String, dynamic>>> _tripsByToken = {
     tokenWithTrips: [
       {
         'id': 'trip_001',
-        'title': 'Denpasar Coastal Escape',
-        'city': 'Denpasar, Indonesia',
-        'date_range': '12 – 14 Jan 2027',
-        'destination_count': 6,
-        'total_distance_km': 42.5,
-        'status': 'Optimized',
+        'title': 'Jakarta Day Trip',
+        'city': 'Jakarta, Indonesia',
+        'date_range': 'Dec 18',
+        'destination_count': 4,
+        'total_distance_km': 14.8,
+        'status': 'Completed',
+        'trip_type': 'single_day',
+        'duration_days': 1,
+        'is_multi_day': false,
+        'is_custom': false,
+        'plan_mode': 'picked',
+        'transport': 'Public Transit',
+        'hotel': 'Thamrin Skyline Hotel, Jakarta',
+        'image_asset': 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+        'completed_at_ms': 1797552000000,
       },
       {
         'id': 'trip_002',
-        'title': 'Yogyakarta Heritage Trail',
-        'city': 'Yogyakarta, Indonesia',
-        'date_range': '02 – 04 Feb 2027',
-        'destination_count': 5,
-        'total_distance_km': 31.8,
-        'status': 'Upcoming',
+        'title': 'Custom 1-Day',
+        'city': 'Jakarta, Indonesia',
+        'date_range': 'Dec 14',
+        'destination_count': 4,
+        'total_distance_km': 14.2,
+        'status': 'Completed',
+        'trip_type': 'single_day',
+        'duration_days': 1,
+        'is_multi_day': false,
+        'is_custom': true,
+        'plan_mode': 'from_scratch',
+        'transport': 'Public Transit',
+        'hotel': 'Thamrin Skyline Hotel, Jakarta',
+        'image_asset': 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+        'completed_at_ms': 1797206400000,
       },
       {
         'id': 'trip_003',
-        'title': 'Jakarta Old Town & Bay',
+        'title': 'Jakarta Adventure',
         'city': 'Jakarta, Indonesia',
-        'date_range': '18 – 19 Feb 2027',
-        'destination_count': 4,
-        'total_distance_km': 19.4,
-        'status': 'Draft',
+        'date_range': 'Dec 8 – 10',
+        'destination_count': 8,
+        'total_distance_km': 42.5,
+        'status': 'Completed',
+        'trip_type': 'multi_day',
+        'duration_days': 3,
+        'is_multi_day': true,
+        'is_custom': false,
+        'plan_mode': 'picked',
+        'transport': 'Public Transit',
+        'hotel': 'Thamrin Skyline Hotel, Jakarta',
+        'image_asset': 'assets/images/jakarta_adventure_trip.jpg',
+        'completed_at_ms': 1796860800000,
+      },
+      {
+        'id': 'trip_004',
+        'title': 'Custom 3-Day',
+        'city': 'Jakarta, Indonesia',
+        'date_range': 'Nov 28 – 30',
+        'destination_count': 12,
+        'total_distance_km': 71.6,
+        'status': 'Completed',
+        'trip_type': 'multi_day',
+        'duration_days': 3,
+        'is_multi_day': true,
+        'is_custom': true,
+        'plan_mode': 'from_scratch',
+        'transport': 'Public Transit',
+        'hotel': 'Thamrin Skyline Hotel, Jakarta',
+        'image_asset': 'assets/images/dest_scbd_ashta_jakarta.jpg',
+        'completed_at_ms': 1795996800000,
       },
     ],
     tokenEmptyTrips: <Map<String, dynamic>>[],
   };
+
+  static final List<Map<String, dynamic>> _festivals =
+      MockSeedData.createFestivalsSeed();
+  static final List<Map<String, dynamic>> _tips =
+      MockSeedData.createTipsSeed();
+  static final Map<String, List<Map<String, dynamic>>> _reviewsByDestinationId =
+      MockSeedData.createReviewsSeed();
+  static final List<Map<String, dynamic>> _routePresets =
+      MockSeedData.createRoutePresetsSeed();
+  static final List<Map<String, dynamic>> _placesAutocomplete =
+      MockSeedData.createPlacesAutocompleteSeed();
+  static final Map<String, Map<String, dynamic>> _itinerariesByTripId =
+      MockSeedData.createTripItinerariesSeed();
+  static int _reviewIdCounter = 100;
 
   static MockClient createClient({AssetBundle? assetBundle}) {
     final bundle = assetBundle ?? rootBundle;
@@ -132,14 +193,84 @@ class MockRestServer {
         return _handleCreateTrip(request);
       }
 
+      if (path.startsWith('/api/v1/trips/')) {
+        final segments = path
+            .substring('/api/v1/trips/'.length)
+            .split('/')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        if (segments.length == 1 && method == 'GET') {
+          return _handleGetTripById(request, segments[0]);
+        }
+        if (segments.length == 2 && segments[1] == 'itinerary') {
+          if (method == 'GET') {
+            return _handleGetTripItinerary(request, segments[0]);
+          }
+          if (method == 'PUT') {
+            return _handleUpdateTripItinerary(request, segments[0]);
+          }
+        }
+        if (segments.length == 2 &&
+            segments[1] == 'progress' &&
+            method == 'PATCH') {
+          return _handlePatchTripProgress(request, segments[0]);
+        }
+      }
+
+      if (method == 'GET' && path == '/api/v1/festivals') {
+        return _handleGetFestivals(request);
+      }
+
+      if (method == 'GET' && path.startsWith('/api/v1/festivals/')) {
+        final festivalId = path.substring('/api/v1/festivals/'.length);
+        if (festivalId.isNotEmpty && !festivalId.contains('/')) {
+          return _handleGetFestivalById(festivalId);
+        }
+      }
+
+      if (method == 'GET' && path == '/api/v1/tips') {
+        return _handleGetTips(request);
+      }
+
+      if (method == 'GET' && path == '/api/v1/routes/presets') {
+        return _handleGetRoutePresets(request);
+      }
+
+      if (method == 'GET' && path.startsWith('/api/v1/routes/presets/')) {
+        final presetId = path.substring('/api/v1/routes/presets/'.length);
+        if (presetId.isNotEmpty && !presetId.contains('/')) {
+          return _handleGetRoutePresetById(presetId);
+        }
+      }
+
+      if (method == 'POST' && path == '/api/v1/routes/compute') {
+        return _handleComputeRoute(request);
+      }
+
+      if (method == 'GET' && path == '/api/v1/places/autocomplete') {
+        return _handlePlacesAutocomplete(request);
+      }
+
       if (method == 'GET' && path == '/api/v1/destinations') {
         return _handleGetDestinations(request, bundle);
       }
 
-      if (method == 'GET' && path.startsWith('/api/v1/destinations/')) {
-        final destinationId = path.substring('/api/v1/destinations/'.length);
-        if (destinationId.isNotEmpty && !destinationId.contains('/')) {
-          return _handleGetDestinationById(destinationId, bundle);
+      if (path.startsWith('/api/v1/destinations/')) {
+        final segments = path
+            .substring('/api/v1/destinations/'.length)
+            .split('/')
+            .where((s) => s.isNotEmpty)
+            .toList();
+        if (segments.length == 1 && method == 'GET') {
+          return _handleGetDestinationById(segments[0], bundle);
+        }
+        if (segments.length == 2 && segments[1] == 'reviews') {
+          if (method == 'GET') {
+            return _handleGetDestinationReviews(segments[0]);
+          }
+          if (method == 'POST') {
+            return _handleAddDestinationReview(request, segments[0]);
+          }
         }
       }
 
@@ -475,8 +606,34 @@ class MockRestServer {
       return _unauthorizedResponse();
     }
 
+    final params = request.url.queryParameters;
+    final statusFilter = (params['status'] ?? '').trim().toLowerCase();
+    final tripTypeFilter = (params['trip_type'] ?? '').trim().toLowerCase();
+    final planModeFilter = (params['plan_mode'] ?? '').trim().toLowerCase();
+
     final rawTrips = _tripsByToken[token] ?? <Map<String, dynamic>>[];
-    final trips = rawTrips.map((t) => Map<String, dynamic>.from(t)).toList();
+    final trips = rawTrips.where((t) {
+      final status = (t['status'] as String? ?? '').trim().toLowerCase();
+      final tripType = (t['trip_type'] as String? ?? '').trim().toLowerCase();
+      final planMode = (t['plan_mode'] as String? ?? '').trim().toLowerCase();
+
+      if (statusFilter.isNotEmpty && statusFilter != 'all' && status != statusFilter) {
+        return false;
+      }
+      if (tripTypeFilter.isNotEmpty && tripTypeFilter != 'all' && tripType != tripTypeFilter) {
+        return false;
+      }
+      if (planModeFilter.isNotEmpty && planModeFilter != 'all' && planMode != planModeFilter) {
+        return false;
+      }
+      return true;
+    }).map((t) => Map<String, dynamic>.from(t)).toList();
+
+    trips.sort((a, b) {
+      final aMs = (a['completed_at_ms'] as num?)?.toInt() ?? 0;
+      final bMs = (b['completed_at_ms'] as num?)?.toInt() ?? 0;
+      return bMs.compareTo(aMs);
+    });
 
     return _jsonResponse(
       200,
@@ -489,8 +646,45 @@ class MockRestServer {
         'meta': {
           'total': trips.length,
           'page': 1,
+          if (statusFilter.isNotEmpty) 'status': statusFilter,
+          if (tripTypeFilter.isNotEmpty) 'trip_type': tripTypeFilter,
+          if (planModeFilter.isNotEmpty) 'plan_mode': planModeFilter,
         },
         'data': trips,
+      },
+    );
+  }
+
+  static http.Response _handleGetTripById(
+    http.Request request,
+    String tripId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) {
+      return _unauthorizedResponse();
+    }
+
+    final rawTrips = _tripsByToken[token] ?? <Map<String, dynamic>>[];
+    for (final trip in rawTrips) {
+      if ((trip['id'] as String?) == tripId) {
+        return _jsonResponse(
+          200,
+          {
+            'status': 'success',
+            'code': 200,
+            'message': 'Detail perjalanan berhasil diambil',
+            'data': Map<String, dynamic>.from(trip),
+          },
+        );
+      }
+    }
+
+    return _jsonResponse(
+      404,
+      {
+        'status': 'error',
+        'code': 404,
+        'message': 'Perjalanan dengan id "$tripId" tidak ditemukan',
       },
     );
   }
@@ -553,6 +747,29 @@ class MockRestServer {
     final rawStatus = (payload['status'] as String? ?? 'Upcoming').trim();
     final status = rawStatus.isEmpty ? 'Upcoming' : rawStatus;
 
+    final rawTripType = (payload['trip_type'] as String? ?? '').trim().toLowerCase();
+    final rawDays = (payload['duration_days'] as num?)?.toInt();
+    final isMultiDay = payload['is_multi_day'] is bool
+        ? payload['is_multi_day'] as bool
+        : (rawTripType == 'multi_day' || (rawDays != null && rawDays > 1));
+    final durationDays = rawDays != null && rawDays > 0
+        ? rawDays
+        : (isMultiDay ? 3 : 1);
+    final rawPlanMode = (payload['plan_mode'] as String? ?? '').trim().toLowerCase();
+    final isCustom = payload['is_custom'] is bool
+        ? payload['is_custom'] as bool
+        : (rawPlanMode == 'from_scratch' || rawPlanMode == 'custom');
+    final planMode = rawPlanMode.isNotEmpty
+        ? rawPlanMode
+        : (isCustom ? 'from_scratch' : 'picked');
+    final transport = (payload['transport'] as String? ?? 'Public Transit').trim();
+    final hotel = (payload['hotel'] as String? ?? '').trim();
+    final imageAsset = (payload['image_asset'] as String? ?? '').trim();
+    final completedAtMs = (payload['completed_at_ms'] as num?)?.toInt() ??
+        (status.toLowerCase() == 'completed'
+            ? DateTime.now().millisecondsSinceEpoch
+            : 0);
+
     final newId = 'trip_${_tripIdCounter.toString().padLeft(3, '0')}';
     _tripIdCounter++;
 
@@ -564,6 +781,15 @@ class MockRestServer {
       'destination_count': destCount < 1 ? 1 : destCount,
       'total_distance_km': totalKm < 0 ? 0.0 : totalKm,
       'status': status,
+      'trip_type': isMultiDay || durationDays > 1 ? 'multi_day' : 'single_day',
+      'duration_days': durationDays,
+      'is_multi_day': isMultiDay || durationDays > 1,
+      'is_custom': isCustom,
+      'plan_mode': planMode,
+      'transport': transport.isEmpty ? 'Public Transit' : transport,
+      'hotel': hotel,
+      if (imageAsset.isNotEmpty) 'image_asset': imageAsset,
+      'completed_at_ms': completedAtMs,
     };
 
     final list =
@@ -610,6 +836,9 @@ class MockRestServer {
 
     final profile = Map<String, dynamic>.from(_profilesByToken[token]!);
     final favCount = _favoritesByToken[token]?.length ?? 0;
+    final completedCount = (_tripsByToken[token] ?? const [])
+        .where((t) => (t['status'] as String? ?? '').toLowerCase() == 'completed')
+        .length;
 
     return _jsonResponse(
       200,
@@ -627,7 +856,7 @@ class MockRestServer {
           'badge': profile['badge'],
           'travel_interests': profile['travel_interests'],
           'stats': {
-            'completed_trips': profile['completed_trips'] ?? 0,
+            'completed_trips': completedCount,
             'saved_places': favCount,
             'visited_cities': profile['visited_cities'] ?? 0,
           },
@@ -970,6 +1199,835 @@ class MockRestServer {
               'message': 'Destinasi tidak ditemukan di daftar favorit',
             },
     );
+  }
+
+  static http.Response _handleGetFestivals(http.Request request) {
+    final params = request.url.queryParameters;
+    final cityFilter = (params['city'] ?? '').trim().toLowerCase();
+    final featuredParam = (params['featured'] ?? '').trim().toLowerCase();
+    final searchFilter = (params['search'] ?? '').trim().toLowerCase();
+
+    final list = _festivals.where((item) {
+      final city = (item['city'] as String? ?? '').toLowerCase();
+      final title = (item['title'] as String? ?? '').toLowerCase();
+      final venue = (item['venue'] as String? ?? '').toLowerCase();
+      final summary = (item['summary'] as String? ?? '').toLowerCase();
+      final isFeatured = item['is_featured'] == true;
+
+      if (cityFilter.isNotEmpty && cityFilter != 'all' && city != cityFilter) {
+        return false;
+      }
+      if (featuredParam == 'true' && !isFeatured) return false;
+      if (featuredParam == 'false' && isFeatured) return false;
+      if (searchFilter.isNotEmpty &&
+          !title.contains(searchFilter) &&
+          !venue.contains(searchFilter) &&
+          !city.contains(searchFilter) &&
+          !summary.contains(searchFilter)) {
+        return false;
+      }
+      return true;
+    }).map(_deepCloneMap).toList();
+
+    list.sort((a, b) => (a['start_date'] as String? ?? '')
+        .compareTo(b['start_date'] as String? ?? ''));
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Daftar festival berhasil diambil',
+        'meta': {
+          'total': list.length,
+          if (cityFilter.isNotEmpty) 'city': cityFilter,
+        },
+        'data': list,
+      },
+    );
+  }
+
+  static http.Response _handleGetFestivalById(String festivalId) {
+    for (final item in _festivals) {
+      if ((item['id'] as String?) == festivalId) {
+        return _jsonResponse(
+          200,
+          {
+            'status': 'success',
+            'code': 200,
+            'message': 'Detail festival berhasil diambil',
+            'data': _deepCloneMap(item),
+          },
+        );
+      }
+    }
+    return _jsonResponse(
+      404,
+      {
+        'status': 'error',
+        'code': 404,
+        'message': 'Festival dengan id "$festivalId" tidak ditemukan',
+      },
+    );
+  }
+
+  static http.Response _handleGetTips(http.Request request) {
+    final cityFilter =
+        (request.url.queryParameters['city'] ?? '').trim().toLowerCase();
+    final cityShort = cityFilter.split(',').first.trim();
+
+    final list = _tips.where((item) {
+      if (cityShort.isEmpty || cityShort == 'all') return true;
+      return (item['city'] as String? ?? '').toLowerCase() == cityShort;
+    }).map(_deepCloneMap).toList();
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Tips perjalanan berhasil diambil',
+        'meta': {'total': list.length},
+        'data': list,
+      },
+    );
+  }
+
+  static http.Response _handleGetDestinationReviews(String destinationId) {
+    final raw = _reviewsByDestinationId[destinationId] ?? const [];
+    final reviews = raw.map(_deepCloneMap).toList();
+    final avgRating = reviews.isEmpty
+        ? 0.0
+        : double.parse(
+            (reviews.fold<int>(
+                      0,
+                      (sum, r) => sum + ((r['rating'] as num?)?.toInt() ?? 0),
+                    ) /
+                    reviews.length)
+                .toStringAsFixed(1),
+          );
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Ulasan destinasi berhasil diambil',
+        'meta': {
+          'destination_id': destinationId,
+          'total': reviews.length,
+          'average_rating': avgRating,
+        },
+        'data': reviews,
+      },
+    );
+  }
+
+  static http.Response _handleAddDestinationReview(
+    http.Request request,
+    String destinationId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final rating = (payload['rating'] as num?)?.toInt() ?? 0;
+    final comment = (payload['comment'] as String? ?? '').trim();
+    if (rating < 1 || rating > 5) {
+      return _badRequestResponse('Rating harus bernilai antara 1 hingga 5');
+    }
+    if (comment.isEmpty) {
+      return _badRequestResponse('Komentar ulasan tidak boleh kosong');
+    }
+
+    final profile = _profilesByToken[token]!;
+    final author = (profile['name'] as String? ?? 'Funta Explorer').trim();
+    final parts =
+        author.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final initials = parts.length >= 2
+        ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+        : (author.isNotEmpty ? author[0].toUpperCase() : 'F');
+    final tags = payload['tags'] is List
+        ? (payload['tags'] as List).whereType<String>().toList()
+        : <String>[];
+
+    final review = <String, dynamic>{
+      'id': 'rev_usr_${_reviewIdCounter++}',
+      'author': author,
+      'initials': initials,
+      'visited_label': 'Visited recently',
+      'rating': rating,
+      'comment': comment,
+      'tags': tags,
+      'helpful_count': 0,
+      'is_user_submitted': true,
+    };
+
+    final bucket = _reviewsByDestinationId.putIfAbsent(
+      destinationId,
+      () => <Map<String, dynamic>>[],
+    );
+    bucket.insert(0, review);
+
+    return _jsonResponse(
+      201,
+      {
+        'status': 'success',
+        'code': 201,
+        'message': 'Ulasan berhasil ditambahkan',
+        'data': _deepCloneMap(review),
+      },
+    );
+  }
+
+  static http.Response _handleGetRoutePresets(http.Request request) {
+    final params = request.url.queryParameters;
+    final cityFilter =
+        (params['city'] ?? '').trim().toLowerCase().split(',').first.trim();
+    final tripTypeFilter = (params['trip_type'] ?? '').trim().toLowerCase();
+    final daysFilter = int.tryParse(params['days'] ?? '');
+
+    final list = _routePresets.where((item) {
+      final itemCity = (item['city'] as String? ?? '')
+          .toLowerCase()
+          .split(',')
+          .first
+          .trim();
+      final itemType = (item['trip_type'] as String? ?? '').toLowerCase();
+      final itemDays = (item['duration_days'] as num?)?.toInt() ?? 0;
+
+      if (cityFilter.isNotEmpty &&
+          cityFilter != 'all' &&
+          itemCity != cityFilter) {
+        return false;
+      }
+      if (tripTypeFilter.isNotEmpty &&
+          tripTypeFilter != 'all' &&
+          itemType != tripTypeFilter) {
+        return false;
+      }
+      if (daysFilter != null && daysFilter > 0 && itemDays != daysFilter) {
+        return false;
+      }
+      return true;
+    }).map(_deepCloneMap).toList();
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Preset rute berhasil diambil',
+        'meta': {'total': list.length},
+        'data': list,
+      },
+    );
+  }
+
+  static http.Response _handleGetRoutePresetById(String presetId) {
+    for (final item in _routePresets) {
+      if ((item['id'] as String?) == presetId) {
+        return _jsonResponse(
+          200,
+          {
+            'status': 'success',
+            'code': 200,
+            'message': 'Detail preset rute berhasil diambil',
+            'data': _deepCloneMap(item),
+          },
+        );
+      }
+    }
+    return _jsonResponse(
+      404,
+      {
+        'status': 'error',
+        'code': 404,
+        'message': 'Preset rute dengan id "$presetId" tidak ditemukan',
+      },
+    );
+  }
+
+  static Map<String, dynamic>? _findUserTrip(String token, String tripId) {
+    final userTrips = _tripsByToken[token] ?? const [];
+    for (final trip in userTrips) {
+      if ((trip['id'] as String?) == tripId) {
+        return trip;
+      }
+    }
+    return null;
+  }
+
+  static http.Response _handleGetTripItinerary(
+    http.Request request,
+    String tripId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final trip = _findUserTrip(token, tripId);
+    if (trip == null) {
+      return _jsonResponse(
+        404,
+        {
+          'status': 'error',
+          'code': 404,
+          'message': 'Perjalanan dengan id "$tripId" tidak ditemukan',
+        },
+      );
+    }
+
+    final existing = _itinerariesByTripId[tripId];
+    if (existing != null) {
+      return _jsonResponse(
+        200,
+        {
+          'status': 'success',
+          'code': 200,
+          'message': 'Itinerary berhasil diambil',
+          'data': _deepCloneMap(existing),
+        },
+      );
+    }
+
+    final emptyItinerary = <String, dynamic>{
+      'trip_id': tripId,
+      'title': trip['title'],
+      'hotel': trip['hotel'] ?? '',
+      'transport': trip['transport'] ?? 'Public Transit',
+      'departure_time': '08:00',
+      'return_time': '19:30',
+      'is_custom': trip['is_custom'] == true,
+      'is_completed':
+          (trip['status'] as String? ?? '').toLowerCase() == 'completed',
+      'active_day_idx': 0,
+      'days': <Map<String, dynamic>>[],
+    };
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Itinerary belum memiliki daftar perhentian',
+        'data': emptyItinerary,
+      },
+    );
+  }
+
+  static http.Response _handleUpdateTripItinerary(
+    http.Request request,
+    String tripId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final trip = _findUserTrip(token, tripId);
+    if (trip == null) {
+      return _jsonResponse(
+        404,
+        {
+          'status': 'error',
+          'code': 404,
+          'message': 'Perjalanan dengan id "$tripId" tidak ditemukan',
+        },
+      );
+    }
+
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final current = _itinerariesByTripId[tripId] ??
+        <String, dynamic>{
+          'trip_id': tripId,
+          'title': trip['title'],
+          'hotel': trip['hotel'] ?? '',
+          'transport': trip['transport'] ?? 'Public Transit',
+          'departure_time': '08:00',
+          'return_time': '19:30',
+          'is_custom': trip['is_custom'] == true,
+          'is_completed':
+              (trip['status'] as String? ?? '').toLowerCase() == 'completed',
+          'active_day_idx': 0,
+          'days': <Map<String, dynamic>>[],
+        };
+
+    final updated = _deepCloneMap(current);
+    for (final key in [
+      'title',
+      'hotel',
+      'transport',
+      'departure_time',
+      'return_time',
+      'is_custom',
+      'is_completed',
+      'active_day_idx',
+      'days',
+    ]) {
+      if (payload.containsKey(key)) {
+        updated[key] = payload[key];
+      }
+    }
+    updated['trip_id'] = tripId;
+    _itinerariesByTripId[tripId] = updated;
+
+    if (updated['days'] is List) {
+      final daysList = updated['days'] as List;
+      int totalStops = 0;
+      for (final day in daysList) {
+        if (day is Map<String, dynamic> && day['stops'] is List) {
+          totalStops += (day['stops'] as List).length;
+        }
+      }
+      if (totalStops > 0) trip['destination_count'] = totalStops;
+      if (daysList.isNotEmpty) {
+        trip['duration_days'] = daysList.length;
+        trip['is_multi_day'] = daysList.length > 1;
+        trip['trip_type'] = daysList.length > 1 ? 'multi_day' : 'single_day';
+      }
+    }
+    if (updated['hotel'] is String) trip['hotel'] = updated['hotel'];
+    if (updated['transport'] is String) {
+      trip['transport'] = updated['transport'];
+    }
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Itinerary berhasil disimpan',
+        'data': _deepCloneMap(updated),
+      },
+    );
+  }
+
+  static http.Response _handlePatchTripProgress(
+    http.Request request,
+    String tripId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final trip = _findUserTrip(token, tripId);
+    if (trip == null) {
+      return _jsonResponse(
+        404,
+        {
+          'status': 'error',
+          'code': 404,
+          'message': 'Perjalanan dengan id "$tripId" tidak ditemukan',
+        },
+      );
+    }
+
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final itinerary = _itinerariesByTripId.putIfAbsent(
+      tripId,
+      () => <String, dynamic>{
+        'trip_id': tripId,
+        'title': trip['title'],
+        'hotel': trip['hotel'] ?? '',
+        'transport': trip['transport'] ?? 'Public Transit',
+        'departure_time': '08:00',
+        'return_time': '19:30',
+        'is_custom': trip['is_custom'] == true,
+        'is_completed':
+            (trip['status'] as String? ?? '').toLowerCase() == 'completed',
+        'active_day_idx': 0,
+        'days': <Map<String, dynamic>>[],
+      },
+    );
+
+    if (payload['active_day_idx'] is num) {
+      final idx = (payload['active_day_idx'] as num).toInt();
+      itinerary['active_day_idx'] = idx < 0 ? 0 : idx;
+    }
+
+    if (payload['visited_stop_ids'] is List && itinerary['days'] is List) {
+      final visitedSet = (payload['visited_stop_ids'] as List)
+          .whereType<String>()
+          .toSet();
+      for (final day in itinerary['days'] as List) {
+        if (day is Map<String, dynamic> && day['stops'] is List) {
+          for (final stop in day['stops'] as List) {
+            if (stop is Map<String, dynamic>) {
+              final stopId = stop['id'] as String?;
+              stop['visited'] = stopId != null && visitedSet.contains(stopId);
+            }
+          }
+        }
+      }
+    }
+
+    if (payload['is_completed'] is bool) {
+      final completed = payload['is_completed'] as bool;
+      itinerary['is_completed'] = completed;
+      if (completed) {
+        trip['status'] = 'Completed';
+        trip['completed_at_ms'] = DateTime.now().millisecondsSinceEpoch;
+      } else if ((trip['status'] as String? ?? '').toLowerCase() ==
+          'completed') {
+        trip['status'] = 'In Progress';
+      }
+    }
+
+    int totalStops = 0;
+    int visitedStops = 0;
+    if (itinerary['days'] is List) {
+      for (final day in itinerary['days'] as List) {
+        if (day is Map<String, dynamic> && day['stops'] is List) {
+          for (final stop in day['stops'] as List) {
+            if (stop is Map<String, dynamic>) {
+              totalStops++;
+              if (stop['visited'] == true) visitedStops++;
+            }
+          }
+        }
+      }
+    }
+    final progressPct =
+        totalStops == 0 ? 0 : ((visitedStops / totalStops) * 100).round();
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Progres perjalanan berhasil diperbarui',
+        'data': {
+          'trip_id': tripId,
+          'status': trip['status'],
+          'is_completed': itinerary['is_completed'] == true,
+          'active_day_idx': itinerary['active_day_idx'] ?? 0,
+          'total_stops': totalStops,
+          'visited_stops': visitedStops,
+          'progress_pct': progressPct,
+        },
+      },
+    );
+  }
+
+  /// Mock Google Places API (New) style autocomplete endpoint.
+  static http.Response _handlePlacesAutocomplete(http.Request request) {
+    final params = request.url.queryParameters;
+    final input = (params['input'] ?? '').trim().toLowerCase();
+    final cityFilter =
+        (params['city'] ?? '').trim().toLowerCase().split(',').first.trim();
+    final typeFilter = (params['type'] ?? '').trim().toLowerCase();
+
+    final suggestions = _placesAutocomplete.where((item) {
+      final primary = (item['primary_text'] as String? ?? '').toLowerCase();
+      final secondary = (item['secondary_text'] as String? ?? '').toLowerCase();
+      final city = (item['city'] as String? ?? '').toLowerCase();
+      final type = (item['type'] as String? ?? '').toLowerCase();
+
+      if (cityFilter.isNotEmpty && cityFilter != 'all' && city != cityFilter) {
+        return false;
+      }
+      if (typeFilter.isNotEmpty && typeFilter != 'all' && type != typeFilter) {
+        return false;
+      }
+      if (input.isNotEmpty &&
+          !primary.contains(input) &&
+          !secondary.contains(input) &&
+          !city.contains(input)) {
+        return false;
+      }
+      return true;
+    }).map(_deepCloneMap).toList();
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Saran lokasi berhasil diambil',
+        'data': {
+          'suggestions': suggestions,
+        },
+      },
+    );
+  }
+
+  /// Mock Google Routes API (`computeRoutes`) style endpoint with Smart Loop
+  /// nearest-neighbor + 2-opt optimization, traffic-aware ETA, Jakarta transit
+  /// corridor hints, and opening-hours conflict checks.
+  static http.Response _handleComputeRoute(http.Request request) {
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final origin = _parseLatLng(payload['origin']);
+    final destination = _parseLatLng(payload['destination']) ?? origin;
+    if (origin == null || destination == null) {
+      return _badRequestResponse(
+        'origin dan destination wajib menyertakan latitude & longitude',
+      );
+    }
+
+    final rawWaypoints = payload['waypoints'] is List
+        ? (payload['waypoints'] as List).whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
+
+    final validWaypoints = <Map<String, dynamic>>[];
+    for (int i = 0; i < rawWaypoints.length; i++) {
+      final wp = rawWaypoints[i];
+      final coords = _parseLatLng(wp);
+      if (coords == null) continue;
+      validWaypoints.add({
+        'original_index': i,
+        'id': wp['id'] ?? 'wp_$i',
+        'name': wp['name'] ?? 'Stop ${i + 1}',
+        'latitude': coords.lat,
+        'longitude': coords.lng,
+        'hours': (wp['hours'] as String?) ?? '',
+        'duration_min': (wp['duration_min'] as num?)?.toInt() ?? 75,
+      });
+    }
+
+    final travelMode = SmartLoopService.normalizeTravelMode(
+      (payload['travel_mode'] as String? ?? 'transit'),
+    );
+    final departureMin = SmartLoopService.parseTimeMinutes(
+          (payload['departure_time'] as String?) ?? '09:00',
+        ) ??
+        (9 * 60);
+
+    final shouldOptimize = payload['optimize_waypoint_order'] == true;
+    final orderedWaypoints = <Map<String, dynamic>>[];
+    if (shouldOptimize && validWaypoints.length > 1) {
+      final order = SmartLoopService.optimizeLoopIndices(
+        origin: origin,
+        coords: validWaypoints
+            .map(
+              (wp) => (
+                lat: (wp['latitude'] as num).toDouble(),
+                lng: (wp['longitude'] as num).toDouble(),
+              ),
+            )
+            .toList(),
+        hoursList: validWaypoints.map((wp) => wp['hours'] as String).toList(),
+        departureMin: departureMin,
+      );
+      for (final idx in order) {
+        orderedWaypoints.add(validWaypoints[idx]);
+      }
+    } else {
+      orderedWaypoints.addAll(validWaypoints);
+    }
+
+    final speedKmh = SmartLoopService.speedKmhForMode(travelMode);
+    const roadFactor = 1.28;
+    final overallTraffic =
+        SmartLoopService.estimateTrafficForMinute(departureMin, travelMode);
+
+    final originName = (payload['origin'] is Map<String, dynamic>
+            ? (payload['origin']['name'] as String?)
+            : null) ??
+        'Origin';
+    final destName = (payload['destination'] is Map<String, dynamic>
+            ? (payload['destination']['name'] as String?)
+            : null) ??
+        'Destination';
+
+    final chain = <({String id, String name, double lat, double lng, int stayMin})>[
+      (id: 'origin', name: originName, lat: origin.lat, lng: origin.lng, stayMin: 0),
+      for (final wp in orderedWaypoints)
+        (
+          id: wp['id'] as String,
+          name: wp['name'] as String,
+          lat: (wp['latitude'] as num).toDouble(),
+          lng: (wp['longitude'] as num).toDouble(),
+          stayMin: (wp['duration_min'] as num).toInt(),
+        ),
+      (
+        id: 'destination',
+        name: destName,
+        lat: destination.lat,
+        lng: destination.lng,
+        stayMin: 0,
+      ),
+    ];
+
+    double totalKm = 0.0;
+    int totalSeconds = 0;
+    var clockMin = departureMin;
+    final legs = <Map<String, dynamic>>[];
+
+    for (int i = 0; i < chain.length - 1; i++) {
+      final from = chain[i];
+      final to = chain[i + 1];
+      final legKm = _haversineDistanceKm(from.lat, from.lng, to.lat, to.lng) *
+          roadFactor;
+      final legTraffic =
+          SmartLoopService.estimateTrafficForMinute(clockMin, travelMode);
+      final legSeconds =
+          math.max(180, ((legKm / speedKmh) * 3600 * legTraffic.multiplier).round());
+      final legMin = (legSeconds / 60).round();
+      totalKm += legKm;
+      totalSeconds += legSeconds;
+      final transitHint = travelMode == 'transit'
+          ? SmartLoopService.buildTransitHint(
+              fromId: from.id,
+              toId: to.id,
+              fromName: from.name,
+              toName: to.name,
+            )
+          : null;
+      legs.add({
+        'from': from.name,
+        'to': to.name,
+        'distance_meters': (legKm * 1000).round(),
+        'distance_km': double.parse(legKm.toStringAsFixed(2)),
+        'duration_seconds': legSeconds,
+        'duration_text': _formatDuration(legSeconds),
+        'traffic_level': legTraffic.level,
+        if (transitHint != null) 'transit_hint': transitHint,
+      });
+      clockMin += legMin + to.stayMin;
+    }
+
+    final warnings = SmartLoopService.computeOpeningHoursWarnings(
+      origin: origin,
+      orderedStops: orderedWaypoints
+          .map(
+            (wp) => (
+              name: wp['name'] as String,
+              coord: (
+                lat: (wp['latitude'] as num).toDouble(),
+                lng: (wp['longitude'] as num).toDouble(),
+              ),
+              hours: wp['hours'] as String,
+              durationMin: (wp['duration_min'] as num).toInt(),
+            ),
+          )
+          .toList(),
+      travelMode: travelMode,
+      departureMin: departureMin,
+    );
+
+    final tripWeekday = (payload['trip_weekday'] as num?)?.toInt();
+    final closedDayWarnings = SmartLoopService.computeClosedDayWarnings(
+      stops: orderedWaypoints
+          .map(
+            (wp) => (
+              id: wp['id'] as String,
+              name: wp['name'] as String,
+            ),
+          )
+          .toList(),
+      weekday: tripWeekday,
+    );
+
+    final totalVisitMin = orderedWaypoints.fold<int>(
+      0,
+      (sum, wp) => sum + ((wp['duration_min'] as num).toInt()),
+    );
+    final totalDayMinutes = (totalSeconds / 60).round() + totalVisitMin;
+    final middayStopName = orderedWaypoints.isNotEmpty
+        ? orderedWaypoints[(orderedWaypoints.length - 1) ~/ 2]['name'] as String
+        : null;
+    final lunchBreakNote = SmartLoopService.suggestLunchBreak(
+      departureMin: departureMin,
+      totalDurationMin: totalDayMinutes,
+      middayStopName: middayStopName,
+    );
+    final paceWarning = SmartLoopService.computePaceWarning(
+      totalDayMinutes: totalDayMinutes,
+      pace: payload['pace'] as String?,
+    );
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Rute berhasil dihitung',
+        'data': {
+          'travel_mode': travelMode,
+          'distance_meters': (totalKm * 1000).round(),
+          'distance_km': double.parse(totalKm.toStringAsFixed(2)),
+          'duration_seconds': totalSeconds,
+          'duration_text': _formatDuration(totalSeconds),
+          'traffic_level': overallTraffic.level,
+          'traffic_note': overallTraffic.note,
+          'opening_hour_warnings': warnings,
+          'closed_day_warnings': closedDayWarnings,
+          if (lunchBreakNote != null) 'lunch_break_note': lunchBreakNote,
+          if (paceWarning != null) 'pace_warning': paceWarning,
+          'optimized_waypoint_order': orderedWaypoints
+              .map((wp) => wp['original_index'] as int)
+              .toList(),
+          'ordered_waypoints': orderedWaypoints
+              .map(
+                (wp) => {
+                  'id': wp['id'],
+                  'name': wp['name'],
+                  'latitude': wp['latitude'],
+                  'longitude': wp['longitude'],
+                },
+              )
+              .toList(),
+          'legs': legs,
+        },
+      },
+    );
+  }
+
+  static ({double lat, double lng})? _parseLatLng(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final nested = raw['location'];
+    final source = nested is Map<String, dynamic> ? nested : raw;
+    final lat = (source['latitude'] ?? source['lat']) as num?;
+    final lng = (source['longitude'] ?? source['lng']) as num?;
+    if (lat == null || lng == null) return null;
+    return (lat: lat.toDouble(), lng: lng.toDouble());
+  }
+
+  static String _formatDuration(int totalSeconds) {
+    final totalMins = math.max(1, (totalSeconds / 60).round());
+    if (totalMins < 60) return '$totalMins min';
+    final hours = totalMins ~/ 60;
+    final mins = totalMins % 60;
+    return mins == 0 ? '${hours}h' : '${hours}h ${mins}m';
+  }
+
+  static Map<String, dynamic>? _tryDecodeJsonObject(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  static http.Response _badRequestResponse(String message) {
+    return _jsonResponse(
+      400,
+      {
+        'status': 'error',
+        'code': 400,
+        'message': message,
+      },
+    );
+  }
+
+  static Map<String, dynamic> _deepCloneMap(Map<String, dynamic> source) {
+    return jsonDecode(jsonEncode(source)) as Map<String, dynamic>;
   }
 
   static String? _findHeaderIgnoreCase(

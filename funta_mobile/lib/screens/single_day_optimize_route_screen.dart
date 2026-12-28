@@ -2,6 +2,8 @@ import 'dart:ui' show FontFeature, ImageFilter, PathMetric;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../repositories/funta_api_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
@@ -59,31 +61,65 @@ class _TransportOptimizeConfig {
     required this.insightTitle,
   });
 
+  String loopLabelFor(String cityShort, bool isJakarta) {
+    if (mode != _OptimizeTransportMode.transit || isJakarta) {
+      return loopLabel;
+    }
+    final c = cityShort.toLowerCase();
+    if (c.contains('yogyakarta') || c.contains('jogja')) {
+      return 'TransJogja Transit Loop';
+    }
+    if (c.contains('bandung')) return 'Trans Metro Bandung Loop';
+    if (c.contains('surabaya')) return 'Suroboyo Bus Loop';
+    if (c.contains('denpasar') || c.contains('bali')) {
+      return 'Trans Metro Dewata Loop';
+    }
+    return '$cityShort Transit Loop';
+  }
+
+  String insightTitleFor(String cityShort, bool isJakarta) {
+    if (mode != _OptimizeTransportMode.transit || isJakarta) {
+      return insightTitle;
+    }
+    final c = cityShort.toLowerCase();
+    if (c.contains('yogyakarta') || c.contains('jogja')) {
+      return 'TransJogja & KRL Connections';
+    }
+    if (c.contains('bandung')) return 'Trans Metro Bandung Links';
+    if (c.contains('surabaya')) return 'Suroboyo Bus Connections';
+    if (c.contains('denpasar') || c.contains('bali')) {
+      return 'Trans Metro Dewata Links';
+    }
+    return '$cityShort Transit Connections';
+  }
+
   String insightDescription({
     required int stopCount,
     required double distKm,
     required bool isJakarta,
+    String cityShort = 'Jakarta',
   }) {
     switch (mode) {
       case _OptimizeTransportMode.driving:
+        final parkEst = isJakarta ? stopCount * 10 : stopCount * 5;
         return isJakarta
-            ? 'Valet & basement parking at all $stopCount stops • Avoids Sudirman–Thamrin odd-even windows • Est. Rp ${stopCount * 10}k parking'
-            : 'Parking spots mapped at all $stopCount stops • Avoids peak congestion corridors • Est. Rp ${stopCount * 10}k parking';
+            ? 'Valet & basement parking at all $stopCount stops • Avoids Sudirman–Thamrin odd-even windows • Est. Rp ${parkEst}k parking'
+            : 'Parking spots mapped at all $stopCount stops • Avoids peak $cityShort congestion corridors • Est. Rp ${parkEst}k parking';
       case _OptimizeTransportMode.transit:
-        final fare = (stopCount * 3.5).round().clamp(7, 999);
+        final fare = isJakarta ? (stopCount * 3.5).round().clamp(7, 999) : (stopCount * 5);
         return isJakarta
             ? 'Direct Bundaran HI MRT & Koridor 1 busway links • Est. Rp ${fare}k transit fare • Zero parking hassle'
-            : 'Direct rail & rapid bus transfers across $stopCount stops • Est. Rp ${fare}k transit fare • Zero parking hassle';
+            : 'Connected $cityShort transit & shuttle corridors across $stopCount stops • Est. Rp ${fare}k fare • Zero parking hassle';
       case _OptimizeTransportMode.cycling:
         return isJakarta
             ? 'Uses Sudirman–Thamrin protected bike lanes • Flat +${stopCount * 3}m elevation • Secure bike racks at all $stopCount stops'
-            : 'Prioritizes protected bike lanes • Flat +${stopCount * 3}m elevation • Secure bike racks at all $stopCount stops';
+            : 'Prioritizes calm $cityShort bike lanes • Flat +${stopCount * 3}m elevation • Secure bike racks at all $stopCount stops';
       case _OptimizeTransportMode.walking:
         final steps = ((distKm * 1333.33) / 100).round() * 100;
         final formattedSteps = _formatWithCommas(steps < 1000 ? 1000 : steps);
         return isJakarta
             ? 'Connects shaded sidewalks & Thamrin skybridges • ~$formattedSteps steps total • Zero transport fare'
-            : 'Connects shaded sidewalks & pedestrian crossings • ~$formattedSteps steps total • Zero transport fare';
+            : 'Connects shaded $cityShort sidewalks & pedestrian crossings • ~$formattedSteps steps total • Zero transport fare';
     }
   }
 }
@@ -195,9 +231,15 @@ class _SingleDayOptimizeRouteScreenState
     extends State<SingleDayOptimizeRouteScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _dashController;
-  late final List<SingleDayDestinationItem> _stops;
-  bool _optimized = true;
+  late List<SingleDayDestinationItem> _stops;
+  bool _optimized = false;
   bool _optimizePressed = false;
+  bool _isComputing = false;
+  double? _apiDistanceKm;
+  int? _apiTransitMin;
+  String? _trafficNote;
+  String? _firstTransitHint;
+  List<String> _openingWarnings = const [];
 
   String get _hotelShort {
     final part = widget.draft.hotel.split(',').first.trim();
@@ -206,10 +248,15 @@ class _SingleDayOptimizeRouteScreenState
 
   String get _cityShort {
     final part = widget.draft.city.split(',').first.trim();
-    return part.isNotEmpty ? part : 'Jakarta';
+    if (part.isNotEmpty) return part;
+    return SmartLoopService.inferCityFromContext(
+      hotel: widget.draft.hotel,
+      tripName: widget.draft.tripName,
+      stopIds: _stops.map((s) => s.id).toList(),
+    );
   }
 
-  bool get _isJakarta => _cityShort.toLowerCase().contains('jakarta');
+  bool get _isJakarta => SmartLoopService.isJakartaContext(city: _cityShort);
 
   String get _loopTitle =>
       _isJakarta ? 'Central Jakarta Loop' : 'Central $_cityShort Loop';
@@ -227,6 +274,7 @@ class _SingleDayOptimizeRouteScreenState
     _stops = widget.selectedStops.isNotEmpty
         ? List<SingleDayDestinationItem>.from(widget.selectedStops)
         : kSingleDayJakartaCatalog.take(4).toList();
+    _runSmartLoopOptimization(fromButton: false);
   }
 
   @override
@@ -238,12 +286,21 @@ class _SingleDayOptimizeRouteScreenState
   int get _stopCount => _stops.length;
 
   double get _distKm =>
-      _modeCfg.baseDistanceKm + _stopCount * _modeCfg.distancePerStopKm;
+      _apiDistanceKm ??
+      (_modeCfg.baseDistanceKm + _stopCount * _modeCfg.distancePerStopKm);
 
   int get _transitMin =>
-      _modeCfg.baseTravelMin + _stopCount * _modeCfg.travelPerStopMin;
+      _apiTransitMin ??
+      (_modeCfg.baseTravelMin + _stopCount * _modeCfg.travelPerStopMin);
 
-  int get _visitMin => _stopCount * 80;
+  int get _visitMin =>
+      _stops.fold<int>(0, (sum, s) => sum + s.durationMin);
+
+  String get _departureTimeString {
+    final hh = widget.draft.departureTime.hour.toString().padLeft(2, '0');
+    final mm = widget.draft.departureTime.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
 
   String get _returnTimeFormatted {
     final startMins = widget.draft.departureTime.hour * 60 +
@@ -254,11 +311,108 @@ class _SingleDayOptimizeRouteScreenState
     return '$hh:$mm';
   }
 
+  Future<void> _runSmartLoopOptimization({required bool fromButton}) async {
+    if (_isComputing || _stops.isEmpty) return;
+    setState(() => _isComputing = true);
+
+    final origin = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      widget.draft.city,
+    );
+    final travelMode = SmartLoopService.normalizeTravelMode(
+      widget.draft.transport,
+    );
+
+    try {
+      final result = await FuntaApiRepository.instance.computeRoute(
+        origin: {
+          'name': _hotelShort,
+          'latitude': origin.lat,
+          'longitude': origin.lng,
+        },
+        destination: {
+          'name': _hotelShort,
+          'latitude': origin.lat,
+          'longitude': origin.lng,
+        },
+        waypoints: _stops.map((s) {
+          final c = SmartLoopService.resolveStopCoords(
+            s.id,
+            area: s.area,
+            city: widget.draft.city,
+          );
+          return {
+            'id': s.id,
+            'name': s.name,
+            'latitude': c.lat,
+            'longitude': c.lng,
+            'hours': s.hours,
+            'duration_min': s.durationMin,
+          };
+        }).toList(),
+        travelMode: travelMode,
+        optimizeWaypointOrder: true,
+        departureTime: _departureTimeString,
+      );
+      if (!mounted) return;
+
+      final orderRaw = result['optimized_waypoint_order'];
+      final reordered = <SingleDayDestinationItem>[];
+      if (orderRaw is List && orderRaw.length == _stops.length) {
+        for (final idx in orderRaw) {
+          final i = (idx as num).toInt();
+          if (i >= 0 && i < _stops.length) {
+            reordered.add(_stops[i]);
+          }
+        }
+      }
+
+      final legs = result['legs'];
+      String? transitHint;
+      if (legs is List) {
+        for (final leg in legs) {
+          if (leg is Map<String, dynamic> && leg['transit_hint'] is String) {
+            transitHint = leg['transit_hint'] as String;
+            break;
+          }
+        }
+      }
+
+      final rawWarnings = result['opening_hour_warnings'];
+      final warnings = rawWarnings is List
+          ? rawWarnings.whereType<String>().toList()
+          : const <String>[];
+
+      setState(() {
+        if (reordered.length == _stops.length) {
+          _stops = reordered;
+        }
+        _apiDistanceKm = (result['distance_km'] as num?)?.toDouble();
+        final seconds = (result['duration_seconds'] as num?)?.toInt();
+        if (seconds != null && seconds > 0) {
+          _apiTransitMin = (seconds / 60).round();
+        }
+        _trafficNote = result['traffic_note'] as String?;
+        _firstTransitHint = transitHint;
+        _openingWarnings = warnings;
+        _optimized = true;
+        if (fromButton) _optimizePressed = true;
+        _isComputing = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isComputing = false;
+        if (fromButton) {
+          _optimized = true;
+          _optimizePressed = true;
+        }
+      });
+    }
+  }
+
   void _handleOptimizePressed() {
-    setState(() {
-      _optimized = true;
-      _optimizePressed = true;
-    });
+    _runSmartLoopOptimization(fromButton: true);
   }
 
   void _handleViewItinerary() {
@@ -542,7 +696,7 @@ class _SingleDayOptimizeRouteScreenState
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 160),
                         child: Text(
-                          _modeCfg.loopLabel,
+                          _modeCfg.loopLabelFor(_cityShort, _isJakarta),
                           maxLines: 2,
                           textAlign: TextAlign.right,
                           overflow: TextOverflow.ellipsis,
@@ -771,7 +925,7 @@ class _SingleDayOptimizeRouteScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _modeCfg.insightTitle,
+                        _modeCfg.insightTitleFor(_cityShort, _isJakarta),
                         style: const TextStyle(
                           fontSize: 13,
                           height: 1.35,
@@ -785,6 +939,7 @@ class _SingleDayOptimizeRouteScreenState
                           stopCount: _stopCount,
                           distKm: _distKm,
                           isJakarta: _isJakarta,
+                          cityShort: _cityShort,
                         ),
                         style: const TextStyle(
                           fontSize: 11.5,
@@ -793,6 +948,30 @@ class _SingleDayOptimizeRouteScreenState
                           color: FuntaColors.onSurfaceVariant,
                         ),
                       ),
+                      if (_firstTransitHint != null || _trafficNote != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _firstTransitHint ?? _trafficNote!,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ],
+                      if (_openingWarnings.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Hours check: ${_openingWarnings.first}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

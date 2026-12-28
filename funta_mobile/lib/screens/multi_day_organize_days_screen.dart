@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
@@ -147,11 +148,14 @@ String _fmtDur(int min) {
   return m > 0 ? '${h}h ${m}m' : '${h}h';
 }
 
-String _dayThemeForIndex(int idx) {
-  if (idx == 0) return 'Central & Heritage';
-  if (idx == 1) return 'Old Town & North Coast';
-  if (idx == 2) return 'South & Culture';
-  return 'Jakarta Day ${idx + 1}';
+String _dayThemeForIndex(int idx, {String city = 'Jakarta'}) {
+  final shortCity = city.split(',').first.trim();
+  if (shortCity.toLowerCase().contains('jakarta')) {
+    if (idx == 0) return 'Central & Heritage';
+    if (idx == 1) return 'Old Town & North Coast';
+    if (idx == 2) return 'South & Culture';
+  }
+  return '${shortCity.isNotEmpty ? shortCity : 'City'} Day ${idx + 1}';
 }
 
 class MultiDayOrganizeDaysScreen extends StatefulWidget {
@@ -179,9 +183,13 @@ class _MultiDayOrganizeDaysScreenState
   late final List<String> _selectedIds;
   late List<_EditableDayPlan> _dayPlans;
 
-  String _statusMessage =
-      'Clustered by Jakarta district & opening hours. Drag stops or tap arrows to adjust days.';
+  late String _statusMessage;
   int? _hoveredDayIdx;
+
+  String get _cityShort {
+    final part = widget.draft.city.split(',').first.trim();
+    return part.isNotEmpty ? part : 'Jakarta';
+  }
 
   String get _hotelShort {
     final part = widget.draft.hotel.split(',').first.trim();
@@ -193,6 +201,8 @@ class _MultiDayOrganizeDaysScreenState
   @override
   void initState() {
     super.initState();
+    _statusMessage =
+        'Clustered by $_cityShort district & opening hours. Drag stops or tap arrows to adjust days.';
     _catalog = (widget.catalog != null && widget.catalog!.isNotEmpty)
         ? widget.catalog!
         : _kDefaultJakartaCatalog;
@@ -208,32 +218,45 @@ class _MultiDayOrganizeDaysScreenState
     final chosen =
         _catalog.where((item) => selectedSet.contains(item.id)).toList();
 
-    final plans = List<_EditableDayPlan>.generate(
-      _dayCount,
-      (idx) => _EditableDayPlan(
-        day: idx + 1,
-        theme: _dayThemeForIndex(idx),
-        stopIds: <String>[],
-      ),
+    final origin = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      widget.draft.city,
+    );
+    final departureMin =
+        SmartLoopService.parseTimeMinutes(widget.draft.departureTime) ??
+            (9 * 60);
+    final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
+      stops: chosen,
+      dayCount: _dayCount,
+      origin: origin,
+      travelMode: widget.draft.transport,
+      idOf: (s) => s.id,
+      areaOf: (s) => s.area,
+      hoursOf: (s) => s.hours,
+      departureMin: departureMin,
+      city: widget.draft.city,
     );
 
-    if (_dayCount == 3) {
-      for (final item in chosen) {
-        if (item.area == 'Central Jakarta') {
-          plans[0].stopIds.add(item.id);
-        } else if (item.area == 'North & West') {
-          plans[1].stopIds.add(item.id);
-        } else {
-          plans[2].stopIds.add(item.id);
-        }
-      }
-    } else {
-      for (int i = 0; i < chosen.length; i++) {
-        plans[i % _dayCount].stopIds.add(chosen[i].id);
-      }
+    if (clusters.isEmpty) {
+      return List<_EditableDayPlan>.generate(
+        _dayCount,
+        (idx) => _EditableDayPlan(
+          day: idx + 1,
+          theme: _dayThemeForIndex(idx, city: widget.draft.city),
+          stopIds: <String>[],
+        ),
+      );
     }
 
-    return plans;
+    return clusters
+        .map(
+          (cluster) => _EditableDayPlan(
+            day: cluster.day,
+            theme: cluster.theme,
+            stopIds: cluster.stops.map((s) => s.id).toList(),
+          ),
+        )
+        .toList();
   }
 
   ActiveTripStop? _getPlace(String id) {
@@ -247,7 +270,7 @@ class _MultiDayOrganizeDaysScreenState
     setState(() {
       _dayPlans = _buildAutoDistributedPlans();
       _statusMessage =
-          'Re-organized! Central, Old Town & South Jakarta balanced by opening hours.';
+          'Clustered by GPS proximity & opening hours across ${_dayPlans.length} balanced day${_dayPlans.length == 1 ? '' : 's'}.';
     });
   }
 
@@ -361,7 +384,7 @@ class _MultiDayOrganizeDaysScreenState
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Text(
-                          'All ${_catalog.length} Jakarta destinations are already assigned.',
+                          'All ${_catalog.length} $_cityShort destinations are already assigned.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 13,
@@ -449,18 +472,38 @@ class _MultiDayOrganizeDaysScreenState
   }
 
   void _handleOptimizeRoutes() {
+    final origin = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      widget.draft.city,
+    );
+    final departureMin =
+        SmartLoopService.parseTimeMinutes(widget.draft.departureTime) ??
+            (9 * 60);
     final activePlans = <ActiveTripDayPlan>[];
     for (final dp in _dayPlans) {
       final stops =
           dp.stopIds.map(_getPlace).whereType<ActiveTripStop>().toList();
       if (stops.isEmpty) continue;
-      final distKm = ((8.5 + stops.length * 3.4) * 10).round() / 10;
+      final metrics = SmartLoopService.estimateLoopMetrics(
+        origin: origin,
+        coords: stops
+            .map(
+              (s) => SmartLoopService.resolveStopCoords(
+                s.id,
+                area: s.area,
+                city: widget.draft.city,
+              ),
+            )
+            .toList(),
+        travelMode: widget.draft.transport,
+        departureMin: departureMin,
+      );
       activePlans.add(
         ActiveTripDayPlan(
           day: activePlans.length + 1,
           theme: dp.theme,
-          distKm: distKm,
-          transitMin: math.max(20, (distKm * 2.5).round()),
+          distKm: metrics.distKm,
+          transitMin: math.max(15, metrics.transitMin),
           stops: stops,
         ),
       );

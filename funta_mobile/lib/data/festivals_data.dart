@@ -24,6 +24,21 @@ class FuntaFestivalItem {
     required this.destinationId,
     this.isFeatured = false,
   });
+
+  factory FuntaFestivalItem.fromJson(Map<String, dynamic> json) {
+    return FuntaFestivalItem(
+      id: (json['id'] as String?) ?? '',
+      title: (json['title'] as String?) ?? '',
+      city: (json['city'] as String?) ?? '',
+      venue: (json['venue'] as String?) ?? '',
+      startDate: (json['start_date'] as String?) ?? '',
+      dateLabel: (json['date_label'] as String?) ?? '',
+      summary: (json['summary'] as String?) ?? '',
+      imageAsset: (json['image_asset'] as String?) ?? '',
+      destinationId: (json['destination_id'] as String?) ?? '',
+      isFeatured: json['is_featured'] == true,
+    );
+  }
 }
 
 const List<String> funtaFestivalCityFilters = [

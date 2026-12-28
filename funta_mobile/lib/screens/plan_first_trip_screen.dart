@@ -1,8 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import '../models/user_profile_models.dart';
+import '../repositories/destination_repository.dart';
+import '../repositories/funta_api_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
+import 'multi_day_itinerary_result_screen.dart';
 import 'picked_for_you_screen.dart';
+import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
+import 'single_day_itinerary_result_screen.dart';
 
 enum _TripMode { single, multi }
 
@@ -486,6 +494,11 @@ const List<_TransportOption> _kTransportOptions = [
     icon: Icons.directions_car_outlined,
   ),
   _TransportOption(
+    value: 'Scooter',
+    label: 'Scooter',
+    icon: Icons.two_wheeler_rounded,
+  ),
+  _TransportOption(
     value: 'Walking',
     label: 'Walk',
     icon: Icons.directions_walk_rounded,
@@ -508,6 +521,7 @@ class PlanFirstTripScreen extends StatefulWidget {
   final String initialTripName;
   final bool isFirstTrip;
   final VoidCallback? onBack;
+  final TravelPreferencesData? initialPreferences;
 
   const PlanFirstTripScreen({
     super.key,
@@ -515,6 +529,7 @@ class PlanFirstTripScreen extends StatefulWidget {
     this.initialTripName = 'My First Jakarta Escape',
     this.isFirstTrip = true,
     this.onBack,
+    this.initialPreferences,
   });
 
   @override
@@ -543,6 +558,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
   late double _lng;
   String? _pinBadgeText;
   bool _isLocating = false;
+  bool _isGeneratingPicked = false;
   int _geoRequestId = 0;
 
   @override
@@ -565,6 +581,35 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     _tripNameController = TextEditingController(text: resolvedTripName);
     _lat = primaryStay.lat;
     _lng = primaryStay.lng;
+
+    final prefs = widget.initialPreferences;
+    if (prefs != null) {
+      switch (prefs.dailyPace) {
+        case TravelDailyPace.relaxed:
+          _pace = 'Relaxed';
+          break;
+        case TravelDailyPace.fast:
+          _pace = 'Packed';
+          break;
+        case TravelDailyPace.balanced:
+          _pace = 'Balanced';
+          break;
+      }
+      switch (prefs.transport) {
+        case TravelTransportMode.transit:
+          _transport = 'Public Transportation';
+          break;
+        case TravelTransportMode.scooter:
+          _transport = 'Scooter';
+          break;
+        case TravelTransportMode.car:
+          _transport = 'Driving';
+          break;
+      }
+      _startTime = prefs.earlyMorningStarts
+          ? const TimeOfDay(hour: 8, minute: 0)
+          : const TimeOfDay(hour: 9, minute: 30);
+    }
   }
 
   @override
@@ -863,21 +908,31 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     if (_planStyle == _PlanStyle.picked) {
       String fmtTime(TimeOfDay t) =>
           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PickedForYouScreen(
-            isMulti: _mode == _TripMode.multi,
-            totalDays: _mode == _TripMode.multi ? _days : 1,
-            tripName: resolvedTripName,
-            destination: resolvedCity,
-            hotel: resolvedHotel,
-            transport: _transport,
-            departureTime: fmtTime(_startTime),
-            returnTime:
-                _mode == _TripMode.multi ? '19:30' : fmtTime(_returnTime),
+      if (SmartLoopService.isJakartaContext(city: resolvedCity)) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PickedForYouScreen(
+              isMulti: _mode == _TripMode.multi,
+              totalDays: _mode == _TripMode.multi ? _days : 1,
+              tripName: resolvedTripName,
+              destination: resolvedCity,
+              hotel: resolvedHotel,
+              transport: _transport,
+              departureTime: fmtTime(_startTime),
+              returnTime:
+                  _mode == _TripMode.multi ? '19:30' : fmtTime(_returnTime),
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        _launchCityPickedRoute(
+          resolvedCity: resolvedCity,
+          resolvedHotel: resolvedHotel,
+          resolvedTripName: resolvedTripName,
+          departureStr: fmtTime(_startTime),
+          returnStr: _mode == _TripMode.multi ? '19:30' : fmtTime(_returnTime),
+        );
+      }
     } else if (_mode == _TripMode.multi) {
       String fmtTime(TimeOfDay t) =>
           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -915,6 +970,279 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           ),
         ),
       );
+    }
+  }
+
+  Future<void> _launchCityPickedRoute({
+    required String resolvedCity,
+    required String resolvedHotel,
+    required String resolvedTripName,
+    required String departureStr,
+    required String returnStr,
+  }) async {
+    if (_isGeneratingPicked) return;
+    setState(() => _isGeneratingPicked = true);
+
+    try {
+      final cityShort = resolvedCity.split(',').first.trim();
+      final results = await Future.wait([
+        DestinationRepository.instance.fetchDestinations(
+          city: cityShort,
+          limit: 50,
+        ),
+        FuntaApiRepository.instance.fetchRoutePresets(city: cityShort),
+      ]);
+      if (!mounted) return;
+
+      final resp = results[0] as PaginatedDestinationsResponse;
+      final cityCatalog = resp.destinations;
+      final presets = results[1] as List<Map<String, dynamic>>;
+
+      final byId = <String, DestinationModel>{
+        for (final d in cityCatalog) d.id: d,
+      };
+      final targetStops = _mode == _TripMode.multi
+          ? (_days *
+                  (_pace == 'Relaxed'
+                      ? 2
+                      : (_pace == 'Packed' ? 4 : 3)))
+              .clamp(2, 20)
+          : (_pace == 'Relaxed' ? 3 : (_pace == 'Packed' ? 5 : 4));
+
+      final presetStopIds = <String>{};
+      final orderedPresetIds = <String>[];
+      for (final p in presets) {
+        final rawIds = p['stop_ids'];
+        if (rawIds is List) {
+          for (final id in rawIds.whereType<String>()) {
+            if (presetStopIds.add(id)) {
+              orderedPresetIds.add(id);
+            }
+          }
+        }
+      }
+
+      final prefs = widget.initialPreferences;
+      final normalizedInterests = (prefs?.interests ?? const <String>[])
+          .map((e) => e.trim().toLowerCase())
+          .where((e) => e.isNotEmpty)
+          .toList();
+
+      double preferenceScore(DestinationModel m) {
+        var score = m.rating;
+        if (presetStopIds.contains(m.id)) {
+          score += 0.25;
+        }
+        if (normalizedInterests.isNotEmpty) {
+          final haystack =
+              '${m.category} ${m.name} ${m.description}'.toLowerCase();
+          var matches = 0;
+          for (final interest in normalizedInterests) {
+            final matched = haystack.contains(interest) ||
+                (interest == 'food' &&
+                    (haystack.contains('culinary') ||
+                        haystack.contains('cafe') ||
+                        haystack.contains('market'))) ||
+                (interest == 'culture' &&
+                    (haystack.contains('heritage') ||
+                        haystack.contains('temple') ||
+                        haystack.contains('museum') ||
+                        haystack.contains('palace'))) ||
+                (interest == 'nature' &&
+                    (haystack.contains('beach') ||
+                        haystack.contains('park') ||
+                        haystack.contains('volcano') ||
+                        haystack.contains('garden'))) ||
+                (interest == 'wellness' &&
+                    (haystack.contains('spa') ||
+                        haystack.contains('botanical') ||
+                        haystack.contains('promenade')));
+            if (matched) matches++;
+          }
+          if (matches > 0) {
+            score += 0.50 + (matches - 1) * 0.15;
+          }
+        }
+        if (prefs?.budget == TravelBudgetTier.budget) {
+          if (m.ticketPriceIdr <= 50000) {
+            score += 0.35;
+          } else if (m.ticketPriceIdr > 150000) {
+            score -= 0.25;
+          }
+        } else if (prefs?.budget == TravelBudgetTier.luxury) {
+          if (m.ticketPriceIdr >= 100000 || m.rating >= 4.7) {
+            score += 0.25;
+          }
+        }
+        return score;
+      }
+
+      final selected = <DestinationModel>[];
+      final seenIds = <String>{};
+      if (normalizedInterests.isEmpty &&
+          (prefs == null || prefs.budget == TravelBudgetTier.mid)) {
+        for (final id in orderedPresetIds) {
+          final model = byId[id];
+          if (model != null && seenIds.add(id)) {
+            selected.add(model);
+          }
+        }
+      }
+      final sortedCatalog = List<DestinationModel>.of(cityCatalog)
+        ..sort((a, b) => preferenceScore(b).compareTo(preferenceScore(a)));
+      for (final model in sortedCatalog) {
+        if (selected.length >= targetStops) break;
+        if (seenIds.add(model.id)) {
+          selected.add(model);
+        }
+      }
+      if (selected.length > targetStops) {
+        selected.removeRange(targetStops, selected.length);
+      }
+
+      if (selected.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No destinations found for $cityShort yet.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      final origin = SmartLoopService.resolveOriginCoords(
+        resolvedHotel,
+        cityShort,
+      );
+      final travelMode = SmartLoopService.normalizeTravelMode(_transport);
+      final depMin =
+          SmartLoopService.parseTimeMinutes(departureStr) ?? (8 * 60);
+
+      if (_mode == _TripMode.multi) {
+        final stops = selected.map((m) {
+          final canvasPt = SmartLoopService.projectCityCoordToCanvas(
+            lat: m.latitude,
+            lng: m.longitude,
+            city: cityShort,
+          );
+          return ActiveTripStop(
+            id: m.id,
+            name: m.name,
+            area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
+            durationMin: m.estimatedVisitMins,
+            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+            imageAsset: m.imageUrl,
+            mapCoord: Offset(canvasPt.dx, canvasPt.dy),
+          );
+        }).toList();
+
+        final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
+          stops: stops,
+          dayCount: _days,
+          origin: origin,
+          travelMode: travelMode,
+          idOf: (s) => s.id,
+          areaOf: (s) => s.area,
+          hoursOf: (s) => s.hours,
+          departureMin: depMin,
+          city: cityShort,
+        );
+
+        final dayPlans = clusters
+            .map(
+              (c) => ActiveTripDayPlan(
+                day: c.day,
+                theme: c.theme,
+                distKm: c.distKm,
+                transitMin: c.transitMin,
+                stops: c.stops,
+              ),
+            )
+            .toList();
+
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MultiDayItineraryResultScreen(
+              draft: MultiDayTripDraft(
+                tripName: resolvedTripName,
+                city: resolvedCity,
+                hotel: resolvedHotel,
+                checkin: _checkin,
+                checkout: _checkout,
+                days: dayPlans.length,
+                transport: _transport,
+                pace: _pace,
+                departureTime: departureStr,
+              ),
+              dayPlans: dayPlans,
+            ),
+          ),
+        );
+      } else {
+        final rawStops = selected.map((m) {
+          return SingleDayDestinationItem(
+            id: m.id,
+            name: m.name,
+            address:
+                m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
+            rating: m.rating,
+            durationMin: m.estimatedVisitMins,
+            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
+            fee: m.formattedTicketPrice,
+            cat: m.category,
+            area: m.district.isNotEmpty ? m.district : m.city,
+            img: m.imageUrl,
+            desc: m.description,
+          );
+        }).toList();
+
+        final coords = rawStops
+            .map(
+              (s) => SmartLoopService.resolveStopCoords(
+                s.id,
+                area: s.area,
+                city: cityShort,
+              ),
+            )
+            .toList();
+        final order = SmartLoopService.optimizeLoopIndices(
+          origin: origin,
+          coords: coords,
+          hoursList: rawStops.map((s) => s.hours).toList(),
+          departureMin: depMin,
+        );
+        final orderedStops = [for (final idx in order) rawStops[idx]];
+
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SingleDayItineraryResultScreen(
+              draft: SingleDayTripDraft(
+                tripName: resolvedTripName,
+                city: resolvedCity,
+                hotel: resolvedHotel,
+                tripDate: _tripDate,
+                departureTime: _startTime,
+                returnTime: _returnTime,
+                transport: _transport,
+                pace: _pace,
+              ),
+              selectedStops: orderedStops,
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to generate picked route right now.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isGeneratingPicked = false);
+      }
     }
   }
 
@@ -1296,7 +1624,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: _handleContinue,
+                          onPressed:
+                              _isGeneratingPicked ? null : _handleContinue,
                           style: FilledButton.styleFrom(
                             backgroundColor: FuntaColors.primaryContainer,
                             foregroundColor: FuntaColors.onPrimaryContainer,
@@ -1313,18 +1642,32 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                _planStyle == _PlanStyle.picked
-                                    ? "See FUNTA's Picked Route"
-                                    : _mode == _TripMode.multi
-                                        ? 'Set Up Multi-Day Trip'
-                                        : 'Choose Destinations',
+                                _isGeneratingPicked
+                                    ? 'Building Smart Loop...'
+                                    : _planStyle == _PlanStyle.picked
+                                        ? "See FUNTA's Picked Route"
+                                        : _mode == _TripMode.multi
+                                            ? 'Set Up Multi-Day Trip'
+                                            : 'Choose Destinations',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(Icons.arrow_forward_rounded, size: 20),
+                              _isGeneratingPicked
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: FuntaColors.onPrimaryContainer,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 20,
+                                    ),
                             ],
                           ),
                         ),
@@ -2362,6 +2705,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                           const SizedBox(height: 4),
                           Text(
                             opt.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight:

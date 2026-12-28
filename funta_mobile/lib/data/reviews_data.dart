@@ -89,10 +89,50 @@ class FuntaReviewStore {
   FuntaReviewStore._();
 
   static final Map<String, List<FuntaDestinationReview>> _userReviews = {};
+  static final Map<String, List<FuntaDestinationReview>> _apiReviews = {};
   static final Set<String> _helpfulVotes = {};
+
+  static const List<({Color bg, Color text})> _avatarPalette = [
+    (bg: Color(0xFFE6E4FF), text: Color(0xFF4F44EB)),
+    (bg: Color(0xFFFFEAD2), text: Color(0xFFA85C00)),
+    (bg: Color(0xFFE0F5EA), text: Color(0xFF1A6B43)),
+    (bg: Color(0xFFFDE7EE), text: Color(0xFFA61B4D)),
+  ];
 
   static List<FuntaDestinationReview> userReviewsFor(String destinationId) {
     return List.unmodifiable(_userReviews[destinationId] ?? const []);
+  }
+
+  static void mergeApiReviews(
+    String destinationId,
+    List<Map<String, dynamic>> rawReviews,
+  ) {
+    final parsed = <FuntaDestinationReview>[];
+    for (int i = 0; i < rawReviews.length; i++) {
+      final raw = rawReviews[i];
+      final id = (raw['id'] as String?) ?? '';
+      if (id.isEmpty) continue;
+      final colors = _avatarPalette[i % _avatarPalette.length];
+      final tags = raw['tags'] is List
+          ? (raw['tags'] as List).whereType<String>().toList()
+          : const <String>[];
+      parsed.add(
+        FuntaDestinationReview(
+          id: id,
+          author: (raw['author'] as String?) ?? 'Funta Explorer',
+          initials: (raw['initials'] as String?) ?? 'FE',
+          avatarBg: colors.bg,
+          avatarText: colors.text,
+          visitedLabel: (raw['visited_label'] as String?) ?? 'Visited recently',
+          rating: ((raw['rating'] as num?)?.toInt() ?? 5).clamp(1, 5),
+          comment: (raw['comment'] as String?) ?? '',
+          tags: tags,
+          helpfulCount: (raw['helpful_count'] as num?)?.toInt() ?? 0,
+          isUserSubmitted: raw['is_user_submitted'] == true,
+        ),
+      );
+    }
+    _apiReviews[destinationId] = parsed;
   }
 
   static void addReview(String destinationId, FuntaDestinationReview review) {
@@ -320,20 +360,29 @@ class FuntaReviewStore {
     }
 
     final userRevs = userReviewsFor(destination.id);
+    final apiRevs = _apiReviews[destination.id] ?? const [];
+    final seenIds = <String>{};
+    final combinedDynamic = <FuntaDestinationReview>[];
+    for (final rev in [...userRevs, ...apiRevs]) {
+      if (seenIds.add(rev.id)) combinedDynamic.add(rev);
+    }
+    final dedupedSeeded =
+        seededReviews.where((rev) => seenIds.add(rev.id)).toList();
+
     final baseRating = double.tryParse(destination.rating ?? '4.8') ?? 4.8;
     final distribution = Map<int, int>.from(_distributionFor(baseRating, baseCount));
     final userPhotos = <String>[];
-    for (final rev in userRevs) {
+    for (final rev in combinedDynamic) {
       final star = rev.rating.clamp(1, 5);
       distribution[star] = (distribution[star] ?? 0) + 1;
       userPhotos.addAll(rev.photoAssets);
     }
 
-    final totalReviews = baseCount + userRevs.length;
-    final weightedSum = userRevs.isEmpty
+    final totalReviews = baseCount + combinedDynamic.length;
+    final weightedSum = combinedDynamic.isEmpty
         ? baseRating * baseCount
         : baseRating * baseCount +
-            userRevs.fold<double>(0, (sum, r) => sum + r.rating);
+            combinedDynamic.fold<double>(0, (sum, r) => sum + r.rating);
     final avgRating = ((weightedSum / math.max(1, totalReviews)) * 10).round() / 10.0;
 
     return FuntaReviewSummary(
@@ -342,7 +391,7 @@ class FuntaReviewStore {
       totalPhotos: basePhotoCount + userPhotos.length,
       distribution: distribution,
       photos: [...userPhotos, ...gallery],
-      reviews: [...userRevs, ...seededReviews],
+      reviews: [...combinedDynamic, ...dedupedSeeded],
     );
   }
 

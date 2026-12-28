@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/location_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 import 'live_route_navigation_screen.dart';
@@ -637,6 +639,8 @@ _MultiActiveTransportKey _resolveMultiActiveTransport(String mode) {
   }
   if (m.contains('driv') ||
       m.contains('car') ||
+      m.contains('scooter') ||
+      m.contains('motor') ||
       m.contains('rental') ||
       m.contains('ride') ||
       m.contains('taxi') ||
@@ -750,21 +754,76 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
           ? widget.dayPlans!
           : (widget.isCustomTrip ? _kCustomDefaultPlans : _kDefaultPlans);
 
+  String get _inferredCity => SmartLoopService.inferCityFromContext(
+        hotel: widget.hotel,
+        tripName: widget.tripName,
+        stopIds: _plans.expand((p) => p.stops.map((s) => s.id)).toList(),
+      );
+
   String _stopFee(String id) {
     if (widget.isCustomTrip && _kCustomStopFees.containsKey(id)) {
       return _kCustomStopFees[id]!;
     }
-    return _kStopFees[id] ?? 'Free';
+    return _kStopFees[id] ?? SmartLoopService.formattedTicketFeeForStop(id);
   }
 
-  _TransitGuide _transitGuide(String id) {
-    if (widget.isCustomTrip && _kCustomTransitGuides.containsKey(id)) {
-      return _kCustomTransitGuides[id]!;
-    }
-    return _kPublicTransitGuides[id] ??
-        (widget.isCustomTrip
+  _TransitGuide _transitGuideForLeg({
+    required String fromId,
+    required String toId,
+    required String fromName,
+    required String toName,
+  }) {
+    final city = _inferredCity;
+    final isJakarta = SmartLoopService.isJakartaContext(city: city);
+
+    if (toId == 'return' || toId == 'hotel') {
+      if (isJakarta) {
+        return widget.isCustomTrip
             ? _kCustomTransitGuides['return']!
-            : _kPublicTransitGuides['return']!);
+            : _kPublicTransitGuides['return']!;
+      }
+      final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+        fromId: fromId,
+        toId: 'hotel',
+        fromName: fromName,
+        toName: widget.hotel,
+        city: city,
+      );
+      return _TransitGuide(
+        how: dynamicGuide.how,
+        price: dynamicGuide.price,
+        transferNote: dynamicGuide.transferNote,
+        rides: dynamicGuide.rides
+            ?.map(
+                (r) => _TransitRide(line: r.line, route: r.route, fare: r.fare))
+            .toList(),
+      );
+    }
+
+    if (isJakarta) {
+      if (widget.isCustomTrip && _kCustomTransitGuides.containsKey(toId)) {
+        return _kCustomTransitGuides[toId]!;
+      }
+      if (_kPublicTransitGuides.containsKey(toId)) {
+        return _kPublicTransitGuides[toId]!;
+      }
+    }
+
+    final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+      fromId: fromId,
+      toId: toId,
+      fromName: fromName,
+      toName: toName,
+      city: city,
+    );
+    return _TransitGuide(
+      how: dynamicGuide.how,
+      price: dynamicGuide.price,
+      transferNote: dynamicGuide.transferNote,
+      rides: dynamicGuide.rides
+          ?.map((r) => _TransitRide(line: r.line, route: r.route, fare: r.fare))
+          .toList(),
+    );
   }
 
   ActiveTripDayPlan get _activePlan =>
@@ -861,23 +920,80 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   int _scaleLegMinutes(int baseMins) =>
       (baseMins * _transportMeta.timeMultiplier).round().clamp(4, 180);
 
+  int _legMinutesForLeg(
+    ActiveTripDayPlan plan,
+    int legIdx,
+    bool isReturn,
+  ) {
+    final city = _inferredCity;
+    if (SmartLoopService.isJakartaContext(city: city) || plan.stops.isEmpty) {
+      if (isReturn) return _scaleLegMinutes(14);
+      final baseLegMins =
+          (plan.transitMin ~/ (plan.stops.length + 1)).clamp(7, 90);
+      return _scaleLegMinutes(baseLegMins);
+    }
+    final origin = SmartLoopService.resolveOriginCoords(widget.hotel, city);
+    final fromCoord = legIdx <= 0
+        ? origin
+        : SmartLoopService.resolveStopCoords(
+            plan.stops[legIdx - 1].id,
+            area: plan.stops[legIdx - 1].area,
+            city: city,
+          );
+    final toCoord = isReturn
+        ? origin
+        : SmartLoopService.resolveStopCoords(
+            plan.stops[legIdx].id,
+            area: plan.stops[legIdx].area,
+            city: city,
+          );
+    final km = FuntaLocationService.haversineDistanceKm(
+          fromCoord.lat,
+          fromCoord.lng,
+          toCoord.lat,
+          toCoord.lng,
+        ) *
+        1.28;
+    final speed = SmartLoopService.speedKmhForMode(widget.transport);
+    return ((km / speed) * 60).round().clamp(5, 180);
+  }
+
   ({int tickets, int transit, int total}) _calcPlanCost(
     ActiveTripDayPlan plan,
   ) {
+    final city = _inferredCity;
     final modeKey = _transportMeta.key;
     int tickets = 0;
     int transit = 0;
-    for (final s in plan.stops) {
+    for (int i = 0; i < plan.stops.length; i++) {
+      final s = plan.stops[i];
       tickets += _parseRupiah(_stopFee(s.id));
       if (modeKey == _MultiActiveTransportKey.transit) {
-        final guide = _transitGuide(s.id);
+        final prev = i == 0 ? null : plan.stops[i - 1];
+        final guide = _transitGuideForLeg(
+          fromId: prev?.id ?? 'hotel',
+          toId: s.id,
+          fromName: prev?.name ?? widget.hotel,
+          toName: s.name,
+        );
         transit += _parseRupiah(guide.price);
+      } else if (modeKey == _MultiActiveTransportKey.driving) {
+        transit += SmartLoopService.parkingFeeIdrForStop(
+          s.id,
+          city: city,
+          travelMode: widget.transport,
+        );
       }
     }
-    if (modeKey == _MultiActiveTransportKey.transit) {
-      transit += _parseRupiah(_transitGuide('return').price);
-    } else if (modeKey == _MultiActiveTransportKey.driving) {
-      transit = 12000 * (plan.stops.length + 1);
+    if (modeKey == _MultiActiveTransportKey.transit && plan.stops.isNotEmpty) {
+      final last = plan.stops.last;
+      final returnGuide = _transitGuideForLeg(
+        fromId: last.id,
+        toId: 'return',
+        fromName: last.name,
+        toName: widget.hotel,
+      );
+      transit += _parseRupiah(returnGuide.price);
     }
     return (tickets: tickets, transit: transit, total: tickets + transit);
   }
@@ -992,6 +1108,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       stops: stops.map((s) => (id: s.id, name: s.name)).toList(),
       transport: widget.transport,
       activeLegIdx: _nextUnvisitedDayLegIdx(),
+      city: _inferredCity,
     );
   }
 
@@ -1012,6 +1129,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       toId: toStop == null ? 'hotel' : toStop.id,
       toName: toStop == null ? widget.hotel : toStop.name,
       transport: widget.transport,
+      city: _inferredCity,
     );
   }
 
@@ -1113,6 +1231,9 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                                 s.id,
                           },
                           focusedIdx: _focusedLegIdx,
+                          drawBay: SmartLoopService.isJakartaContext(
+                            city: _inferredCity,
+                          ),
                         ),
                         child: const SizedBox.expand(),
                       ),
@@ -1275,10 +1396,6 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         .where((s) => _visitedMap['$_activeDayIdx-${s.id}'] == true)
         .length;
     final allDayDone = _isDayComplete(_activeDayIdx);
-    final baseLegMins =
-        (plan.transitMin ~/ (plan.stops.length + 1)).clamp(7, 90);
-    final legMins = _scaleLegMinutes(baseLegMins);
-    final returnMins = _scaleLegMinutes(14);
     final modeMeta = _transportMeta;
 
     return Scaffold(
@@ -1458,8 +1575,14 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                           labelText: i == 0
                               ? 'Stay → Stop 1'
                               : 'Stop $i → Stop ${i + 1}',
-                          timeText: '$legMins min',
-                          guide: _transitGuide(plan.stops[i].id),
+                          timeText: '${_legMinutesForLeg(plan, i, false)} min',
+                          guide: _transitGuideForLeg(
+                            fromId: i == 0 ? 'hotel' : plan.stops[i - 1].id,
+                            toId: plan.stops[i].id,
+                            fromName:
+                                i == 0 ? widget.hotel : plan.stops[i - 1].name,
+                            toName: plan.stops[i].name,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         _buildStopCheckInCard(plan.stops[i], i),
@@ -1467,8 +1590,18 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       const SizedBox(height: 12),
                       _buildTransitConnector(
                         labelText: 'Stop ${plan.stops.length} → Return',
-                        timeText: '$returnMins min',
-                        guide: _transitGuide('return'),
+                        timeText:
+                            '${_legMinutesForLeg(plan, plan.stops.length, true)} min',
+                        guide: _transitGuideForLeg(
+                          fromId: plan.stops.isNotEmpty
+                              ? plan.stops.last.id
+                              : 'return',
+                          toId: 'return',
+                          fromName: plan.stops.isNotEmpty
+                              ? plan.stops.last.name
+                              : 'Last Stop',
+                          toName: widget.hotel,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       _buildReturnAnchorCard(),
@@ -2962,12 +3095,14 @@ class _ActiveRouteMapPainter extends CustomPainter {
   final List<ActiveTripStop> stops;
   final Set<String> visitedIds;
   final int focusedIdx;
+  final bool drawBay;
 
   const _ActiveRouteMapPainter({
     required this.hotelCoord,
     required this.stops,
     required this.visitedIds,
     required this.focusedIdx,
+    this.drawBay = true,
   });
 
   @override
@@ -2981,14 +3116,16 @@ class _ActiveRouteMapPainter extends CustomPainter {
       Paint()..color = const Color(0xFFECE8FF),
     );
 
-    final bayPath = Path()
-      ..moveTo(0, 45 * sy)
-      ..quadraticBezierTo(120 * sx, 62 * sy, 240 * sx, 38 * sy)
-      ..quadraticBezierTo(310 * sx, 26 * sy, 380 * sx, 52 * sy)
-      ..lineTo(380 * sx, 0)
-      ..lineTo(0, 0)
-      ..close();
-    canvas.drawPath(bayPath, Paint()..color = const Color(0xFFD7D2FF));
+    if (drawBay) {
+      final bayPath = Path()
+        ..moveTo(0, 45 * sy)
+        ..quadraticBezierTo(120 * sx, 62 * sy, 240 * sx, 38 * sy)
+        ..quadraticBezierTo(310 * sx, 26 * sy, 380 * sx, 52 * sy)
+        ..lineTo(380 * sx, 0)
+        ..lineTo(0, 0)
+        ..close();
+      canvas.drawPath(bayPath, Paint()..color = const Color(0xFFD7D2FF));
+    }
 
     final roadPaint = Paint()
       ..color = FuntaColors.onPrimary.withValues(alpha: 0.65)
