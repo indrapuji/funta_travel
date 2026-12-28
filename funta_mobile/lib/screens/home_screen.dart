@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/destinations_data.dart';
 import '../data/festivals_data.dart';
 import '../repositories/destination_repository.dart';
+import '../services/active_trip_progress_service.dart';
 import '../services/location_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_buttons.dart';
@@ -11,6 +12,8 @@ import '../widgets/funta_skeleton.dart';
 import '../widgets/home_bottom_nav.dart';
 import '../widgets/home_cards.dart';
 import '../widgets/location_picker_pill.dart';
+import 'active_multi_day_trip_screen.dart';
+import 'active_single_day_trip_screen.dart';
 import 'add_trip_screen.dart';
 import 'destination_details_screen.dart';
 import 'explore_destinations_screen.dart';
@@ -595,30 +598,22 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 10),
         if (widget.isGuest)
-          ClipRRect(
+          Material(
+            color: FuntaColors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(999),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.35),
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: InkWell(
-                  onTap: _openLogin,
-                  customBorder: const StadiumBorder(),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-                    child: Text(
-                      'Sign In',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onPrimary,
-                      ),
-                    ),
+            elevation: 2,
+            shadowColor: Colors.black.withValues(alpha: 0.16),
+            child: InkWell(
+              onTap: _openLogin,
+              customBorder: const StadiumBorder(),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                child: Text(
+                  'Sign In',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: FuntaColors.primary,
                   ),
                 ),
               ),
@@ -808,25 +803,45 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      padding: EdgeInsets.fromLTRB(20, 24, 20, 120 + bottomInset),
+      padding: EdgeInsets.fromLTRB(0, 24, 0, 120 + bottomInset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_searchQuery.trim().isNotEmpty) ...[
-            _buildSearchResultsPanel(),
-            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _buildSearchResultsPanel(),
+            ),
+            const SizedBox(height: 20),
           ],
-          _buildSmartPlannerBanner(),
-          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: ListenableBuilder(
+              listenable: ActiveTripProgressService.instance,
+              builder: (context, _) {
+                final activeTrip = widget.isGuest
+                    ? null
+                    : ActiveTripProgressService.instance.latestInProgressTrip;
+                if (activeTrip != null) {
+                  return _buildInProgressBanner(activeTrip);
+                }
+                return _buildSmartPlannerBanner();
+              },
+            ),
+          ),
           MyTripsSection(
             isGuest: widget.isGuest,
             authToken: widget.authToken,
             refreshTick: widget.tripsRefreshTick,
             onLoginTap: _openLogin,
-            onCreateTrip: _openPlanFirstTrip,
+            onCreateTrip: () => _openPlanFirstTrip(isFirstTrip: true),
             onAddTrip: _openAddTrip,
             onViewItinerary: (_) => _openMyTrips(),
             onSeeAll: _openMyTrips,
+            topSpacing: 16,
+            showTopDivider: true,
+            bottomSpacing: 20,
+            horizontalPadding: 20,
             onHasTripsChanged: (hasTrips) {
               if (_hasUserTrips != hasTrips) {
                 setState(() => _hasUserTrips = hasTrips);
@@ -834,18 +849,281 @@ class _HomeScreenState extends State<HomeScreen> {
               widget.onHasTripsChanged?.call(hasTrips);
             },
           ),
-          const SizedBox(height: 24),
-          _buildFestivalsSection(),
-          const SizedBox(height: 24),
-          _buildExploreSection(),
-          const SizedBox(height: 24),
-          FuntaSmartTipCard(
-            tip: _activeTip.tip,
-            routeLabel: _activeTip.routeLabel,
-            actionLabel: 'Preview Route',
-            onLearnMore: () => _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildFestivalsSection(),
+                const SizedBox(height: 20),
+                _buildExploreSection(),
+                const SizedBox(height: 20),
+                FuntaSmartTipCard(
+                  tip: _activeTip.tip,
+                  routeLabel: _activeTip.routeLabel,
+                  actionLabel: 'Preview Route',
+                  onLearnMore: () =>
+                      _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _resumeActiveTrip(ActiveInProgressTrip activeTrip) {
+    if (activeTrip.isMultiDay) {
+      final multi = activeTrip.multiDay!;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ActiveMultiDayTripScreen(
+            tripName: multi.tripName,
+            hotel: multi.hotel,
+            transport: multi.transport,
+            departureTime: multi.departureTime,
+            dayPlans: multi.dayPlans,
+            isCustomTrip: multi.isCustomTrip,
+            initialDayIdx: multi.activeDayIdx,
+            initialVisitedMap: multi.visitedMap,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final single = activeTrip.singleDay!;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ActiveSingleDayTripScreen(
+          tripName: single.tripName,
+          hotel: single.hotel,
+          transport: single.transport,
+          departureTime: single.departureTime,
+          returnTime: single.returnTime,
+          distLabel: single.distLabel,
+          isCustom: single.isCustom,
+          stops: single.stops,
+          initialVisitedIds: single.visitedIds,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInProgressBanner(ActiveInProgressTrip activeTrip) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            FuntaColors.onPrimaryFixedVariant,
+            FuntaColors.primary,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: FuntaColors.primary.withValues(alpha: 0.20),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _resumeActiveTrip(activeTrip),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -24,
+                top: -24,
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    size: const Size(144, 144),
+                    painter: _HeroRouteRingsPainter(),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FuntaColors.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.play_circle_outline_rounded,
+                                size: 13.5,
+                                color: FuntaColors.primary,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'In Progress · Auto-saved',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: FuntaColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.20),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            activeTrip.typeLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                activeTrip.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16.5,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w800,
+                                  color: FuntaColors.onPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                activeTrip.metaLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '${activeTrip.progressPct}%',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: FuntaColors.onPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: activeTrip.progressRatio.clamp(0.0, 1.0),
+                        minHeight: 6,
+                        backgroundColor: Colors.white.withValues(alpha: 0.25),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          FuntaColors.surfaceContainerLowest,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Resume where you left off',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Material(
+                          color: FuntaColors.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(999),
+                          elevation: 2,
+                          shadowColor: Colors.black.withValues(alpha: 0.14),
+                          child: InkWell(
+                            onTap: () => _resumeActiveTrip(activeTrip),
+                            borderRadius: BorderRadius.circular(999),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Continue',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.primary,
+                                    ),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 14,
+                                    color: FuntaColors.primary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1623,217 +1901,105 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildDestinationsShowcase(List<FuntaDestinationItem> destinations) {
-    final featured = destinations.first;
-    final gridItems = destinations.skip(1).take(4).toList();
+    final carouselItems = destinations.take(5).toList();
 
-    return Column(
-      children: [
-        _buildFeaturedDestinationCard(featured),
-        if (gridItems.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          for (int i = 0; i < gridItems.length; i += 2) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildCompactDestinationCard(gridItems[i])),
-                const SizedBox(width: 12),
-                if (i + 1 < gridItems.length)
-                  Expanded(
-                    child: _buildCompactDestinationCard(gridItems[i + 1]),
-                  )
-                else
-                  const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
-            if (i + 2 < gridItems.length) const SizedBox(height: 12),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int i = 0; i < carouselItems.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            _buildCarouselDestinationCard(carouselItems[i]),
           ],
         ],
-      ],
-    );
-  }
-
-  Widget _buildFeaturedDestinationCard(FuntaDestinationItem dest) {
-    return GestureDetector(
-      onTap: () => _openDestinationDetails(dest),
-      child: Container(
-        height: 176,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: FuntaColors.onSurface.withValues(alpha: 0.1),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _buildDestinationImage(dest, height: 176),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x00000000),
-                    Color(0x4D000000),
-                    Color(0xE6000000),
-                  ],
-                  stops: [0.0, 0.5, 1.0],
-                ),
-              ),
-            ),
-            if (dest.rating != null)
-              Positioned(
-                top: 10,
-                right: 10,
-                child: _buildRatingPill(dest.rating!),
-              ),
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 12,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          dest.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.onPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          dest.location,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color:
-                                FuntaColors.onPrimary.withValues(alpha: 0.85),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 14,
-                        color: FuntaColors.onPrimary.withValues(alpha: 0.9),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        dest.duration,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.onPrimary.withValues(alpha: 0.92),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        Icons.near_me_outlined,
-                        size: 14,
-                        color: FuntaColors.onPrimary.withValues(alpha: 0.9),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        dest.distance,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.onPrimary.withValues(alpha: 0.92),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
 
-  Widget _buildCompactDestinationCard(FuntaDestinationItem dest) {
-    return InkWell(
-      onTap: () => _openDestinationDetails(dest),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: FuntaColors.surfaceContainerLowest,
+  Widget _buildCarouselDestinationCard(FuntaDestinationItem dest) {
+    final distanceRaw = dest.distance.trim();
+    final distanceLabel = distanceRaw.isEmpty
+        ? ''
+        : (distanceRaw.toLowerCase().contains('away')
+            ? distanceRaw
+            : '$distanceRaw away');
+    final metaLabel = [
+      if (dest.duration.trim().isNotEmpty) dest.duration.trim(),
+      if (distanceLabel.isNotEmpty) distanceLabel,
+    ].join(' · ');
+
+    return SizedBox(
+      width: 176,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _openDestinationDetails(dest),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: FuntaColors.surfaceContainer),
-          boxShadow: [
-            BoxShadow(
-              color: FuntaColors.onSurface.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                _buildDestinationImage(dest, height: 112),
-                if (dest.rating != null)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: _buildRatingPill(dest.rating!),
-                  ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: FuntaColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: FuntaColors.surfaceContainer),
+              boxShadow: [
+                BoxShadow(
+                  color: FuntaColors.onSurface.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dest.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: FuntaColors.onSurface,
-                    ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Stack(
+                  children: [
+                    _buildDestinationImage(dest, height: 112),
+                    if (dest.rating != null)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: _buildRatingPill(dest.rating!),
+                      ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dest.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          height: 1.28,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        metaLabel.isNotEmpty ? metaLabel : dest.location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: FuntaColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${dest.location} · ${dest.duration} · ${dest.distance}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

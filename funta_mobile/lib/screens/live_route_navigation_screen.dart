@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import '../utils/google_maps_route_launcher.dart';
+import '../widgets/live_loop_map_card.dart';
 import 'active_multi_day_trip_screen.dart';
 
 class _NavTransitRide {
@@ -809,23 +811,6 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     }
   }
 
-  void _handleMapTap(
-    Offset localPos,
-    Size boxSize,
-    List<_NavRouteNode> nodes,
-  ) {
-    final sx = 360.0 / boxSize.width;
-    final sy = 320.0 / boxSize.height;
-    final svgPt = Offset(localPos.dx * sx, localPos.dy * sy);
-    for (int i = 1; i < nodes.length - 1; i++) {
-      final dist = (nodes[i].coord - svgPt).distance;
-      if (dist <= 24) {
-        _selectLeg(i - 1);
-        return;
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
@@ -939,136 +924,24 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                       const SizedBox(height: 16),
 
                       // Interactive Circular Route Map
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: FuntaColors.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.25),
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x0F202033),
-                              blurRadius: 24,
-                              offset: Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            height: 270,
-                            decoration: BoxDecoration(
-                              color: FuntaColors.surfaceContainerLow,
-                              border: Border.all(
-                                color: FuntaColors.outlineVariant
-                                    .withValues(alpha: 0.2),
+                      FuntaLiveLoopMapCard(
+                        badgeLabel: 'Day ${plan.day} · ${plan.distKm} km',
+                        hotel: widget.hotel,
+                        transport: widget.transport,
+                        stops: plan.stops
+                            .asMap()
+                            .entries
+                            .map(
+                              (entry) => FuntaLiveLoopMapStop(
+                                id: entry.value.id,
+                                label: '${entry.key + 1}',
+                                name: entry.value.name,
                               ),
-                            ),
-                            child: LayoutBuilder(
-                              builder: (ctx, constraints) {
-                                final boxSize = Size(
-                                  constraints.maxWidth,
-                                  constraints.maxHeight,
-                                );
-                                return Stack(
-                                  children: [
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTapUp: (details) => _handleMapTap(
-                                        details.localPosition,
-                                        boxSize,
-                                        nodes,
-                                      ),
-                                      child: CustomPaint(
-                                        size: boxSize,
-                                        painter: _LiveRouteNavMapPainter(
-                                          nodes: nodes,
-                                          legs: legs,
-                                          activeLegIdx: safeLegIdx,
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 10,
-                                      left: 10,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: FuntaColors
-                                              .surfaceContainerLowest
-                                              .withValues(alpha: 0.95),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                          border: Border.all(
-                                            color: FuntaColors.outlineVariant
-                                                .withValues(alpha: 0.3),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 8,
-                                              height: 8,
-                                              decoration: const BoxDecoration(
-                                                color: FuntaColors.primary,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              'Day ${plan.day} · ${plan.distKm} km',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: FuntaColors.onSurface,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      bottom: 10,
-                                      right: 10,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: FuntaColors
-                                              .surfaceContainerLowest
-                                              .withValues(alpha: 0.95),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                          border: Border.all(
-                                            color: FuntaColors.outlineVariant
-                                                .withValues(alpha: 0.3),
-                                          ),
-                                        ),
-                                        child: const Text(
-                                          'Tap any pin for leg guidance',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
-                                            color: FuntaColors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
+                            )
+                            .toList(),
+                        activeLegIdx: safeLegIdx,
+                        onSelectLeg: _selectLeg,
+                        outerPadding: true,
                       ),
                       const SizedBox(height: 16),
 
@@ -1565,6 +1438,47 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
               ),
             ),
           const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: Material(
+              color: FuntaColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                onTap: () => launchGoogleMapsLeg(
+                  context,
+                  fromId: leg.from.id,
+                  fromName: leg.from.name,
+                  toId: leg.to.id,
+                  toName: leg.to.name,
+                  transport: widget.transport,
+                ),
+                borderRadius: BorderRadius.circular(999),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.directions_rounded,
+                        size: 16,
+                        color: FuntaColors.primary,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Open in Google Maps',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1751,171 +1665,5 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
         ),
       ),
     );
-  }
-}
-
-class _LiveRouteNavMapPainter extends CustomPainter {
-  final List<_NavRouteNode> nodes;
-  final List<_NavRouteLeg> legs;
-  final int activeLegIdx;
-
-  const _LiveRouteNavMapPainter({
-    required this.nodes,
-    required this.legs,
-    required this.activeLegIdx,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 360.0;
-    final sy = size.height / 320.0;
-    Offset pt(double x, double y) => Offset(x * sx, y * sy);
-    Offset mapCoord(Offset c) => Offset(c.dx * sx, c.dy * sy);
-
-    // Background
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = FuntaColors.surfaceContainerLow,
-    );
-
-    // Grid
-    final gridPaint = Paint()
-      ..color = FuntaColors.outlineVariant.withValues(alpha: 0.28)
-      ..strokeWidth = 0.7;
-    for (double x = 24; x < 360; x += 24) {
-      canvas.drawLine(pt(x, 0), pt(x, 320), gridPaint);
-    }
-    for (double y = 24; y < 320; y += 24) {
-      canvas.drawLine(pt(0, y), pt(360, y), gridPaint);
-    }
-
-    // Watermarks
-    void drawLabel(String text, double x, double y) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: TextStyle(
-            color: FuntaColors.outline.withValues(alpha: 0.38),
-            fontSize: 8.5 * math.min(sx, sy),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, pt(x, y));
-    }
-
-    drawLabel('NORTH JAKARTA · ANCOL', 148, 32);
-    drawLabel('KOTA TUA', 64, 80);
-    drawLabel('CENTRAL JAKARTA', 140, 148);
-    drawLabel('THAMRIN · STAY', 130, 210);
-    drawLabel('SCBD SOUTH', 88, 266);
-    drawLabel('TMII EAST', 242, 278);
-
-    // Route legs
-    for (int i = 0; i < legs.length; i++) {
-      final leg = legs[i];
-      final isCurrent = i == activeLegIdx;
-      final p1 = mapCoord(leg.from.coord);
-      final p2 = mapCoord(leg.to.coord);
-      final paint = Paint()
-        ..color = isCurrent
-            ? FuntaColors.primary
-            : const Color(0xFF8B80FF).withValues(alpha: 0.55)
-        ..strokeWidth = isCurrent ? 4.0 : 2.2
-        ..strokeCap = StrokeCap.round;
-
-      if (leg.isReturn) {
-        _drawDashedLine(canvas, p1, p2, paint, 5.0 * sx, 4.0 * sx);
-      } else {
-        canvas.drawLine(p1, p2, paint);
-      }
-    }
-
-    // Stop pins (skip final duplicate hotel)
-    final targetName = (activeLegIdx >= 0 && activeLegIdx < legs.length)
-        ? legs[activeLegIdx].to.name
-        : '';
-
-    for (int i = 0; i < nodes.length - 1; i++) {
-      final node = nodes[i];
-      final center = mapCoord(node.coord);
-      final isHotel = node.id == 'hotel';
-      final isTarget = targetName == node.name;
-
-      if (isTarget) {
-        canvas.drawCircle(
-          center,
-          18 * math.min(sx, sy),
-          Paint()..color = FuntaColors.primary.withValues(alpha: 0.18),
-        );
-      }
-
-      final r = (isHotel ? 12.0 : 11.0) * math.min(sx, sy);
-      canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..color = isHotel
-              ? const Color(0xFF2F2F42)
-              : (isTarget
-                  ? FuntaColors.primary
-                  : FuntaColors.surfaceContainerLowest),
-      );
-      canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = isHotel
-              ? FuntaColors.surfaceContainerLowest
-              : FuntaColors.primary,
-      );
-
-      final tp = TextPainter(
-        text: TextSpan(
-          text: isHotel ? 'H' : node.label,
-          style: TextStyle(
-            fontSize: (isHotel ? 9.0 : 10.0) * math.min(sx, sy),
-            fontWeight: FontWeight.w800,
-            color: (isHotel || isTarget)
-                ? FuntaColors.onPrimary
-                : FuntaColors.primary,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(
-        canvas,
-        Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
-      );
-    }
-  }
-
-  void _drawDashedLine(
-    Canvas canvas,
-    Offset p1,
-    Offset p2,
-    Paint paint,
-    double dashLen,
-    double gapLen,
-  ) {
-    final total = (p2 - p1).distance;
-    if (total <= 0) return;
-    final dir = (p2 - p1) / total;
-    double dist = 0;
-    while (dist < total) {
-      final end = math.min(dist + dashLen, total);
-      canvas.drawLine(p1 + dir * dist, p1 + dir * end, paint);
-      dist += dashLen + gapLen;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _LiveRouteNavMapPainter oldDelegate) {
-    return oldDelegate.activeLegIdx != activeLegIdx ||
-        oldDelegate.nodes != nodes ||
-        oldDelegate.legs != legs;
   }
 }

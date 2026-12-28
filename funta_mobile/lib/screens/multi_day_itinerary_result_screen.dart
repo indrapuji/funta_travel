@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'edit_multi_day_trip_screen.dart';
@@ -612,6 +613,31 @@ class _MultiDayItineraryResultScreenState
   }
 
   void _handleSaveTrip() {
+    final stopsCount =
+        _dayPlans.fold<int>(0, (sum, dp) => sum + dp.stops.length);
+    final heroImg = (_dayPlans.isNotEmpty && _dayPlans.first.stops.isNotEmpty)
+        ? _dayPlans.first.stops.first.imageAsset
+        : 'assets/images/dest_scbd_ashta_jakarta.jpg';
+
+    ActiveTripProgressService.instance.saveTrip(
+      SavedTripSnapshot(
+        id: 'multi-custom-${_draft.tripName.toLowerCase()}-${_draft.days}',
+        tripName: _draft.tripName,
+        destination: _draft.city,
+        hotel: _draft.hotel,
+        transport: _draft.transport,
+        departureTime: _draft.departureTime,
+        returnTime: '19:30',
+        isMulti: true,
+        totalDays: _draft.days,
+        isCustom: true,
+        stopsCount: stopsCount,
+        distanceLabel: '71.6 km',
+        costLabel: 'Build From Scratch',
+        imageAsset: heroImg,
+        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
     setState(() {
       _isSaved = true;
     });

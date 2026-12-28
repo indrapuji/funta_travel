@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import '../utils/google_maps_route_launcher.dart';
+import '../widgets/live_loop_map_card.dart';
 
 class SingleDayNavStop {
   final String id;
@@ -809,171 +811,24 @@ class _SingleDayLiveNavigationScreenState
     int activeLegIdx,
     _LiveNavTransportMeta modeMeta,
   ) {
-    final activeTargetName = legs[activeLegIdx].to.name;
-    return Container(
-      height: 270,
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.3),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14202033),
-            blurRadius: 32,
-            offset: Offset(0, 12),
+    final stops = nodes
+        .where((n) => n.id != 'hotel')
+        .map(
+          (n) => FuntaLiveLoopMapStop(
+            id: n.guideKey ?? n.id,
+            label: n.label,
+            name: n.name,
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final scaleX = constraints.maxWidth / 360;
-            final scaleY = constraints.maxHeight / 300;
-            return Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _SingleDayRoutePainter(
-                      legs: legs,
-                      activeLegIdx: activeLegIdx,
-                    ),
-                  ),
-                ),
-                // Tappable pins
-                for (int i = 0; i < nodes.length - 1; i++)
-                  Builder(
-                    builder: (_) {
-                      final node = nodes[i];
-                      final isHotel = node.id == 'hotel';
-                      final isTarget = node.name == activeTargetName;
-                      final px = node.coord.dx * scaleX;
-                      final py = node.coord.dy * scaleY;
-                      final hitSize = isTarget ? 38.0 : 28.0;
-                      return Positioned(
-                        left: px - hitSize / 2,
-                        top: py - hitSize / 2,
-                        child: GestureDetector(
-                          onTap: isHotel
-                              ? null
-                              : () => setState(
-                                    () => _activeLegIdx = math.max(0, i - 1),
-                                  ),
-                          child: Container(
-                            width: hitSize,
-                            height: hitSize,
-                            alignment: Alignment.center,
-                            decoration: isTarget
-                                ? BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: FuntaColors.primary
-                                        .withValues(alpha: 0.18),
-                                  )
-                                : null,
-                            child: Container(
-                              width: isHotel ? 24 : 22,
-                              height: isHotel ? 24 : 22,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isHotel
-                                    ? const Color(0xFF2F2F42)
-                                    : (isTarget
-                                        ? FuntaColors.primary
-                                        : FuntaColors.surfaceContainerLowest),
-                                border: Border.all(
-                                  color: isHotel
-                                      ? FuntaColors.surfaceContainerLowest
-                                      : FuntaColors.primary,
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: Text(
-                                isHotel ? 'H' : node.label,
-                                style: TextStyle(
-                                  fontSize: isHotel ? 9 : 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: (isHotel || isTarget)
-                                      ? FuntaColors.onPrimary
-                                      : FuntaColors.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                // Floating Top Legend
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  right: 12,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: FuntaColors.surfaceContainerLowest
-                              .withValues(alpha: 0.95),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: FuntaColors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${modeMeta.loopLabel} · ${widget.distLabel}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: FuntaColors.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: FuntaColors.surfaceContainerLowest
-                              .withValues(alpha: 0.95),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'Tap pin to focus',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+        )
+        .toList();
+
+    return FuntaLiveLoopMapCard(
+      badgeLabel: '${modeMeta.loopLabel} · ${widget.distLabel}',
+      hotel: widget.hotel,
+      transport: widget.transport,
+      stops: stops,
+      activeLegIdx: activeLegIdx,
+      onSelectLeg: (legIdx) => setState(() => _activeLegIdx = legIdx),
     );
   }
 
@@ -1218,6 +1073,47 @@ class _SingleDayLiveNavigationScreenState
               ),
             ),
           const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: Material(
+              color: FuntaColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                onTap: () => launchGoogleMapsLeg(
+                  context,
+                  fromId: cur.from.guideKey ?? cur.from.id,
+                  fromName: cur.from.name,
+                  toId: cur.to.guideKey ?? cur.to.id,
+                  toName: cur.to.name,
+                  transport: widget.transport,
+                ),
+                borderRadius: BorderRadius.circular(999),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.directions_rounded,
+                        size: 16,
+                        color: FuntaColors.primary,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'Open in Google Maps',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1404,93 +1300,5 @@ class _SingleDayLiveNavigationScreenState
         ),
       ),
     );
-  }
-}
-
-class _SingleDayRoutePainter extends CustomPainter {
-  final List<_RouteLeg> legs;
-  final int activeLegIdx;
-
-  const _SingleDayRoutePainter({
-    required this.legs,
-    required this.activeLegIdx,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 360;
-    final sy = size.height / 300;
-    Offset pt(double x, double y) => Offset(x * sx, y * sy);
-
-    // Background fill
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = FuntaColors.surfaceContainerLow,
-    );
-
-    // Grid
-    final gridPaint = Paint()
-      ..color = const Color(0xFFE2E0FA).withValues(alpha: 0.65)
-      ..strokeWidth = 0.8;
-    for (double x = 0; x <= 360; x += 24) {
-      canvas.drawLine(pt(x, 0), pt(x, 300), gridPaint);
-    }
-    for (double y = 0; y <= 300; y += 24) {
-      canvas.drawLine(pt(0, y), pt(360, y), gridPaint);
-    }
-
-    // Road vectors
-    final roadPath = Path()
-      ..moveTo(0, 118 * sy)
-      ..quadraticBezierTo(140 * sx, 96 * sy, 245 * sx, 128 * sy)
-      ..quadraticBezierTo(302 * sx, 144 * sy, 360 * sx, 110 * sy);
-    canvas.drawPath(
-      roadPath,
-      Paint()
-        ..color = const Color(0xFFDAD7F1)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round,
-    );
-
-    final minorPaint = Paint()
-      ..color = const Color(0xFFE2E0FA)
-      ..strokeWidth = 3;
-    canvas.drawLine(pt(178, 0), pt(178, 300), minorPaint);
-    canvas.drawLine(pt(0, 212), pt(360, 212), minorPaint);
-
-    // Route legs
-    for (int i = 0; i < legs.length; i++) {
-      final leg = legs[i];
-      final isCurrent = i == activeLegIdx;
-      final p1 = pt(leg.from.coord.dx, leg.from.coord.dy);
-      final p2 = pt(leg.to.coord.dx, leg.to.coord.dy);
-      final linePaint = Paint()
-        ..color = isCurrent
-            ? FuntaColors.primary
-            : const Color(0xFF8B80FF).withValues(alpha: 0.55)
-        ..strokeWidth = isCurrent ? 4.0 : 2.2
-        ..strokeCap = StrokeCap.round;
-
-      if (leg.isReturn) {
-        final dist = (p2 - p1).distance;
-        const dash = 5.0;
-        const gap = 4.0;
-        double d = 0;
-        while (d < dist) {
-          final start = Offset.lerp(p1, p2, d / dist)!;
-          final end = Offset.lerp(p1, p2, math.min(d + dash, dist) / dist)!;
-          canvas.drawLine(start, end, linePaint);
-          d += dash + gap;
-        }
-      } else {
-        canvas.drawLine(p1, p2, linePaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SingleDayRoutePainter oldDelegate) {
-    return oldDelegate.activeLegIdx != activeLegIdx || oldDelegate.legs != legs;
   }
 }

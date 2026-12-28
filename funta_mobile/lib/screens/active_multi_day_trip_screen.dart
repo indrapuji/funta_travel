@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/google_maps_route_launcher.dart';
 import 'live_route_navigation_screen.dart';
 import 'plan_first_trip_screen.dart';
 import 'trip_completed_screen.dart';
@@ -973,6 +974,45 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
 
   void _openLiveMap({int focusedLeg = 0}) {
     _openLiveRoute(focusedLeg: focusedLeg);
+  }
+
+  int _nextUnvisitedDayLegIdx() {
+    final stops = _activePlan.stops;
+    for (int i = 0; i < stops.length; i++) {
+      if (_visitedMap['$_activeDayIdx-${stops[i].id}'] != true) return i;
+    }
+    return stops.length;
+  }
+
+  Future<void> _openGoogleMapsDayRoute() async {
+    final stops = _activePlan.stops;
+    await launchGoogleMapsCircularRoute(
+      context,
+      hotel: widget.hotel,
+      stops: stops.map((s) => (id: s.id, name: s.name)).toList(),
+      transport: widget.transport,
+      activeLegIdx: _nextUnvisitedDayLegIdx(),
+    );
+  }
+
+  Future<void> _openGoogleMapsLeg(int legIdx) async {
+    final stops = _activePlan.stops;
+    if (stops.isEmpty) {
+      await _openGoogleMapsDayRoute();
+      return;
+    }
+    final isReturn = legIdx >= stops.length;
+    final fromStop = legIdx <= 0 ? null : stops[legIdx - 1];
+    final toStop = isReturn ? null : stops[legIdx];
+
+    await launchGoogleMapsLeg(
+      context,
+      fromId: fromStop == null ? 'hotel' : fromStop.id,
+      fromName: fromStop == null ? widget.hotel : fromStop.name,
+      toId: toStop == null ? 'hotel' : toStop.id,
+      toName: toStop == null ? widget.hotel : toStop.name,
+      transport: widget.transport,
+    );
   }
 
   // ignore: unused_element
@@ -2154,7 +2194,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             color: FuntaColors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
-              onTap: () => _openLiveMap(focusedLeg: 0),
+              onTap: _openGoogleMapsDayRoute,
               borderRadius: BorderRadius.circular(999),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -2162,13 +2202,13 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.navigation_rounded,
+                      Icons.directions_rounded,
                       size: 14,
                       color: FuntaColors.primary,
                     ),
                     SizedBox(width: 4),
                     Text(
-                      'Route',
+                      'Google Maps',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -2785,7 +2825,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                           color: FuntaColors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(999),
                           child: InkWell(
-                            onTap: () => _openLiveMap(focusedLeg: idx),
+                            onTap: () => _openGoogleMapsLeg(idx),
                             borderRadius: BorderRadius.circular(999),
                             child: const Padding(
                               padding: EdgeInsets.symmetric(
@@ -2881,18 +2921,33 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainer,
+          Material(
+            color: FuntaColors.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: () => _openGoogleMapsLeg(_activePlan.stops.length),
               borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Text(
-              'Circular',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: FuntaColors.primary,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.directions_rounded,
+                      size: 14,
+                      color: FuntaColors.primary,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Directions',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

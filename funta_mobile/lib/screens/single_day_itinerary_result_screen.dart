@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_single_day_trip_screen.dart';
 import 'edit_single_day_trip_screen.dart';
@@ -838,6 +839,32 @@ class _SingleDayItineraryResultScreenState
   }
 
   void _handleSaveTrip() {
+    final returnTimeStr = _fmtTimeMin(
+      _draft.returnTime.hour * 60 + _draft.returnTime.minute,
+    );
+    final heroImg = _stops.isNotEmpty
+        ? _stops.first.img
+        : 'assets/images/dest_monas_jakarta_1797582601392.jpg';
+
+    ActiveTripProgressService.instance.saveTrip(
+      SavedTripSnapshot(
+        id: 'single-custom-${_draft.tripName.toLowerCase()}',
+        tripName: _draft.tripName,
+        destination: _draft.city,
+        hotel: _draft.hotel,
+        transport: _draft.transport,
+        departureTime: _departStr,
+        returnTime: returnTimeStr,
+        isMulti: false,
+        totalDays: 1,
+        isCustom: true,
+        stopsCount: _stops.length,
+        distanceLabel: '${_totalDistKm.toStringAsFixed(1)} km',
+        costLabel: 'Build From Scratch',
+        imageAsset: heroImg,
+        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
     setState(() {
       _isSaved = true;
     });

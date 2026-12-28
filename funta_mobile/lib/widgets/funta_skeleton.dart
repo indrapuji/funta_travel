@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/funta_theme.dart';
 
 /// Shared shimmer clock so all skeleton boxes inside a section sweep in sync.
 class FuntaShimmerScope extends StatefulWidget {
@@ -313,47 +314,87 @@ class FuntaHomeDestinationsSkeleton extends StatelessWidget {
 
 /// Skeleton matching the horizontal My Trips cards carousel on Home.
 class FuntaMyTripsSkeleton extends StatelessWidget {
-  const FuntaMyTripsSkeleton({super.key});
+  final double horizontalPadding;
+
+  const FuntaMyTripsSkeleton({
+    super.key,
+    this.horizontalPadding = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
     return FuntaShimmerScope(
-      child: SizedBox(
-        height: 256,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 2,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder: (_, __) => Container(
-            width: 248,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFEEECFA)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FuntaSkeletonBox(height: 138, radius: 0),
-                Padding(
-                  padding: EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      FuntaSkeletonBox(width: 168, height: 16, radius: 6),
-                      SizedBox(height: 8),
-                      FuntaSkeletonBox(width: 120, height: 12, radius: 6),
-                      SizedBox(height: 14),
-                      FuntaSkeletonBox(width: 140, height: 28, radius: 999),
-                    ],
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const double cardGap = 12;
+          const double rightPeek = 20;
+          final double maxWidth = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : MediaQuery.of(context).size.width;
+          final double cardWidth =
+              (maxWidth - horizontalPadding - cardGap - rightPeek)
+                  .clamp(220.0, 440.0);
+
+          return SizedBox(
+            height: 192,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              itemCount: 2,
+              separatorBuilder: (_, __) => const SizedBox(width: cardGap),
+              itemBuilder: (_, __) => Container(
+                width: cardWidth,
+                height: 192,
+                decoration: BoxDecoration(
+                  color: FuntaColors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: FuntaColors.surfaceContainer),
                 ),
-              ],
+                padding: const EdgeInsets.all(14),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        FuntaSkeletonBox(width: 92, height: 24, radius: 999),
+                        FuntaSkeletonBox(width: 96, height: 24, radius: 999),
+                      ],
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FuntaSkeletonBox(
+                                width: 156,
+                                height: 18,
+                                radius: 6,
+                              ),
+                              SizedBox(height: 6),
+                              FuntaSkeletonBox(
+                                width: 196,
+                                height: 12,
+                                radius: 6,
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: 10),
+                        FuntaSkeletonBox(width: 68, height: 32, radius: 999),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

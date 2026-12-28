@@ -178,8 +178,7 @@ class ActiveInProgressTrip {
 
   bool get isMultiDay => multiDay != null;
 
-  String get title =>
-      isMultiDay ? multiDay!.tripName : singleDay!.tripName;
+  String get title => isMultiDay ? multiDay!.tripName : singleDay!.tripName;
 
   String get typeLabel =>
       isMultiDay ? multiDay!.typeLabel : singleDay!.typeLabel;
@@ -194,6 +193,42 @@ class ActiveInProgressTrip {
       isMultiDay ? multiDay!.progressRatio : singleDay!.progressRatio;
 }
 
+class SavedTripSnapshot {
+  final String id;
+  final String tripName;
+  final String destination;
+  final String hotel;
+  final String transport;
+  final String departureTime;
+  final String returnTime;
+  final bool isMulti;
+  final int totalDays;
+  final bool isCustom;
+  final int stopsCount;
+  final String distanceLabel;
+  final String costLabel;
+  final String imageAsset;
+  final int savedAtMs;
+
+  const SavedTripSnapshot({
+    required this.id,
+    required this.tripName,
+    required this.destination,
+    required this.hotel,
+    required this.transport,
+    required this.departureTime,
+    required this.returnTime,
+    required this.isMulti,
+    required this.totalDays,
+    required this.isCustom,
+    required this.stopsCount,
+    required this.distanceLabel,
+    required this.costLabel,
+    required this.imageAsset,
+    required this.savedAtMs,
+  });
+}
+
 class ActiveTripProgressService extends ChangeNotifier {
   ActiveTripProgressService._();
 
@@ -202,9 +237,11 @@ class ActiveTripProgressService extends ChangeNotifier {
 
   MultiDayProgressSnapshot? _multiDay;
   SingleDayProgressSnapshot? _singleDay;
+  final List<SavedTripSnapshot> _savedTrips = [];
 
   MultiDayProgressSnapshot? get multiDaySnapshot => _multiDay;
   SingleDayProgressSnapshot? get singleDaySnapshot => _singleDay;
+  List<SavedTripSnapshot> get savedTrips => List.unmodifiable(_savedTrips);
 
   ActiveInProgressTrip? get latestInProgressTrip {
     final multiActive =
@@ -221,6 +258,20 @@ class ActiveTripProgressService extends ChangeNotifier {
       return ActiveInProgressTrip.single(singleActive);
     }
     return null;
+  }
+
+  void saveTrip(SavedTripSnapshot snapshot) {
+    _savedTrips.removeWhere((t) => t.id == snapshot.id);
+    _savedTrips.insert(0, snapshot);
+    notifyListeners();
+  }
+
+  void removeSavedTrip(String id) {
+    final before = _savedTrips.length;
+    _savedTrips.removeWhere((t) => t.id == id);
+    if (_savedTrips.length != before) {
+      notifyListeners();
+    }
   }
 
   void saveMultiDayProgress({

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'active_single_day_trip_screen.dart';
@@ -1360,6 +1361,42 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   }
 
   void _handleSaveOnly() {
+    final days = widget.isMulti ? _visibleDayCount : 1;
+    final stopsCount = widget.isMulti
+        ? List<int>.generate(
+            days,
+            (i) => _kMultiDayCurated[i % _kMultiDayCurated.length].stops.length,
+          ).fold<int>(0, (a, b) => a + b)
+        : _activeDayPlan.stops.length;
+    final totalCost = _calcGrandTotalCost();
+    final costLabel = totalCost >= 1000
+        ? 'Rp ${(totalCost / 1000).round()}K'
+        : _formatRupiah(totalCost);
+    final heroImg = widget.isMulti
+        ? 'assets/images/jakarta_waterfront_loop.jpg'
+        : (_activeDayPlan.stops.isNotEmpty
+            ? _activeDayPlan.stops.first.imageAsset
+            : 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg');
+
+    ActiveTripProgressService.instance.saveTrip(
+      SavedTripSnapshot(
+        id: 'picked-${widget.tripName.toLowerCase()}-${widget.isMulti ? days : 1}',
+        tripName: widget.tripName,
+        destination: widget.destination,
+        hotel: widget.hotel,
+        transport: widget.transport,
+        departureTime: widget.departureTime,
+        returnTime: widget.returnTime,
+        isMulti: widget.isMulti,
+        totalDays: days,
+        isCustom: false,
+        stopsCount: stopsCount,
+        distanceLabel: widget.isMulti ? '42.5 km' : _activeDayPlan.distance,
+        costLabel: costLabel,
+        imageAsset: heroImg,
+        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
     setState(() => _isSaved = true);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
