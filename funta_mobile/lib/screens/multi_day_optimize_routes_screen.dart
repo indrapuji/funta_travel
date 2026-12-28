@@ -198,10 +198,46 @@ class _MultiDayOptimizeRoutesScreenState
   late List<String?> _dayWarnings;
   bool _allOptimizedPressed = false;
   bool _isOptimizing = false;
+  int _selectedPreviewDayIndex = 0;
 
   String get _hotelShort {
     final part = widget.draft.hotel.split(',').first.trim();
     return part.isNotEmpty ? part : 'Thamrin Skyline Hotel';
+  }
+
+  String get _cityShort {
+    final part = widget.draft.city.split(',').first.trim();
+    return part.isNotEmpty ? part : 'Jakarta';
+  }
+
+  ({Offset hotel, List<Offset> stops}) _projectDayPoints(ActiveTripDayPlan dp) {
+    final city = _cityShort;
+    final originCoord = SmartLoopService.resolveOriginCoords(
+      widget.draft.hotel,
+      city,
+    );
+    final hotelCanvas = SmartLoopService.projectCityCoordToCanvas(
+      lat: originCoord.lat,
+      lng: originCoord.lng,
+      city: city,
+    );
+    final stopPoints = dp.stops.map((s) {
+      final c = SmartLoopService.resolveStopCoords(
+        s.id,
+        area: s.area,
+        city: city,
+      );
+      final pt = SmartLoopService.projectCityCoordToCanvas(
+        lat: c.lat,
+        lng: c.lng,
+        city: city,
+      );
+      return Offset(pt.dx, pt.dy);
+    }).toList();
+    return (
+      hotel: Offset(hotelCanvas.dx, hotelCanvas.dy),
+      stops: stopPoints,
+    );
   }
 
   @override
@@ -286,10 +322,9 @@ class _MultiDayOptimizeRoutesScreenState
       }
       final distKm = (result['distance_km'] as num?)?.toDouble() ?? dp.distKm;
       final durationSec = (result['duration_seconds'] as num?)?.toInt();
-      final transitMin =
-          durationSec != null && durationSec > 0
-              ? (durationSec / 60).round()
-              : dp.transitMin;
+      final transitMin = durationSec != null && durationSec > 0
+          ? (durationSec / 60).round()
+          : dp.transitMin;
 
       String? note;
       final legs = result['legs'];
@@ -304,10 +339,11 @@ class _MultiDayOptimizeRoutesScreenState
       note ??= result['traffic_note'] as String?;
 
       final rawWarnings = result['opening_hour_warnings'];
-      final firstWarning =
-          (rawWarnings is List && rawWarnings.isNotEmpty && rawWarnings.first is String)
-              ? rawWarnings.first as String
-              : null;
+      final firstWarning = (rawWarnings is List &&
+              rawWarnings.isNotEmpty &&
+              rawWarnings.first is String)
+          ? rawWarnings.first as String
+          : null;
 
       setState(() {
         _dayPlans[idx] = ActiveTripDayPlan(
@@ -542,6 +578,12 @@ class _MultiDayOptimizeRoutesScreenState
   }
 
   Widget _buildHeroOptimizationCard(String buttonLabel) {
+    final safeIdx = _dayPlans.isEmpty
+        ? 0
+        : _selectedPreviewDayIndex.clamp(0, _dayPlans.length - 1);
+    final activeDay = _dayPlans.isNotEmpty ? _dayPlans[safeIdx] : null;
+    final projected = activeDay != null ? _projectDayPoints(activeDay) : null;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -569,14 +611,63 @@ class _MultiDayOptimizeRoutesScreenState
             ),
             child: Column(
               children: [
+                if (_dayPlans.length > 1) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (int i = 0; i < _dayPlans.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 6),
+                          InkWell(
+                            onTap: () =>
+                                setState(() => _selectedPreviewDayIndex = i),
+                            borderRadius: BorderRadius.circular(999),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: i == safeIdx
+                                    ? FuntaColors.primary
+                                    : FuntaColors.surfaceContainerLowest,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: i == safeIdx
+                                      ? FuntaColors.primary
+                                      : FuntaColors.outlineVariant
+                                          .withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                'Day ${_dayPlans[i].day}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: i == safeIdx
+                                      ? FuntaColors.onPrimary
+                                      : FuntaColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 SizedBox(
-                  height: 112,
+                  height: 118,
                   width: double.infinity,
                   child: AnimatedBuilder(
                     animation: _dashController,
                     builder: (_, __) => CustomPaint(
                       painter: _CircularRouteDiagramPainter(
                         progress: _dashController.value,
+                        hotelPoint: projected?.hotel,
+                        stopPoints: projected?.stops ?? const [],
                       ),
                     ),
                   ),
@@ -588,7 +679,7 @@ class _MultiDayOptimizeRoutesScreenState
                     children: [
                       Expanded(
                         child: Text(
-                          'Start: $_hotelShort',
+                          'Start: $_hotelShort · $_cityShort',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -599,9 +690,11 @@ class _MultiDayOptimizeRoutesScreenState
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Zero Backtracking',
-                        style: TextStyle(
+                      Text(
+                        activeDay != null
+                            ? 'Day ${activeDay.day} · ${activeDay.stops.length} stop${activeDay.stops.length == 1 ? '' : 's'}'
+                            : 'Zero Backtracking',
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: FuntaColors.primary,
@@ -647,6 +740,8 @@ class _MultiDayOptimizeRoutesScreenState
   Widget _buildDayOptimizeCard(int idx) {
     final dp = _dayPlans[idx];
     final isOpt = _optimizedDays[idx];
+    final projected = _projectDayPoints(dp);
+    final isPreviewSelected = _selectedPreviewDayIndex == idx;
     final visitMin =
         dp.stops.fold<int>(0, (sum, stop) => sum + stop.durationMin);
     final returnTime = _computeReturnTime(
@@ -662,8 +757,9 @@ class _MultiDayOptimizeRoutesScreenState
         color: FuntaColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isOpt
-              ? FuntaColors.primary.withValues(alpha: 0.35)
+          color: isOpt || isPreviewSelected
+              ? FuntaColors.primary
+                  .withValues(alpha: isPreviewSelected ? 0.5 : 0.35)
               : FuntaColors.outlineVariant.withValues(alpha: 0.2),
         ),
         boxShadow: [
@@ -773,7 +869,34 @@ class _MultiDayOptimizeRoutesScreenState
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: () => setState(() => _selectedPreviewDayIndex = idx),
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              height: 62,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: FuntaColors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isPreviewSelected
+                      ? FuntaColors.primary.withValues(alpha: 0.35)
+                      : FuntaColors.outlineVariant.withValues(alpha: 0.16),
+                ),
+              ),
+              child: CustomPaint(
+                painter: _CircularRouteDiagramPainter(
+                  progress: 0,
+                  animate: false,
+                  compact: true,
+                  hotelPoint: projected.hotel,
+                  stopPoints: projected.stops,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -893,93 +1016,177 @@ class _MultiDayOptimizeRoutesScreenState
 
 class _CircularRouteDiagramPainter extends CustomPainter {
   final double progress;
+  final Offset? hotelPoint;
+  final List<Offset> stopPoints;
+  final bool animate;
+  final bool compact;
 
-  const _CircularRouteDiagramPainter({required this.progress});
+  const _CircularRouteDiagramPainter({
+    required this.progress,
+    this.hotelPoint,
+    this.stopPoints = const [],
+    this.animate = true,
+    this.compact = false,
+  });
+
+  List<Offset> _normalizePoints(Size size) {
+    final raw = <Offset>[
+      hotelPoint ?? const Offset(190, 250),
+      ...stopPoints,
+    ];
+    if (raw.length == 1) {
+      return [Offset(size.width / 2, size.height / 2)];
+    }
+
+    var minX = raw.first.dx;
+    var maxX = raw.first.dx;
+    var minY = raw.first.dy;
+    var maxY = raw.first.dy;
+    for (final p in raw.skip(1)) {
+      if (p.dx < minX) minX = p.dx;
+      if (p.dx > maxX) maxX = p.dx;
+      if (p.dy < minY) minY = p.dy;
+      if (p.dy > maxY) maxY = p.dy;
+    }
+
+    final spanX = (maxX - minX) < 12.0 ? 12.0 : (maxX - minX);
+    final spanY = (maxY - minY) < 12.0 ? 12.0 : (maxY - minY);
+
+    final padX = compact ? 18.0 : 28.0;
+    final padY = compact ? 12.0 : 20.0;
+    final usableW = (size.width - padX * 2).clamp(24.0, size.width);
+    final usableH = (size.height - padY * 2).clamp(18.0, size.height);
+
+    final scaleX = usableW / spanX;
+    final scaleY = usableH / spanY;
+    final scale = scaleX < scaleY ? scaleX : scaleY;
+
+    final drawW = (maxX - minX) * scale;
+    final drawH = (maxY - minY) * scale;
+    final offsetX = (size.width - drawW) / 2.0;
+    final offsetY = (size.height - drawH) / 2.0;
+
+    return raw
+        .map(
+          (p) => Offset(
+            offsetX + (p.dx - minX) * scale,
+            offsetY + (p.dy - minY) * scale,
+          ),
+        )
+        .toList();
+  }
+
+  Path _buildSmoothLoopPath(List<Offset> points) {
+    final path = Path();
+    if (points.isEmpty) return path;
+    path.moveTo(points.first.dx, points.first.dy);
+    if (points.length == 2) {
+      final a = points[0];
+      final b = points[1];
+      final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+      final lift = compact ? 12.0 : 22.0;
+      path.quadraticBezierTo(mid.dx, mid.dy - lift, b.dx, b.dy);
+      path.quadraticBezierTo(mid.dx, mid.dy + lift, a.dx, a.dy);
+      path.close();
+      return path;
+    }
+
+    for (int i = 0; i < points.length; i++) {
+      final curr = points[i];
+      final next = points[(i + 1) % points.length];
+      final mid = Offset((curr.dx + next.dx) / 2, (curr.dy + next.dy) / 2);
+      final dx = next.dx - curr.dx;
+      final dy = next.dy - curr.dy;
+      final curveBias = compact ? 0.08 : 0.12;
+      final ctrl = Offset(mid.dx - dy * curveBias, mid.dy + dx * curveBias);
+      path.quadraticBezierTo(ctrl.dx, ctrl.dy, next.dx, next.dy);
+    }
+    path.close();
+    return path;
+  }
+
+  void _drawSubtleGrid(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = FuntaColors.outlineVariant.withValues(alpha: 0.12)
+      ..strokeWidth = 1.0;
+    final rows = compact ? 2 : 3;
+    final cols = compact ? 4 : 6;
+    for (int r = 1; r <= rows; r++) {
+      final y = size.height * r / (rows + 1);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+    for (int c = 1; c <= cols; c++) {
+      final x = size.width * c / (cols + 1);
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sx = size.width / 320.0;
-    final sy = size.height / 120.0;
-    final scale = sx < sy ? sx : sy;
-    final dx = (size.width - 320.0 * scale) / 2.0;
-    final dy = (size.height - 120.0 * scale) / 2.0;
+    if (size.width <= 0 || size.height <= 0) return;
 
-    canvas.save();
-    canvas.translate(dx, dy);
-    canvas.scale(scale, scale);
+    _drawSubtleGrid(canvas, size);
+    final points = _normalizePoints(size);
 
-    final path = Path()
-      ..moveTo(54, 62)
-      ..cubicTo(85, 18, 165, 18, 210, 38)
-      ..cubicTo(258, 56, 262, 96, 178, 96)
-      ..cubicTo(110, 96, 78, 88, 54, 62)
-      ..close();
+    final path = _buildSmoothLoopPath(points);
+    final strokeW = compact ? 2.2 : 3.0;
 
     final basePaint = Paint()
       ..color = FuntaColors.primaryFixedDim
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0;
+      ..strokeWidth = strokeW
+      ..strokeJoin = StrokeJoin.round;
     canvas.drawPath(path, basePaint);
 
-    final dashPaint = Paint()
-      ..color = FuntaColors.primary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
-      ..strokeCap = StrokeCap.round;
+    if (points.length >= 2) {
+      final dashPaint = Paint()
+        ..color = FuntaColors.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW
+        ..strokeCap = StrokeCap.round;
 
-    const double dashLength = 6.0;
-    const double gapLength = 6.0;
-    const double period = dashLength + gapLength;
-    final double offset = progress * 48.0;
+      final double dashLength = compact ? 4.5 : 6.0;
+      final double gapLength = compact ? 4.5 : 6.0;
+      final double period = dashLength + gapLength;
+      final double offset = animate ? progress * 48.0 : 0.0;
 
-    for (final PathMetric metric in path.computeMetrics()) {
-      double distance = -(offset % period);
-      while (distance < metric.length) {
-        final double start = distance < 0 ? 0 : distance;
-        final double end =
-            (distance + dashLength).clamp(0.0, metric.length).toDouble();
-        if (end > start) {
-          canvas.drawPath(metric.extractPath(start, end), dashPaint);
+      for (final PathMetric metric in path.computeMetrics()) {
+        double distance = -(offset % period);
+        while (distance < metric.length) {
+          final double start = distance < 0 ? 0 : distance;
+          final double end =
+              (distance + dashLength).clamp(0.0, metric.length).toDouble();
+          if (end > start) {
+            canvas.drawPath(metric.extractPath(start, end), dashPaint);
+          }
+          distance += period;
         }
-        distance += period;
       }
     }
 
-    _drawNode(canvas, const Offset(54, 62), 12, FuntaColors.primary, 'H', 11);
-    _drawNode(
-      canvas,
-      const Offset(122, 26),
-      8,
-      FuntaColors.primaryContainer,
-      '1',
-      9,
-    );
-    _drawNode(
-      canvas,
-      const Offset(212, 39),
-      8,
-      FuntaColors.primaryContainer,
-      '2',
-      9,
-    );
-    _drawNode(
-      canvas,
-      const Offset(238, 84),
-      8,
-      FuntaColors.primaryContainer,
-      '3',
-      9,
-    );
-    _drawNode(
-      canvas,
-      const Offset(144, 95),
-      8,
-      FuntaColors.primaryContainer,
-      '4',
-      9,
-    );
+    final hotelRadius = compact ? 8.5 : 11.5;
+    final hotelFont = compact ? 8.5 : 10.5;
+    final stopRadius = compact ? 6.5 : 8.5;
+    final stopFont = compact ? 7.5 : 9.0;
 
-    canvas.restore();
+    for (int i = 1; i < points.length; i++) {
+      _drawNode(
+        canvas,
+        points[i],
+        stopRadius,
+        FuntaColors.primaryContainer,
+        '$i',
+        stopFont,
+      );
+    }
+    _drawNode(
+      canvas,
+      points.first,
+      hotelRadius,
+      FuntaColors.primary,
+      'H',
+      hotelFont,
+    );
   }
 
   void _drawNode(
@@ -990,6 +1197,11 @@ class _CircularRouteDiagramPainter extends CustomPainter {
     String label,
     double fontSize,
   ) {
+    canvas.drawCircle(
+      center,
+      radius + (compact ? 1.2 : 1.6),
+      Paint()..color = FuntaColors.surfaceContainerLowest,
+    );
     canvas.drawCircle(center, radius, Paint()..color = color);
     final textPainter = TextPainter(
       text: TextSpan(
@@ -1011,7 +1223,19 @@ class _CircularRouteDiagramPainter extends CustomPainter {
     );
   }
 
+  bool _pointsEqual(List<Offset> a, List<Offset> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   @override
   bool shouldRepaint(covariant _CircularRouteDiagramPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress ||
+      oldDelegate.animate != animate ||
+      oldDelegate.compact != compact ||
+      oldDelegate.hotelPoint != hotelPoint ||
+      !_pointsEqual(oldDelegate.stopPoints, stopPoints);
 }
