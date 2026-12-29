@@ -134,7 +134,8 @@ String resolveMultiDayStopFee(String id, {bool isCustomTrip = false}) {
   if (isCustomTrip && kMultiDayCustomStopFees.containsKey(id)) {
     return kMultiDayCustomStopFees[id]!;
   }
-  return kMultiDayStopFees[id] ?? SmartLoopService.formattedTicketFeeForStop(id);
+  return kMultiDayStopFees[id] ??
+      SmartLoopService.formattedTicketFeeForStop(id);
 }
 
 /// Canonical per-stop Driving parking fee (IDR) shared across Multi-Day
@@ -878,8 +879,7 @@ const List<ActiveTripDayPlan> kMultiDayCuratedFallbackPlans = [
         area: 'Pasar Baru · Central',
         durationMin: 45,
         hours: '06:00–18:00',
-        imageAsset:
-            'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+        imageAsset: 'assets/images/dest_gereja_katedral_jakarta.jpg',
         mapCoord: Offset(228, 178),
       ),
       ActiveTripStop(
@@ -914,8 +914,7 @@ const List<ActiveTripDayPlan> kMultiDayCuratedFallbackPlans = [
         area: 'West Jakarta',
         durationMin: 90,
         hours: '09:00–21:00',
-        imageAsset:
-            'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+        imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
         mapCoord: Offset(164, 138),
       ),
       ActiveTripStop(
@@ -924,7 +923,7 @@ const List<ActiveTripDayPlan> kMultiDayCuratedFallbackPlans = [
         area: 'West Jakarta',
         durationMin: 90,
         hours: '10:00–18:00',
-        imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+        imageAsset: 'assets/images/dest_museum_macan_jakarta.jpg',
         mapCoord: Offset(82, 218),
       ),
       ActiveTripStop(
@@ -968,8 +967,7 @@ const List<ActiveTripDayPlan> kMultiDayCuratedFallbackPlans = [
         area: 'Senayan · South',
         durationMin: 90,
         hours: '06:00–22:00',
-        imageAsset:
-            'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+        imageAsset: 'assets/images/dest_hutan_kota_plataran_jakarta.jpg',
         mapCoord: Offset(145, 312),
       ),
       ActiveTripStop(
@@ -978,8 +976,7 @@ const List<ActiveTripDayPlan> kMultiDayCuratedFallbackPlans = [
         area: 'North Coast',
         durationMin: 90,
         hours: '10:00–22:00',
-        imageAsset:
-            'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+        imageAsset: 'assets/images/dest_cove_batavia_pik_jakarta.jpg',
         mapCoord: Offset(75, 74),
       ),
     ],

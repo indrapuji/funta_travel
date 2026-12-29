@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import '../data/festival_details_data.dart';
 import '../data/festivals_data.dart';
 import '../repositories/destination_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/destination_map_preview.dart';
 import 'explore_destinations_screen.dart';
+import 'picked_for_you_screen.dart';
 
 class FestivalDetailsScreen extends StatefulWidget {
   final FuntaFestivalItem festival;
@@ -118,6 +120,27 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
           singleDestination: target,
           onBack: () => Navigator.of(context).pop(),
           onBackHome: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+
+  void _planFestivalRoute() {
+    final city = widget.festival.city.trim().isNotEmpty
+        ? widget.festival.city.trim()
+        : 'Jakarta';
+    final hotel = SmartLoopService.defaultStayForCity(city);
+    final destId = widget.festival.destinationId.trim();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PickedForYouScreen(
+          isMulti: false,
+          totalDays: 1,
+          tripName: widget.festival.title,
+          destination: '$city, Indonesia',
+          hotel: hotel,
+          transport: 'Public Transportation',
+          initialStopIds: destId.isNotEmpty ? [destId] : null,
         ),
       ),
     );
@@ -795,9 +818,7 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
           ),
           const SizedBox(width: 14),
           InkWell(
-            onTap: () => _showToast(
-              'Route planning for ${widget.festival.title} is coming soon.',
-            ),
+            onTap: _planFestivalRoute,
             borderRadius: BorderRadius.circular(16),
             child: Container(
               height: 44,

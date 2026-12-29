@@ -30,7 +30,6 @@ const Map<String, String> kScreenFileByType = <String, String>{
       'lib/screens/multi_day_optimize_routes_screen.dart',
   'MultiDayOrganizeDaysScreen':
       'lib/screens/multi_day_organize_days_screen.dart',
-  'MultiStopSmartRouteScreen': 'lib/screens/multi_stop_smart_route_screen.dart',
   'MyTripsScreen': 'lib/screens/my_trips_screen.dart',
   'MyTripsSection': 'lib/screens/my_trips_section.dart',
   'NotificationsScreen': 'lib/screens/notifications_screen.dart',
@@ -52,7 +51,6 @@ const Map<String, String> kScreenFileByType = <String, String>{
   'SingleDayRouteMapScreen': 'lib/screens/single_day_route_map_screen.dart',
   'SingleDayTripCompletedScreen':
       'lib/screens/single_day_trip_completed_screen.dart',
-  'SmartRoutePreviewScreen': 'lib/screens/smart_route_preview_screen.dart',
   'SplashScreen': 'lib/screens/splash_screen.dart',
   'TravelPreferencesScreen': 'lib/screens/travel_preferences_screen.dart',
   'TripCompletedScreen': 'lib/screens/trip_completed_screen.dart',

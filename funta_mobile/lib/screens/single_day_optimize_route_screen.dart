@@ -108,7 +108,9 @@ class _TransportOptimizeConfig {
             ? 'Valet & basement parking at all $stopCount stops • Avoids Sudirman–Thamrin odd-even windows • Est. Rp ${parkEst}k parking'
             : 'Parking spots mapped at all $stopCount stops • Avoids peak $cityShort congestion corridors • Est. Rp ${parkEst}k parking';
       case _OptimizeTransportMode.transit:
-        final fare = isJakarta ? (stopCount * 3.5).round().clamp(7, 999) : (stopCount * 5);
+        final fare = isJakarta
+            ? (stopCount * 3.5).round().clamp(7, 999)
+            : (stopCount * 5);
         return isJakarta
             ? 'Direct Bundaran HI MRT & Koridor 1 busway links • Est. Rp ${fare}k transit fare • Zero parking hassle'
             : 'Connected $cityShort transit & shuttle corridors across $stopCount stops • Est. Rp ${fare}k fare • Zero parking hassle';
@@ -245,7 +247,11 @@ class _SingleDayOptimizeRouteScreenState
 
   String get _hotelShort {
     final part = widget.draft.hotel.split(',').first.trim();
-    return part.isNotEmpty ? part : 'Thamrin Skyline Hotel';
+    if (part.isNotEmpty) return part;
+    return SmartLoopService.defaultStayForCity(_cityShort)
+        .split(',')
+        .first
+        .trim();
   }
 
   String get _cityShort {
@@ -271,7 +277,9 @@ class _SingleDayOptimizeRouteScreenState
     super.initState();
     _stops = widget.selectedStops.isNotEmpty
         ? List<SingleDayDestinationItem>.from(widget.selectedStops)
-        : kSingleDayJakartaCatalog.take(4).toList();
+        : SmartLoopService.isJakartaContext(city: widget.draft.city)
+            ? kSingleDayJakartaCatalog.take(4).toList()
+            : const <SingleDayDestinationItem>[];
     _runSmartLoopOptimization(fromButton: false);
   }
 
@@ -285,8 +293,7 @@ class _SingleDayOptimizeRouteScreenState
       _apiTransitMin ??
       (_modeCfg.baseTravelMin + _stopCount * _modeCfg.travelPerStopMin);
 
-  int get _visitMin =>
-      _stops.fold<int>(0, (sum, s) => sum + s.durationMin);
+  int get _visitMin => _stops.fold<int>(0, (sum, s) => sum + s.durationMin);
 
   String get _departureTimeString {
     final hh = widget.draft.departureTime.hour.toString().padLeft(2, '0');
@@ -299,7 +306,8 @@ class _SingleDayOptimizeRouteScreenState
       return _apiReturnTime!;
     }
     final city = _cityShort;
-    final origin = SmartLoopService.resolveOriginCoords(widget.draft.hotel, city);
+    final origin =
+        SmartLoopService.resolveOriginCoords(widget.draft.hotel, city);
     final startMins = widget.draft.departureTime.hour * 60 +
         widget.draft.departureTime.minute;
     final sched = SmartLoopService.buildOpeningAwareSchedule(
@@ -971,7 +979,8 @@ class _SingleDayOptimizeRouteScreenState
                           color: FuntaColors.onSurfaceVariant,
                         ),
                       ),
-                      if (_firstTransitHint != null || _trafficNote != null) ...[
+                      if (_firstTransitHint != null ||
+                          _trafficNote != null) ...[
                         const SizedBox(height: 6),
                         Text(
                           _firstTransitHint ?? _trafficNote!,
@@ -1089,6 +1098,7 @@ class _SingleDayOptimizeRouteScreenState
       ),
     );
   }
+
   Widget _buildOsmLoopMap() {
     final city = _cityShort;
     final hotelCoord =

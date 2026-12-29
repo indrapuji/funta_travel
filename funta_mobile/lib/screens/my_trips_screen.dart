@@ -2,10 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/user_trip_models.dart';
 import '../network/mock_rest_server.dart';
 import '../repositories/auth_trip_repository.dart';
-import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
-import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_skeleton.dart';
 import '../widgets/home_bottom_nav.dart';
@@ -14,11 +12,10 @@ import 'active_single_day_trip_screen.dart';
 import 'explore_destinations_screen.dart';
 import 'login_screen.dart';
 import 'multi_day_create_trip_screen.dart';
-import 'multi_day_itinerary_result_screen.dart';
 import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
-import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
+import 'multi_day_itinerary_result_screen.dart';
 import 'single_day_itinerary_result_screen.dart';
 
 class MyTripsScreen extends StatefulWidget {
@@ -273,7 +270,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   List<_SavedCircularFlowData> _savedCircularFlows = const [];
   final Set<String> _savedRouteIds = <String>{};
   bool _isLoading = false;
-  bool _isOpeningPreset = false;
   String? _errorMessage;
 
   AuthTripRepository get _repository =>
@@ -504,6 +500,21 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       final isCustom = multi.isCustomTrip;
       final stopsCount =
           multi.totalStops > 0 ? multi.totalStops : (isCustom ? 12 : 8);
+      final totalDistKm =
+          multi.dayPlans.fold<double>(0.0, (sum, p) => sum + p.distKm);
+      final distanceValue = totalDistKm > 0
+          ? '${totalDistKm.toStringAsFixed(1)} km'
+          : (isCustom ? '71.6 km' : '42.5 km');
+      String multiImg = '';
+      for (final p in multi.dayPlans) {
+        if (p.stops.isNotEmpty && p.stops.first.imageAsset.trim().isNotEmpty) {
+          multiImg = p.stops.first.imageAsset.trim();
+          break;
+        }
+      }
+      if (multiImg.isEmpty) {
+        multiImg = _coverAssetForCity(multi.hotel);
+      }
       list.add(
         _CompletedSnapshotRecord(
           id: 'completed-multi',
@@ -511,13 +522,11 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           hotel: multi.hotel,
           typeLabel: '${multi.dayCount}-Day Loop',
           stopsValue: '$stopsCount Stops',
-          distanceValue: isCustom ? '71.6 km' : '42.5 km',
+          distanceValue: distanceValue,
           dateLabel: multi.savedAtMs > 0
               ? _formatShortDate(multi.savedAtMs)
               : 'Recently Completed',
-          imageAsset: isCustom
-              ? 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg'
-              : 'assets/images/jakarta_adventure_trip.jpg',
+          imageAsset: multiImg,
           isCustom: isCustom,
           isMulti: true,
           totalDays: multi.dayCount > 0 ? multi.dayCount : 3,
@@ -533,6 +542,10 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       final dist = single.distLabel.trim().isNotEmpty
           ? single.distLabel.trim()
           : (isCustom ? '14.2 km' : '14.8 km');
+      final singleImg = (single.stops.isNotEmpty &&
+              single.stops.first.imageAsset.trim().isNotEmpty)
+          ? single.stops.first.imageAsset.trim()
+          : _coverAssetForCity(single.hotel);
       list.add(
         _CompletedSnapshotRecord(
           id: 'completed-single',
@@ -544,9 +557,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           dateLabel: single.savedAtMs > 0
               ? _formatShortDate(single.savedAtMs)
               : 'Recently Completed',
-          imageAsset: isCustom
-              ? 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg'
-              : 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+          imageAsset: singleImg,
           isCustom: isCustom,
           isMulti: false,
           totalDays: 1,
@@ -689,7 +700,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     );
   }
 
-  Future<void> _openPresetOrDynamicRoute({
+  void _openPresetOrDynamicRoute({
     required bool isMulti,
     required int totalDays,
     required String tripName,
@@ -699,206 +710,18 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     List<String> stopIds = const [],
     String departureTime = '08:00',
     String? returnTime,
-  }) async {
-    final isJakarta = SmartLoopService.isJakartaContext(city: destination);
-    final usesCuratedJakartaScreen =
-        isJakarta && stopIds.every((id) => !id.startsWith('dest_'));
-
-    if (usesCuratedJakartaScreen) {
-      _openRoutePreview(
-        isMulti: isMulti,
-        totalDays: totalDays,
-        tripName: tripName,
-        hotel: hotel,
-        destination: destination,
-        transport: transport,
-        departureTime: departureTime,
-        returnTime: returnTime,
-      );
-      return;
-    }
-
-    if (_isOpeningPreset) return;
-    setState(() => _isOpeningPreset = true);
-    try {
-      final cityShort = destination.split(',').first.trim();
-      final resp = await DestinationRepository.instance.fetchDestinations(
-        city: cityShort,
-        limit: 50,
-      );
-      if (!mounted) return;
-
-      final byId = {for (final d in resp.destinations) d.id: d};
-      final chosenModels = [
-        for (final id in stopIds)
-          if (byId.containsKey(id)) byId[id]!,
-      ];
-      if (chosenModels.isEmpty) {
-        chosenModels.addAll(resp.destinations.take(isMulti ? 6 : 4));
-      }
-
-      if (chosenModels.isEmpty) {
-        _openRoutePreview(
-          isMulti: isMulti,
-          totalDays: totalDays,
-          tripName: tripName,
-          hotel: hotel,
-          destination: destination,
-          transport: transport,
-          departureTime: departureTime,
-          returnTime: returnTime,
-        );
-        return;
-      }
-
-      final origin = SmartLoopService.resolveOriginCoords(hotel, cityShort);
-      final travelMode = SmartLoopService.normalizeTravelMode(transport);
-      final depMin =
-          SmartLoopService.parseTimeMinutes(departureTime) ?? (8 * 60);
-      final now = DateTime.now();
-      final startDate = DateTime(now.year, now.month, now.day).add(
-        const Duration(days: 1),
-      );
-
-      if (isMulti) {
-        final stops = chosenModels.map((m) {
-          final canvasPt = SmartLoopService.projectCityCoordToCanvas(
-            lat: m.latitude,
-            lng: m.longitude,
-            city: cityShort,
-          );
-          return ActiveTripStop(
-            id: m.id,
-            name: m.name,
-            area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-            durationMin: m.estimatedVisitMins,
-            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-            imageAsset: m.imageUrl,
-            mapCoord: Offset(canvasPt.dx, canvasPt.dy),
-          );
-        }).toList();
-
-        final catById = {for (final m in chosenModels) m.id: m.category};
-        final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
-          stops: stops,
-          dayCount: totalDays.clamp(1, 5),
-          origin: origin,
-          travelMode: travelMode,
-          idOf: (s) => s.id,
-          nameOf: (s) => s.name,
-          categoryOf: (s) => catById[s.id] ?? '',
-          areaOf: (s) => s.area,
-          hoursOf: (s) => s.hours,
-          durationOf: (s) => s.durationMin,
-          departureMin: depMin,
-          city: cityShort,
-          startWeekday: startDate.weekday,
-        );
-
-        final dayPlans = clusters
-            .map(
-              (c) => ActiveTripDayPlan(
-                day: c.day,
-                theme: c.theme,
-                distKm: c.distKm,
-                transitMin: c.transitMin,
-                stops: c.stops,
-              ),
-            )
-            .toList();
-
-        final draft = MultiDayTripDraft(
-          tripName: tripName,
-          city: destination,
-          hotel: hotel,
-          checkin: startDate,
-          checkout: startDate.add(Duration(days: totalDays.clamp(1, 7))),
-          days: dayPlans.length,
-          transport: transport,
-          pace: 'Balanced',
-          departureTime: departureTime,
-        );
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => MultiDayItineraryResultScreen(
-              draft: draft,
-              dayPlans: dayPlans,
-            ),
-          ),
-        );
-      } else {
-        final rawStops = chosenModels.map((m) {
-          return SingleDayDestinationItem(
-            id: m.id,
-            name: m.name,
-            address:
-                m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-            rating: m.rating,
-            durationMin: m.estimatedVisitMins,
-            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-            fee: m.formattedTicketPrice,
-            cat: m.category,
-            area: m.district.isNotEmpty ? m.district : m.city,
-            img: m.imageUrl,
-            desc: m.description,
-          );
-        }).toList();
-
-        final coords = rawStops
-            .map(
-              (s) => SmartLoopService.resolveStopCoords(
-                s.id,
-                area: s.area,
-                city: cityShort,
-              ),
-            )
-            .toList();
-        final order = SmartLoopService.optimizeLoopIndices(
-          origin: origin,
-          coords: coords,
-          hoursList: rawStops.map((s) => s.hours).toList(),
-          departureMin: depMin,
-          travelMode: travelMode,
-          durationsMin: rawStops.map((s) => s.durationMin).toList(),
-          stopIds: rawStops.map((s) => s.id).toList(),
-          names: rawStops.map((s) => s.name).toList(),
-          categories: rawStops.map((s) => s.cat).toList(),
-          tripWeekday: startDate.weekday,
-        );
-        final orderedStops = [for (final idx in order) rawStops[idx]];
-
-        final draft = SingleDayTripDraft(
-          tripName: tripName,
-          city: destination,
-          hotel: hotel,
-          tripDate: startDate,
-          departureTime: _parseTimeOfDay(departureTime),
-          returnTime: _parseTimeOfDay(
-            returnTime ?? '20:30',
-            fallback: const TimeOfDay(hour: 20, minute: 30),
-          ),
-          transport: transport,
-          pace: 'Balanced',
-        );
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => SingleDayItineraryResultScreen(
-              draft: draft,
-              selectedStops: orderedStops,
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      _showToast('Unable to open route right now.');
-    } finally {
-      if (mounted) {
-        setState(() => _isOpeningPreset = false);
-      }
-    }
+  }) {
+    _openRoutePreview(
+      isMulti: isMulti,
+      totalDays: totalDays,
+      tripName: tripName,
+      hotel: hotel,
+      destination: destination,
+      transport: transport,
+      departureTime: departureTime,
+      returnTime: returnTime,
+      initialStopIds: stopIds.isNotEmpty ? stopIds : null,
+    );
   }
 
   void _openRoutePreview({
@@ -910,6 +733,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     String transport = 'Public Transportation',
     String departureTime = '08:00',
     String? returnTime,
+    List<String>? initialStopIds,
   }) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -922,6 +746,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           transport: transport,
           departureTime: departureTime,
           returnTime: returnTime ?? (isMulti ? '19:30' : '21:00'),
+          initialStopIds: initialStopIds,
         ),
       ),
     );
@@ -2257,11 +2082,16 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           _openSavedSnapshot(flow.savedSnapshot!);
           return;
         }
+        final fallbackCity =
+            (flow.destination ?? 'Jakarta, Indonesia').split(',').first.trim();
         _openPresetOrDynamicRoute(
           isMulti: flow.isMulti,
           totalDays: flow.totalDays,
           tripName: flow.title,
-          hotel: flow.hotelFull ?? '${flow.origin}, Jakarta',
+          hotel: flow.hotelFull ??
+              (fallbackCity.isNotEmpty
+                  ? '${flow.origin}, $fallbackCity'
+                  : flow.origin),
           destination: flow.destination ?? 'Jakarta, Indonesia',
           transport: flow.transport ?? 'Public Transportation',
           stopIds: flow.stopIds,

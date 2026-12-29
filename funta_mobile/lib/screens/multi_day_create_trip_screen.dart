@@ -87,9 +87,7 @@ class MultiDayCreateTripScreen extends StatefulWidget {
 }
 
 class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
-  static const String _defaultTripName = 'Jakarta Adventure';
   static const String _defaultCity = 'Jakarta, Indonesia';
-  static const String _defaultHotel = 'Thamrin Skyline Hotel, Jakarta';
   static const String _defaultTransport = 'Public Transportation';
   static const String _defaultPace = 'Balanced';
   static const String _defaultDepartureTime = '08:00';
@@ -109,20 +107,22 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
   void initState() {
     super.initState();
     final d = widget.initialDraft;
+    final initialCity =
+        (d != null && d.city.trim().isNotEmpty) ? d.city.trim() : _defaultCity;
+    final initialCityShort = initialCity.split(',').first.trim();
+    final safeInitialCityShort =
+        initialCityShort.isNotEmpty ? initialCityShort : 'Jakarta';
+
     _tripNameController = TextEditingController(
       text: (d != null && d.tripName.trim().isNotEmpty)
           ? d.tripName.trim()
-          : _defaultTripName,
+          : '$safeInitialCityShort Adventure',
     );
-    _cityController = TextEditingController(
-      text: (d != null && d.city.trim().isNotEmpty)
-          ? d.city.trim()
-          : _defaultCity,
-    );
+    _cityController = TextEditingController(text: initialCity);
     _hotelController = TextEditingController(
       text: (d != null && d.hotel.trim().isNotEmpty)
           ? d.hotel.trim()
-          : _defaultHotel,
+          : SmartLoopService.defaultStayForCity(safeInitialCityShort),
     );
 
     _checkin = d?.checkin ?? DateTime(2026, 5, 14);
@@ -225,7 +225,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
 
   String get _resolvedTripName {
     final val = _tripNameController.text.trim();
-    return val.isNotEmpty ? val : _defaultTripName;
+    return val.isNotEmpty ? val : '$_cityShort Adventure';
   }
 
   String get _resolvedCity {
@@ -235,11 +235,13 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
 
   String get _resolvedHotel {
     final val = _hotelController.text.trim();
-    return val.isNotEmpty ? val : _defaultHotel;
+    return val.isNotEmpty
+        ? val
+        : SmartLoopService.defaultStayForCity(_cityShort);
   }
 
-  String get _hotelShort =>
-      MultiDayFormatters.shortHotelName(_resolvedHotel, fallback: _resolvedHotel);
+  String get _hotelShort => MultiDayFormatters.shortHotelName(_resolvedHotel,
+      fallback: _resolvedHotel);
 
   String get _cityShort => MultiDayFormatters.shortCityName(_resolvedCity);
 
@@ -448,9 +450,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _cityShort.toLowerCase().contains('jakarta')
-                            ? 'Select Jakarta Stay'
-                            : 'Select $_cityShort Stay',
+                        'Select $_cityShort Stay',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -794,7 +794,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/images/hotel_thamrin_skyline_jakarta.jpg',
+            SmartLoopService.heroImageForCity(_cityShort),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => Container(
               color: FuntaColors.primary,
@@ -928,7 +928,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
           _buildStyledTextField(
             controller: _tripNameController,
             icon: Icons.luggage_rounded,
-            hintText: 'Jakarta Adventure',
+            hintText: '$_cityShort Adventure',
           ),
           const SizedBox(height: 16),
           _buildInputLabel('Destination City'),
@@ -989,7 +989,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
                 child: _buildStyledTextField(
                   controller: _hotelController,
                   icon: Icons.hotel_rounded,
-                  hintText: 'Thamrin Skyline Hotel, Jakarta',
+                  hintText: SmartLoopService.defaultStayForCity(_cityShort),
                   fontSize: 13,
                 ),
               ),
@@ -1341,8 +1341,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: active
-                      ? FuntaColors.onPrimaryFixedVariant
-                          .withValues(alpha: 0.8)
+                      ? FuntaColors.onPrimaryFixedVariant.withValues(alpha: 0.8)
                       : FuntaColors.onSurfaceVariant,
                 ),
               ),

@@ -91,7 +91,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     fee: 'Free',
     cat: 'Culture',
     area: 'Central Jakarta',
-    img: 'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+    img: 'assets/images/dest_gereja_katedral_jakarta.jpg',
     desc:
         'Neo-Gothic 1901 landmark directly across from Istiqlal Mosque, featuring twin spires, stained glass, and a heritage museum.',
   ),
@@ -133,7 +133,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     fee: 'Free Entry',
     cat: 'Food',
     area: 'North & West',
-    img: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+    img: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
     desc:
         'Jakarta’s vibrant historic Chinatown famous for Petak Sembilan street food, traditional herbal shops, and temples.',
   ),
@@ -147,7 +147,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     fee: 'Rp 70.000',
     cat: 'Culture',
     area: 'North & West',
-    img: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+    img: 'assets/images/dest_museum_macan_jakarta.jpg',
     desc:
         'Indonesia’s leading modern and contemporary art museum with rotating international exhibitions and infinity installations.',
   ),
@@ -203,7 +203,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     fee: 'Free',
     cat: 'Nature',
     area: 'South & East',
-    img: 'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+    img: 'assets/images/dest_hutan_kota_plataran_jakarta.jpg',
     desc:
         'Green urban park surrounding Gelora Bung Karno Stadium, ideal for sunset walks, coffee stops, and city skyline views.',
   ),
@@ -217,7 +217,7 @@ const List<SingleDayDestinationItem> kSingleDayJakartaCatalog = [
     fee: 'Free Entry',
     cat: 'Nightlife',
     area: 'South & East',
-    img: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+    img: 'assets/images/dest_cove_batavia_pik_jakarta.jpg',
     desc:
         'Open-air coastal promenade in North Jakarta lined with waterfront cafés, sunset decks, and dessert spots.',
   ),
@@ -341,7 +341,7 @@ class _SingleDayChooseDestinationsScreenState
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        if (_catalog.isEmpty) {
+        if (_catalog.isEmpty && _isJakarta) {
           _catalog =
               List<SingleDayDestinationItem>.from(kSingleDayJakartaCatalog);
           _selectedIds = List<String>.from(_kDefaultSelectedIds);
@@ -388,8 +388,8 @@ class _SingleDayChooseDestinationsScreenState
   }
 
   int get _windowMin {
-    final startMins =
-        widget.draft.departureTime.hour * 60 + widget.draft.departureTime.minute;
+    final startMins = widget.draft.departureTime.hour * 60 +
+        widget.draft.departureTime.minute;
     final returnMins =
         widget.draft.returnTime.hour * 60 + widget.draft.returnTime.minute;
     return math.max(180, returnMins - startMins);
@@ -697,8 +697,8 @@ class _SingleDayChooseDestinationsScreenState
                       color: FuntaColors.surface.withValues(alpha: 0.95),
                       border: Border(
                         bottom: BorderSide(
-                          color:
-                              FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                          color: FuntaColors.outlineVariant
+                              .withValues(alpha: 0.25),
                         ),
                       ),
                     ),
@@ -900,8 +900,8 @@ class _SingleDayChooseDestinationsScreenState
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: _kInverseOnSurface
-                                      .withValues(alpha: 0.75),
+                                  color: _kInverseOnSurface.withValues(
+                                      alpha: 0.75),
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -1013,9 +1013,8 @@ class _SingleDayChooseDestinationsScreenState
           final chip = chips[index];
           final active = _activeCat == chip.cat;
           return Material(
-            color: active
-                ? FuntaColors.primary
-                : FuntaColors.surfaceContainerLow,
+            color:
+                active ? FuntaColors.primary : FuntaColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: () => setState(() => _activeCat = chip.cat),
@@ -1269,8 +1268,7 @@ class _SingleDayChooseDestinationsScreenState
           ),
           const SizedBox(width: 10),
           Material(
-            color:
-                isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
+            color: isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: () => _toggleSelection(item.id),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/destination_coordinate_registry.dart';
 import '../services/smart_loop_service.dart';
 
 /// Maps Funta transport labels to Google Maps Directions URL `travelmode` values.
@@ -28,58 +29,15 @@ String googleMapsTravelMode(String transport) {
   return 'transit';
 }
 
-const Map<String, String> _kPlaceCoordsById = {
-  // Slug IDs & alternate IDs used in active trip / itinerary screens
-  'monas': '-6.175392,106.827153',
-  'monas-alt': '-6.176400,106.821600',
-  'istiqlal': '-6.170200,106.831400',
-  'istiqlal-alt': '-6.170600,106.835000',
-  'lapangan-banteng': '-6.170600,106.835000',
-  'cathedral': '-6.169100,106.833000',
-  'kota-tua': '-6.135200,106.813300',
-  'kota-tua-alt': '-6.143600,106.812400',
-  'glodok': '-6.143600,106.812400',
-  'glodok-alt': '-6.120500,106.808700',
-  'sunda-kelapa': '-6.120500,106.808700',
-  'museum-macan': '-6.191200,106.768600',
-  'ancol': '-6.125600,106.838800',
-  'ancol-alt': '-6.157300,106.854800',
-  'kemayoran': '-6.157300,106.854800',
-  'tmii': '-6.302400,106.895200',
-  'taman-mini': '-6.302400,106.895200',
-  'tmii-alt': '-6.312500,106.820200',
-  'ragunan': '-6.312500,106.820200',
-  'gbk-senayan': '-6.213400,106.803500',
-  'senayan-park': '-6.213400,106.803500',
-  'pik-cove': '-6.096800,106.741800',
-  'grand-indo': '-6.195000,106.819900',
-  'bundaran-hi': '-6.195000,106.819900',
-  'grand-indo-alt': '-6.213400,106.803500',
-  'scbd': '-6.224800,106.807600',
-  'scbd-alt': '-6.195000,106.819900',
-
-  // Full IDs from assets/mock/destinations_db.json
-  'dest_jkt_01': '-6.175392,106.827153',
-  'dest_jkt_02': '-6.135200,106.813300',
-  'dest_jkt_03': '-6.125600,106.838800',
-  'dest_jkt_04': '-6.302400,106.895200',
-  'dest_jkt_05': '-6.170200,106.831400',
-  'dest_jkt_06': '-6.125300,106.833500',
-  'dest_jkt_07': '-6.195000,106.819900',
-  'dest_jkt_08': '-6.312500,106.820200',
-  'dest_jkt_09': '-6.186900,106.824500',
-  'dest_jkt_10': '-6.077200,106.737600',
-  'dest_jkt_11': '-6.191200,106.768600',
-  'dest_jkt_12': '-6.176400,106.821600',
-  'dest_jkt_13': '-6.169100,106.833000',
-  'dest_jkt_14': '-6.189500,106.838900',
-  'dest_jkt_15': '-6.213400,106.803500',
-  'dest_jkt_16': '-6.238900,106.853200',
-  'dest_jkt_17': '-6.340800,106.826600',
-  'dest_jkt_18': '-6.244200,106.798600',
-  'dest_jkt_19': '-6.225900,106.799500',
-  'dest_jkt_20': '-5.746900,106.614700',
-};
+String? _lookupCoordQuery(String id) {
+  final fromRegistry = DestinationCoordinateRegistry.lookupQuery(id);
+  if (fromRegistry != null) return fromRegistry;
+  final fromLoop = SmartLoopService.exactCoordForId(id);
+  if (fromLoop != null) {
+    return '${fromLoop.lat.toStringAsFixed(6)},${fromLoop.lng.toStringAsFixed(6)}';
+  }
+  return null;
+}
 
 /// Resolves a stop or anchor into a precise GPS coordinate or place query for Google Maps.
 String resolveGoogleMapsPlaceQuery({
@@ -125,94 +83,72 @@ String resolveGoogleMapsPlaceQuery({
     return '$cleanName, $inferredCity, Indonesia';
   }
 
-  final byId = _kPlaceCoordsById[normId];
+  final byId = _lookupCoordQuery(normId);
   if (byId != null) return byId;
 
-  final smartCoord = SmartLoopService.exactCoordForId(normId);
-  if (smartCoord != null) {
-    return '${smartCoord.lat.toStringAsFixed(6)},${smartCoord.lng.toStringAsFixed(6)}';
-  }
-
+  String? matchedSlug;
   if (lowerName.contains('monas') || lowerName.contains('monumen nasional')) {
-    return _kPlaceCoordsById['monas']!;
-  }
-  if (lowerName.contains('national museum') ||
+    matchedSlug = 'monas';
+  } else if (lowerName.contains('national museum') ||
       lowerName.contains('museum nasional')) {
-    return _kPlaceCoordsById['monas-alt']!;
-  }
-  if (lowerName.contains('istiqlal')) {
-    return _kPlaceCoordsById['istiqlal']!;
-  }
-  if (lowerName.contains('cathedral') || lowerName.contains('katedral')) {
-    return _kPlaceCoordsById['cathedral']!;
-  }
-  if (lowerName.contains('lapangan banteng')) {
-    return _kPlaceCoordsById['lapangan-banteng']!;
-  }
-  if (lowerName.contains('kota tua') || lowerName.contains('batavia')) {
-    return _kPlaceCoordsById['kota-tua']!;
-  }
-  if (lowerName.contains('glodok')) {
-    return _kPlaceCoordsById['glodok']!;
-  }
-  if (lowerName.contains('sunda kelapa')) {
-    return _kPlaceCoordsById['sunda-kelapa']!;
-  }
-  if (lowerName.contains('macan')) {
-    return _kPlaceCoordsById['museum-macan']!;
-  }
-  if (lowerName.contains('dufan') || lowerName.contains('dunia fantasi')) {
-    return _kPlaceCoordsById['dest_jkt_06']!;
-  }
-  if (lowerName.contains('ancol')) {
-    return _kPlaceCoordsById['ancol']!;
-  }
-  if (lowerName.contains('taman mini') || lowerName.contains('tmii')) {
-    return _kPlaceCoordsById['tmii']!;
-  }
-  if (lowerName.contains('ragunan')) {
-    return _kPlaceCoordsById['ragunan']!;
-  }
-  if (lowerName.contains('hutan kota') ||
+    matchedSlug = 'monas-alt';
+  } else if (lowerName.contains('istiqlal')) {
+    matchedSlug = 'istiqlal';
+  } else if (lowerName.contains('cathedral') ||
+      lowerName.contains('katedral')) {
+    matchedSlug = 'cathedral';
+  } else if (lowerName.contains('lapangan banteng')) {
+    matchedSlug = 'lapangan-banteng';
+  } else if (lowerName.contains('kota tua') || lowerName.contains('batavia')) {
+    matchedSlug = 'kota-tua';
+  } else if (lowerName.contains('glodok')) {
+    matchedSlug = 'glodok';
+  } else if (lowerName.contains('sunda kelapa')) {
+    matchedSlug = 'sunda-kelapa';
+  } else if (lowerName.contains('macan')) {
+    matchedSlug = 'museum-macan';
+  } else if (lowerName.contains('dufan') ||
+      lowerName.contains('dunia fantasi')) {
+    matchedSlug = 'dest_jkt_06';
+  } else if (lowerName.contains('ancol')) {
+    matchedSlug = 'ancol';
+  } else if (lowerName.contains('taman mini') || lowerName.contains('tmii')) {
+    matchedSlug = 'tmii';
+  } else if (lowerName.contains('ragunan')) {
+    matchedSlug = 'ragunan';
+  } else if (lowerName.contains('hutan kota') ||
       lowerName.contains('gbk') ||
       lowerName.contains('gelora bung karno') ||
       lowerName.contains('senayan park')) {
-    return _kPlaceCoordsById['gbk-senayan']!;
-  }
-  if (lowerName.contains('plaza senayan') ||
+    matchedSlug = 'gbk-senayan';
+  } else if (lowerName.contains('plaza senayan') ||
       lowerName.contains('senayan city')) {
-    return _kPlaceCoordsById['dest_jkt_19']!;
-  }
-  if (lowerName.contains('pasir putih')) {
-    return _kPlaceCoordsById['dest_jkt_10']!;
-  }
-  if (lowerName.contains('pik')) {
-    return _kPlaceCoordsById['pik-cove']!;
-  }
-  if (lowerName.contains('grand indonesia') ||
+    matchedSlug = 'dest_jkt_19';
+  } else if (lowerName.contains('pasir putih')) {
+    matchedSlug = 'dest_jkt_10';
+  } else if (lowerName.contains('pik')) {
+    matchedSlug = 'pik-cove';
+  } else if (lowerName.contains('grand indonesia') ||
       lowerName.contains('bundaran hi')) {
-    return _kPlaceCoordsById['grand-indo']!;
+    matchedSlug = 'grand-indo';
+  } else if (lowerName.contains('scbd') || lowerName.contains('ashta')) {
+    matchedSlug = 'scbd';
+  } else if (lowerName.contains('sabang')) {
+    matchedSlug = 'dest_jkt_09';
+  } else if (lowerName.contains('ismail marzuki')) {
+    matchedSlug = 'dest_jkt_14';
+  } else if (lowerName.contains('tebet')) {
+    matchedSlug = 'dest_jkt_16';
+  } else if (lowerName.contains('setu babakan')) {
+    matchedSlug = 'dest_jkt_17';
+  } else if (lowerName.contains('blok m') || lowerName.contains('melawai')) {
+    matchedSlug = 'dest_jkt_18';
+  } else if (lowerName.contains('kepulauan seribu')) {
+    matchedSlug = 'dest_jkt_20';
   }
-  if (lowerName.contains('scbd') || lowerName.contains('ashta')) {
-    return _kPlaceCoordsById['scbd']!;
-  }
-  if (lowerName.contains('sabang')) {
-    return _kPlaceCoordsById['dest_jkt_09']!;
-  }
-  if (lowerName.contains('ismail marzuki')) {
-    return _kPlaceCoordsById['dest_jkt_14']!;
-  }
-  if (lowerName.contains('tebet')) {
-    return _kPlaceCoordsById['dest_jkt_16']!;
-  }
-  if (lowerName.contains('setu babakan')) {
-    return _kPlaceCoordsById['dest_jkt_17']!;
-  }
-  if (lowerName.contains('blok m') || lowerName.contains('melawai')) {
-    return _kPlaceCoordsById['dest_jkt_18']!;
-  }
-  if (lowerName.contains('kepulauan seribu')) {
-    return _kPlaceCoordsById['dest_jkt_20']!;
+  if (matchedSlug != null) {
+    final matchedQuery = _lookupCoordQuery(matchedSlug);
+    if (matchedQuery != null) return matchedQuery;
   }
 
   if (cleanName.isEmpty) {
@@ -296,9 +232,7 @@ Future<void> launchGoogleMapsLeg(
 }) async {
   final resolvedCity = city ??
       SmartLoopService.inferCityFromContext(
-        hotel: fromId == 'hotel'
-            ? fromName
-            : (toId == 'hotel' ? toName : null),
+        hotel: fromId == 'hotel' ? fromName : (toId == 'hotel' ? toName : null),
         stopIds: [fromId, toId],
       );
   final queryParams = <String, String>{

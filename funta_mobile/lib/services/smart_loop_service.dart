@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../services/location_service.dart';
+import 'destination_coordinate_registry.dart';
 
 /// Parsed opening hours window represented in minutes since midnight.
 typedef OpeningWindow = ({int openMin, int closeMin});
@@ -113,93 +114,21 @@ class SmartLoopService {
 
   static const double _roadFactor = 1.28;
 
-  /// Real GPS coordinates for Funta's 12 Jakarta catalog stops plus
-  /// all 40 destination records across Yogyakarta, Bandung, Surabaya, Denpasar.
+  /// Fallback coordinates only for legacy Jakarta slug IDs before
+  /// [DestinationCoordinateRegistry] finishes preloading `destinations_db.json`.
   static const Map<String, GeoCoord> _stopCoords = {
-    // Jakarta trip builder catalog
-    'monas': (lat: -6.1754, lng: 106.8272),
+    'monas': (lat: -6.175392, lng: 106.827153),
     'istiqlal': (lat: -6.1702, lng: 106.8314),
-    'cathedral': (lat: -6.1692, lng: 106.8331),
-    'grand-indo': (lat: -6.1950, lng: 106.8213),
+    'cathedral': (lat: -6.1691, lng: 106.8330),
+    'grand-indo': (lat: -6.1950, lng: 106.8199),
     'kota-tua': (lat: -6.1352, lng: 106.8133),
-    'glodok': (lat: -6.1439, lng: 106.8141),
-    'museum-macan': (lat: -6.1907, lng: 106.7681),
-    'ancol': (lat: -6.1256, lng: 106.8453),
-    'taman-mini': (lat: -6.3025, lng: 106.8952),
-    'ragunan': (lat: -6.3125, lng: 106.8204),
-    'gbk-senayan': (lat: -6.2186, lng: 106.8025),
-    'pik-cove': (lat: -6.0912, lng: 106.7429),
-    // Jakarta destinations DB
-    'dest_jkt_01': (lat: -6.175392, lng: 106.827153),
-    'dest_jkt_02': (lat: -6.1352, lng: 106.8133),
-    'dest_jkt_03': (lat: -6.1256, lng: 106.8388),
-    'dest_jkt_04': (lat: -6.3024, lng: 106.8952),
-    'dest_jkt_05': (lat: -6.1702, lng: 106.8314),
-    'dest_jkt_06': (lat: -6.1253, lng: 106.8335),
-    'dest_jkt_07': (lat: -6.1950, lng: 106.8199),
-    'dest_jkt_08': (lat: -6.3125, lng: 106.8202),
-    'dest_jkt_09': (lat: -6.1869, lng: 106.8245),
-    'dest_jkt_10': (lat: -6.0772, lng: 106.7376),
-    'dest_jkt_11': (lat: -6.1912, lng: 106.7686),
-    'dest_jkt_12': (lat: -6.1764, lng: 106.8216),
-    'dest_jkt_13': (lat: -6.1691, lng: 106.8330),
-    'dest_jkt_14': (lat: -6.1895, lng: 106.8389),
-    'dest_jkt_15': (lat: -6.2134, lng: 106.8035),
-    'dest_jkt_16': (lat: -6.2389, lng: 106.8532),
-    'dest_jkt_17': (lat: -6.3408, lng: 106.8266),
-    'dest_jkt_18': (lat: -6.2442, lng: 106.7986),
-    'dest_jkt_19': (lat: -6.2259, lng: 106.7995),
-    'dest_jkt_20': (lat: -5.7469, lng: 106.6147),
-    'dest_jkt_21': (lat: -6.1352, lng: 106.8134),
-    'dest_jkt_22': (lat: -6.1375, lng: 106.8130),
-    'dest_jkt_23': (lat: -6.2248, lng: 106.8076),
-    'dest_jkt_24': (lat: -6.0968, lng: 106.7418),
-    'dest_jkt_25': (lat: -6.1997, lng: 106.8327),
-    'dest_jkt_26': (lat: -6.1243, lng: 106.8427),
-    // Yogyakarta
-    'dest_ygj_01': (lat: -7.6079, lng: 110.2038),
-    'dest_ygj_02': (lat: -7.7520, lng: 110.4915),
-    'dest_ygj_03': (lat: -7.8101, lng: 110.3594),
-    'dest_ygj_04': (lat: -7.7926, lng: 110.3658),
-    'dest_ygj_05': (lat: -8.0256, lng: 110.3324),
-    'dest_ygj_06': (lat: -7.7986, lng: 110.3659),
-    'dest_ygj_07': (lat: -7.8045, lng: 110.3669),
-    'dest_ygj_08': (lat: -8.1507, lng: 110.6126),
-    'dest_ygj_09': (lat: -7.9267, lng: 110.4316),
-    'dest_ygj_10': (lat: -7.7676, lng: 110.3543),
-    // Bandung
-    'dest_bdg_01': (lat: -7.1662, lng: 107.4021),
-    'dest_bdg_02': (lat: -6.9255, lng: 107.6366),
-    'dest_bdg_03': (lat: -6.9178, lng: 107.6095),
-    'dest_bdg_04': (lat: -6.8935, lng: 107.6054),
-    'dest_bdg_05': (lat: -6.7596, lng: 107.6098),
-    'dest_bdg_06': (lat: -6.9025, lng: 107.6188),
-    'dest_bdg_07': (lat: -6.8329, lng: 107.6056),
-    'dest_bdg_08': (lat: -6.9209, lng: 107.6003),
-    'dest_bdg_09': (lat: -6.8898, lng: 107.5957),
-    'dest_bdg_10': (lat: -6.8341, lng: 107.6636),
-    // Surabaya
-    'dest_sby_01': (lat: -7.2458, lng: 112.7379),
-    'dest_sby_02': (lat: -7.2308, lng: 112.7341),
-    'dest_sby_03': (lat: -7.1972, lng: 112.7327),
-    'dest_sby_04': (lat: -7.2959, lng: 112.7368),
-    'dest_sby_05': (lat: -7.3095, lng: 112.8286),
-    'dest_sby_06': (lat: -7.2620, lng: 112.7383),
-    'dest_sby_07': (lat: -7.2584, lng: 112.7374),
-    'dest_sby_08': (lat: -7.2654, lng: 112.7503),
-    'dest_sby_09': (lat: -7.2528, lng: 112.7966),
-    'dest_sby_10': (lat: -7.2913, lng: 112.6552),
-    // Denpasar
-    'dest_dps_01': (lat: -8.6717, lng: 115.2339),
-    'dest_dps_02': (lat: -8.6914, lng: 115.2634),
-    'dest_dps_03': (lat: -8.6584, lng: 115.2116),
-    'dest_dps_04': (lat: -8.6574, lng: 115.2185),
-    'dest_dps_05': (lat: -8.6476, lng: 115.2591),
-    'dest_dps_06': (lat: -8.6562, lng: 115.2182),
-    'dest_dps_07': (lat: -8.6867, lng: 115.2623),
-    'dest_dps_08': (lat: -8.6673, lng: 115.2143),
-    'dest_dps_09': (lat: -8.6365, lng: 115.2099),
-    'dest_dps_10': (lat: -8.7124, lng: 115.2562),
+    'glodok': (lat: -6.1436, lng: 106.8124),
+    'museum-macan': (lat: -6.1912, lng: 106.7686),
+    'ancol': (lat: -6.1256, lng: 106.8388),
+    'taman-mini': (lat: -6.3024, lng: 106.8952),
+    'ragunan': (lat: -6.3125, lng: 106.8202),
+    'gbk-senayan': (lat: -6.2134, lng: 106.8035),
+    'pik-cove': (lat: -6.0968, lng: 106.7418),
   };
 
   /// Standard weekly closure days (ISO weekday: 1 = Monday .. 7 = Sunday).
@@ -216,7 +145,10 @@ class SmartLoopService {
     'dest_jkt_08': (weekday: DateTime.monday, label: 'Mondays (rest day)'),
     'dest_sby_01': (weekday: DateTime.monday, label: 'Mondays'),
     'dest_dps_04': (weekday: DateTime.monday, label: 'Mondays'),
-    'dest_ygj_03': (weekday: DateTime.monday, label: 'Mondays (heritage cleaning)'),
+    'dest_ygj_03': (
+      weekday: DateTime.monday,
+      label: 'Mondays (heritage cleaning)'
+    ),
   };
 
   /// Extended or adjusted weekend (Saturday & Sunday) opening hours.
@@ -399,6 +331,27 @@ class SmartLoopService {
     return 'Thamrin Skyline Hotel, Jakarta';
   }
 
+  /// Returns a verified hero/banner asset matching the active city.
+  static String heroImageForCity(
+    String? city, {
+    String jakartaFallback = 'assets/images/hotel_thamrin_skyline_jakarta.jpg',
+  }) {
+    final key = (city ?? '').split(',').first.trim().toLowerCase();
+    if (key.contains('yogyakarta') || key.contains('jogja')) {
+      return 'assets/images/trip_yogyakarta_borobudur_1797582605480.jpg';
+    }
+    if (key.contains('bandung')) {
+      return 'assets/images/dest_kawah_putih_bandung_1797695997922.jpg';
+    }
+    if (key.contains('surabaya')) {
+      return 'assets/images/dest_tugu_pahlawan_surabaya_1797841267342.jpg';
+    }
+    if (key.contains('denpasar') || key.contains('bali')) {
+      return 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg';
+    }
+    return jakartaFallback;
+  }
+
   /// Strips timezone suffixes (WIB/WITA/WIT) and standardizes dash separators.
   static String normalizeHoursLabel(String raw) {
     final cleaned = raw
@@ -474,7 +427,9 @@ class SmartLoopService {
     ),
   };
 
-  /// Standard entry ticket fees in IDR across legacy catalog and all 66 DB destinations.
+  /// Fallback entry ticket fees in IDR for legacy non-catalog slug IDs.
+  /// Canonical `dest_*` ticket prices live in [DestinationCoordinateRegistry]
+  /// (backed by `destinations_db.json` and API responses).
   static const Map<String, int> _ticketPriceById = {
     'monas': 15000,
     'monas-alt': 0,
@@ -503,82 +458,14 @@ class SmartLoopService {
     'sunda-kelapa': 0,
     'kemayoran': 0,
     'bundaran-hi': 0,
-    // Jakarta DB
-    'dest_jkt_01': 15000,
-    'dest_jkt_02': 0,
-    'dest_jkt_03': 25000,
-    'dest_jkt_04': 25000,
-    'dest_jkt_05': 0,
-    'dest_jkt_06': 275000,
-    'dest_jkt_07': 0,
-    'dest_jkt_08': 4000,
-    'dest_jkt_09': 0,
-    'dest_jkt_10': 0,
-    'dest_jkt_11': 100000,
-    'dest_jkt_12': 25000,
-    'dest_jkt_13': 0,
-    'dest_jkt_14': 0,
-    'dest_jkt_15': 0,
-    'dest_jkt_16': 0,
-    'dest_jkt_17': 0,
-    'dest_jkt_18': 0,
-    'dest_jkt_19': 0,
-    'dest_jkt_20': 50000,
-    'dest_jkt_21': 10000,
-    'dest_jkt_22': 5000,
-    'dest_jkt_23': 0,
-    'dest_jkt_24': 0,
-    'dest_jkt_25': 0,
-    'dest_jkt_26': 150000,
-    // Yogyakarta
-    'dest_ygj_01': 50000,
-    'dest_ygj_02': 50000,
-    'dest_ygj_03': 15000,
-    'dest_ygj_04': 0,
-    'dest_ygj_05': 10000,
-    'dest_ygj_06': 0,
-    'dest_ygj_07': 0,
-    'dest_ygj_08': 15000,
-    'dest_ygj_09': 20000,
-    'dest_ygj_10': 60000,
-    // Bandung
-    'dest_bdg_01': 30000,
-    'dest_bdg_02': 200000,
-    'dest_bdg_03': 0,
-    'dest_bdg_04': 0,
-    'dest_bdg_05': 30000,
-    'dest_bdg_06': 5000,
-    'dest_bdg_07': 35000,
-    'dest_bdg_08': 0,
-    'dest_bdg_09': 0,
-    'dest_bdg_10': 17000,
-    // Surabaya
-    'dest_sby_01': 5000,
-    'dest_sby_02': 0,
-    'dest_sby_03': 10000,
-    'dest_sby_04': 15000,
-    'dest_sby_05': 25000,
-    'dest_sby_06': 0,
-    'dest_sby_07': 0,
-    'dest_sby_08': 15000,
-    'dest_sby_09': 20000,
-    'dest_sby_10': 0,
-    // Denpasar
-    'dest_dps_01': 25000,
-    'dest_dps_02': 0,
-    'dest_dps_03': 0,
-    'dest_dps_04': 50000,
-    'dest_dps_05': 15000,
-    'dest_dps_06': 0,
-    'dest_dps_07': 0,
-    'dest_dps_08': 0,
-    'dest_dps_09': 0,
-    'dest_dps_10': 0,
   };
 
-  /// Returns exact real-world coordinates if [id] exists in Funta's catalog.
-  static GeoCoord? exactCoordForId(String id) =>
-      _stopCoords[id.trim().toLowerCase()];
+  /// Returns exact real-world coordinates from [DestinationCoordinateRegistry]
+  /// (backed by `destinations_db.json` and API responses), with legacy fallback.
+  static GeoCoord? exactCoordForId(String id) {
+    final norm = id.trim().toLowerCase();
+    return DestinationCoordinateRegistry.lookup(norm) ?? _stopCoords[norm];
+  }
 
   /// Infers the canonical supported city from hotel, trip name, or stop IDs.
   static String inferCityFromContext({
@@ -646,6 +533,10 @@ class SmartLoopService {
     String? fallbackFeeText,
   }) {
     final key = id.trim().toLowerCase();
+    final registered = DestinationCoordinateRegistry.lookupTicketPriceIdr(key);
+    if (registered != null) {
+      return registered;
+    }
     if (_ticketPriceById.containsKey(key)) {
       return _ticketPriceById[key]!;
     }
@@ -1067,7 +958,7 @@ class SmartLoopService {
     String? area,
     String? city,
   }) {
-    final exact = _stopCoords[id.trim().toLowerCase()];
+    final exact = exactCoordForId(id);
     if (exact != null) return exact;
 
     final isJakarta = isJakartaContext(stopId: id, city: city);
@@ -1259,7 +1150,8 @@ class SmartLoopService {
     final direct = _closedWeekdays[key];
     if (direct != null) return direct;
     final lowerName = (name ?? '').trim().toLowerCase();
-    if (lowerName.contains('monas') || lowerName.contains('national monument')) {
+    if (lowerName.contains('monas') ||
+        lowerName.contains('national monument')) {
       return (weekday: DateTime.monday, label: 'Mondays (maintenance)');
     }
     if (lowerName.contains('ragunan')) {
@@ -1330,6 +1222,8 @@ class SmartLoopService {
       return explicitCategory.trim();
     }
     final key = id.trim().toLowerCase();
+    final registered = DestinationCoordinateRegistry.lookupCategory(key);
+    if (registered != null) return registered;
     if (_stopCategories.containsKey(key)) return _stopCategories[key]!;
     final lower = (name ?? '').toLowerCase();
     if (lower.contains('kuliner') ||
@@ -1391,7 +1285,10 @@ class SmartLoopService {
       if (arriveMin < 15 * 60) return 9;
       return 0;
     }
-    if (cat == 'nature' || id.contains('monas') || id.contains('tmii') || id.contains('taman-mini')) {
+    if (cat == 'nature' ||
+        id.contains('monas') ||
+        id.contains('tmii') ||
+        id.contains('taman-mini')) {
       if (arriveMin >= 15 * 60) return 10;
       if (arriveMin >= 11 * 60 + 30) return 16;
       return 0;
@@ -1523,8 +1420,9 @@ class SmartLoopService {
       final stay = (durationsMin != null && idx < durationsMin.length)
           ? durationsMin[idx].clamp(15, 360)
           : 75;
-      final stopId =
-          (stopIds != null && idx < stopIds.length) ? stopIds[idx] : 'stop_$idx';
+      final stopId = (stopIds != null && idx < stopIds.length)
+          ? stopIds[idx]
+          : 'stop_$idx';
       final stopName =
           (names != null && idx < names.length) ? names[idx] : null;
       final stopCat = (categories != null && idx < categories.length)
@@ -1997,17 +1895,18 @@ class SmartLoopService {
           name: nextStop.name,
         );
         final nextWin = parseHours(nextHours);
-        final nextLeg = (legMinsOverride != null && i + 1 < legMinsOverride.length)
-            ? legMinsOverride[i + 1].clamp(3, 240)
-            : _estimateLegMinutes(
-                from: stop.coord,
-                to: nextStop.coord,
-                clockMin: depart + lunchBreakDurationMin,
-                travelMode: mode,
-              );
+        final nextLeg =
+            (legMinsOverride != null && i + 1 < legMinsOverride.length)
+                ? legMinsOverride[i + 1].clamp(3, 240)
+                : _estimateLegMinutes(
+                    from: stop.coord,
+                    to: nextStop.coord,
+                    clockMin: depart + lunchBreakDurationMin,
+                    travelMode: mode,
+                  );
         final nextArrive = depart + lunchBreakDurationMin + nextLeg;
-        final fitsNext = nextWin == null ||
-            (nextArrive + 45 <= nextWin.closeMin);
+        final fitsNext =
+            nextWin == null || (nextArrive + 45 <= nextWin.closeMin);
         if (fitsNext) {
           lunchAfterIdx = i;
           lunchStartMin = depart;
@@ -2160,9 +2059,8 @@ class SmartLoopService {
         lunchBreakDurationMin: lunchBreakDurationMin,
       );
       // Only shift earlier for time-of-day closing conflicts (not closed-day closures).
-      final timeWarnCount = baseSim.stops
-          .where((s) => s.arrivedClosed && !s.closedOnDate)
-          .length;
+      final timeWarnCount =
+          baseSim.stops.where((s) => s.arrivedClosed && !s.closedOnDate).length;
       if (timeWarnCount > 0) {
         final firstLeg = (legMinsOverride != null && legMinsOverride.isNotEmpty)
             ? legMinsOverride.first.clamp(3, 240)
@@ -2179,7 +2077,9 @@ class SmartLoopService {
         if (earliestAllowed < effectiveDep) {
           var bestDep = effectiveDep;
           var bestWarnCount = timeWarnCount;
-          for (int cand = effectiveDep - 15; cand >= earliestAllowed; cand -= 15) {
+          for (int cand = effectiveDep - 15;
+              cand >= earliestAllowed;
+              cand -= 15) {
             final sim = _simulateDaySchedule(
               origin: origin,
               orderedStops: orderedStops,
@@ -2559,14 +2459,15 @@ class SmartLoopService {
     Set<String> excludeIds = const <String>{},
   }) {
     final cityLow = city.trim().toLowerCase();
-    final List<({
-      String id,
-      String name,
-      String area,
-      String hours,
-      int durationMin,
-      String imageAsset,
-    })> pool;
+    final List<
+        ({
+          String id,
+          String name,
+          String area,
+          String hours,
+          int durationMin,
+          String imageAsset,
+        })> pool;
 
     if (cityLow.contains('bandung')) {
       pool = const [
@@ -2576,7 +2477,8 @@ class SmartLoopService {
           area: 'Central Bandung',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg',
+          imageAsset:
+              'assets/images/dest_gedung_sate_bandung_1797841320463.jpg',
         ),
         (
           id: 'dest_bdg_06',
@@ -2595,7 +2497,8 @@ class SmartLoopService {
           area: 'Central Yogyakarta',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_malioboro_yogyakarta_1797841321469.jpg',
+          imageAsset:
+              'assets/images/dest_malioboro_yogyakarta_1797841321469.jpg',
         ),
         (
           id: 'dest_ygj_05',
@@ -2614,7 +2517,8 @@ class SmartLoopService {
           area: 'Sanur, Denpasar',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg',
+          imageAsset:
+              'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg',
         ),
         (
           id: 'dest_dps_05',
@@ -2622,7 +2526,8 @@ class SmartLoopService {
           area: 'Sanur, Denpasar',
           hours: '16:00 – 23:00',
           durationMin: 75,
-          imageAsset: 'assets/images/dest_sindhu_market_denpasar_1797841323290.jpg',
+          imageAsset:
+              'assets/images/dest_sindhu_market_denpasar_1797841323290.jpg',
         ),
       ];
     } else if (cityLow.contains('surabaya')) {
@@ -2633,7 +2538,8 @@ class SmartLoopService {
           area: 'Genteng, Surabaya',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_jalan_tunjungan_surabaya_1797841412846.jpg',
+          imageAsset:
+              'assets/images/dest_jalan_tunjungan_surabaya_1797841412846.jpg',
         ),
         (
           id: 'dest_sby_03',
@@ -2641,7 +2547,8 @@ class SmartLoopService {
           area: 'Central Surabaya',
           hours: '10:00 – 22:00',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_tunjungan_plaza_surabaya_1797841268881.jpg',
+          imageAsset:
+              'assets/images/dest_tunjungan_plaza_surabaya_1797841268881.jpg',
         ),
       ];
     } else {
@@ -2660,7 +2567,7 @@ class SmartLoopService {
           area: 'South Jakarta',
           hours: '10:00 – 23:00',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+          imageAsset: 'assets/images/dest_hutan_kota_plataran_jakarta.jpg',
         ),
         (
           id: 'pik-cove',
@@ -2668,7 +2575,7 @@ class SmartLoopService {
           area: 'North Coast',
           hours: '10:00 – 23:00',
           durationMin: 90,
-          imageAsset: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+          imageAsset: 'assets/images/dest_cove_batavia_pik_jakarta.jpg',
         ),
         (
           id: 'glodok',
@@ -2676,7 +2583,7 @@ class SmartLoopService {
           area: 'West Jakarta',
           hours: '06:00 – 21:00',
           durationMin: 75,
-          imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+          imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
         ),
         (
           id: 'istiqlal',

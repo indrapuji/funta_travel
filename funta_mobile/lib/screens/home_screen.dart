@@ -8,7 +8,6 @@ import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/location_service.dart';
-import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_buttons.dart';
 import '../widgets/funta_skeleton.dart';
@@ -23,16 +22,11 @@ import 'explore_destinations_screen.dart';
 import 'festival_details_screen.dart';
 import 'festivals_events_screen.dart';
 import 'login_screen.dart';
-import 'multi_day_create_trip_screen.dart';
-import 'multi_day_itinerary_result_screen.dart';
 import 'my_trips_screen.dart';
 import 'my_trips_section.dart';
 import 'notifications_screen.dart';
 import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
-import 'single_day_choose_destinations_screen.dart';
-import 'single_day_create_trip_screen.dart';
-import 'single_day_itinerary_result_screen.dart';
 
 class _CityTip {
   final String tip;
@@ -142,8 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
         FuntaApiRepository.instance.fetchTips(),
       ]);
       if (!mounted) return;
-      final festivalItems =
-          results[0].map(FuntaFestivalItem.fromJson).toList();
+      final festivalItems = results[0].map(FuntaFestivalItem.fromJson).toList();
       final tipMap = <String, _CityTip>{};
       for (final raw in results[1]) {
         final city = (raw['city'] as String? ?? '').trim();
@@ -399,18 +392,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final cityShort = _selectedCityName;
-      final results = await Future.wait([
-        FuntaApiRepository.instance.fetchRoutePresets(city: cityShort),
-        DestinationRepository.instance.fetchDestinations(
-          city: cityShort,
-          limit: 50,
-        ),
-      ]);
+      final presets =
+          await FuntaApiRepository.instance.fetchRoutePresets(city: cityShort);
       if (!mounted) return;
-
-      final presets = results[0] as List<Map<String, dynamic>>;
-      final resp = results[1] as PaginatedDestinationsResponse;
-      final cityCatalog = resp.destinations;
 
       final preferredId = _activeTip.presetId;
       Map<String, dynamic>? preset;
@@ -440,63 +424,9 @@ class _HomeScreenState extends State<HomeScreen> {
           (preset?['transport'] as String?)?.trim().isNotEmpty == true
               ? (preset!['transport'] as String).trim()
               : 'Public Transit';
-      final stopIds = (preset?['stop_ids'] as List?)
-              ?.whereType<String>()
-              .toList() ??
-          const <String>[];
-
-      if (SmartLoopService.isJakartaContext(
-        city: cityShort,
-        stopId: stopIds.isNotEmpty ? stopIds.first : null,
-      )) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PickedForYouScreen(
-              isMulti: durationDays > 1,
-              totalDays: durationDays,
-              tripName: title,
-              destination: resolvedCity,
-              hotel: hotel,
-              transport: transport,
-              departureTime: '08:00',
-              returnTime: durationDays > 1 ? '19:30' : '20:00',
-            ),
-          ),
-        );
-        return;
-      }
-
-      final byId = <String, DestinationModel>{
-        for (final d in cityCatalog) d.id: d,
-      };
-      final selected = <DestinationModel>[];
-      final seenIds = <String>{};
-      for (final id in stopIds) {
-        final model = byId[id];
-        if (model != null && seenIds.add(id)) {
-          selected.add(model);
-        }
-      }
-      final sortedCatalog = List<DestinationModel>.of(cityCatalog)
-        ..sort((a, b) => b.rating.compareTo(a.rating));
-      final minStops = durationDays > 1 ? 4 : 3;
-      for (final model in sortedCatalog) {
-        if (selected.length >= minStops) break;
-        if (seenIds.add(model.id)) {
-          selected.add(model);
-        }
-      }
-
-      if (selected.isEmpty) {
-        _openPlanFirstTrip(isFirstTrip: !_hasUserTrips);
-        return;
-      }
-
-      final origin = SmartLoopService.resolveOriginCoords(hotel, cityShort);
-      final travelMode = SmartLoopService.normalizeTravelMode(transport);
-      final now = DateTime.now();
-      final startDay = DateTime(now.year, now.month, now.day)
-          .add(const Duration(days: 1));
+      final stopIds =
+          (preset?['stop_ids'] as List?)?.whereType<String>().toList() ??
+              const <String>[];
 
       final preferredPace = switch (widget.preferences?.dailyPace) {
         TravelDailyPace.relaxed => 'Relaxed',
@@ -504,130 +434,23 @@ class _HomeScreenState extends State<HomeScreen> {
         _ => 'Balanced',
       };
 
-      if (durationDays > 1) {
-        final stops = selected.map((m) {
-          final canvasPt = SmartLoopService.projectCityCoordToCanvas(
-            lat: m.latitude,
-            lng: m.longitude,
-            city: cityShort,
-          );
-          return ActiveTripStop(
-            id: m.id,
-            name: m.name,
-            area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-            durationMin: m.estimatedVisitMins,
-            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-            imageAsset: m.imageUrl,
-            mapCoord: Offset(canvasPt.dx, canvasPt.dy),
-          );
-        }).toList();
-
-        final catById = {for (final m in selected) m.id: m.category};
-        final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
-          stops: stops,
-          dayCount: durationDays,
-          origin: origin,
-          travelMode: travelMode,
-          idOf: (s) => s.id,
-          nameOf: (s) => s.name,
-          categoryOf: (s) => catById[s.id] ?? '',
-          areaOf: (s) => s.area,
-          hoursOf: (s) => s.hours,
-          durationOf: (s) => s.durationMin,
-          departureMin: 8 * 60,
-          city: cityShort,
-          startWeekday: startDay.weekday,
-        );
-
-        final dayPlans = clusters
-            .map(
-              (c) => ActiveTripDayPlan(
-                day: c.day,
-                theme: c.theme,
-                distKm: c.distKm,
-                transitMin: c.transitMin,
-                stops: c.stops,
-              ),
-            )
-            .toList();
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => MultiDayItineraryResultScreen(
-              draft: MultiDayTripDraft(
-                tripName: title,
-                city: resolvedCity,
-                hotel: hotel,
-                checkin: startDay,
-                checkout: startDay.add(Duration(days: dayPlans.length - 1)),
-                days: dayPlans.length,
-                transport: transport,
-                pace: preferredPace,
-                departureTime: '08:00',
-              ),
-              dayPlans: dayPlans,
-            ),
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PickedForYouScreen(
+            isMulti: durationDays > 1,
+            totalDays: durationDays,
+            tripName: title,
+            destination: resolvedCity,
+            hotel: hotel,
+            transport: transport,
+            departureTime: '08:00',
+            returnTime: durationDays > 1 ? '19:30' : '20:00',
+            pace: preferredPace,
+            initialPreferences: widget.preferences,
+            initialStopIds: stopIds.isNotEmpty ? stopIds : null,
           ),
-        );
-      } else {
-        final rawStops = selected.map((m) {
-          return SingleDayDestinationItem(
-            id: m.id,
-            name: m.name,
-            address:
-                m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-            rating: m.rating,
-            durationMin: m.estimatedVisitMins,
-            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-            fee: m.formattedTicketPrice,
-            cat: m.category,
-            area: m.district.isNotEmpty ? m.district : m.city,
-            img: m.imageUrl,
-            desc: m.description,
-          );
-        }).toList();
-
-        final coords = rawStops
-            .map(
-              (s) => SmartLoopService.resolveStopCoords(
-                s.id,
-                area: s.area,
-                city: cityShort,
-              ),
-            )
-            .toList();
-        final order = SmartLoopService.optimizeLoopIndices(
-          origin: origin,
-          coords: coords,
-          hoursList: rawStops.map((s) => s.hours).toList(),
-          departureMin: 8 * 60,
-          travelMode: travelMode,
-          durationsMin: rawStops.map((s) => s.durationMin).toList(),
-          stopIds: rawStops.map((s) => s.id).toList(),
-          names: rawStops.map((s) => s.name).toList(),
-          categories: rawStops.map((s) => s.cat).toList(),
-          tripWeekday: startDay.weekday,
-        );
-        final orderedStops = [for (final idx in order) rawStops[idx]];
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => SingleDayItineraryResultScreen(
-              draft: SingleDayTripDraft(
-                tripName: title,
-                city: resolvedCity,
-                hotel: hotel,
-                tripDate: startDay,
-                departureTime: const TimeOfDay(hour: 8, minute: 0),
-                returnTime: const TimeOfDay(hour: 20, minute: 0),
-                transport: transport,
-                pace: preferredPace,
-              ),
-              selectedStops: orderedStops,
-            ),
-          ),
-        );
-      }
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       _openPlanFirstTrip(isFirstTrip: !_hasUserTrips);
@@ -756,7 +579,7 @@ class _HomeScreenState extends State<HomeScreen> {
       fit: StackFit.expand,
       children: [
         Image.asset(
-          'assets/images/home_hero_sunrise.jpg',
+          'assets/images/jakarta_waterfront_loop.jpg',
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const DecoratedBox(
             decoration: BoxDecoration(
@@ -1729,8 +1552,7 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, index) {
               final city = funtaFestivalCityFilters[index];
               final active = _selectedFestivalCity == city;
-              final label =
-                  city == 'All' ? 'All (${_festivals.length})' : city;
+              final label = city == 'All' ? 'All (${_festivals.length})' : city;
               return Material(
                 color: active
                     ? FuntaColors.primaryContainer

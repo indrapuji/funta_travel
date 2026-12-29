@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../models/destination_model.dart';
 export '../models/destination_model.dart';
 import '../network/mock_rest_server.dart';
+import '../services/destination_coordinate_registry.dart';
 
 class DestinationApiException implements Exception {
   final int statusCode;
@@ -101,6 +102,8 @@ class DestinationRepository {
             totalPages: 1,
           );
 
+    DestinationCoordinateRegistry.registerMany(destinations);
+
     return PaginatedDestinationsResponse(
       destinations: destinations,
       meta: meta,
@@ -130,7 +133,9 @@ class DestinationRepository {
       );
     }
 
-    return DestinationModel.fromJson(data);
+    final destination = DestinationModel.fromJson(data);
+    DestinationCoordinateRegistry.registerDestination(destination);
+    return destination;
   }
 
   Map<String, dynamic> _decodeJsonMap(String body) {

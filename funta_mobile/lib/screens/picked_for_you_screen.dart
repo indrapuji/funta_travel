@@ -1,759 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/picked_for_you_data.dart';
+import '../models/user_profile_models.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/picked_for_you_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/google_maps_route_launcher.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'active_single_day_trip_screen.dart';
 import 'live_route_navigation_screen.dart';
 import 'single_day_live_navigation_screen.dart';
-
-class _CuratedStop {
-  final String id;
-  final String name;
-  final String area;
-  final String time;
-  final String duration;
-  final String openHours;
-  final String transit;
-  final String reason;
-  final String imageAsset;
-  final String altName;
-  final String altArea;
-  final String altImageAsset;
-  final String altReason;
-
-  const _CuratedStop({
-    required this.id,
-    required this.name,
-    required this.area,
-    required this.time,
-    required this.duration,
-    required this.openHours,
-    required this.transit,
-    required this.reason,
-    required this.imageAsset,
-    required this.altName,
-    required this.altArea,
-    required this.altImageAsset,
-    required this.altReason,
-  });
-}
-
-class _CuratedDayPlan {
-  final String dayTitle;
-  final String distance;
-  final String saved;
-  final List<_CuratedStop> stops;
-
-  const _CuratedDayPlan({
-    required this.dayTitle,
-    required this.distance,
-    required this.saved,
-    required this.stops,
-  });
-}
-
-class _TransitRide {
-  final String line;
-  final String route;
-  final String fare;
-
-  const _TransitRide({
-    required this.line,
-    required this.route,
-    required this.fare,
-  });
-}
-
-class _TransitGuide {
-  final String? how;
-  final String price;
-  final String? transferNote;
-  final List<_TransitRide>? rides;
-
-  const _TransitGuide({
-    this.how,
-    required this.price,
-    this.transferNote,
-    this.rides,
-  });
-}
-
-class _StopDetail {
-  final String fee;
-  final String ticketNote;
-  final String desc;
-  final List<String> highlights;
-
-  const _StopDetail({
-    required this.fee,
-    required this.ticketNote,
-    required this.desc,
-    required this.highlights,
-  });
-}
-
-const _CuratedStop _kMonasStop = _CuratedStop(
-  id: 'monas',
-  name: 'Monas (National Monument)',
-  area: 'Central Jakarta',
-  time: '08:20 – 10:00',
-  duration: '1h 40m',
-  openHours: '08:00 – 16:00',
-  transit: '10 min · 2.4 km from start',
-  reason: 'Cool morning breeze & clear skyline views',
-  imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-  altName: 'National Museum of Indonesia',
-  altArea: 'Central Jakarta',
-  altImageAsset: 'assets/images/dest_museum_nasional_jakarta.jpg',
-  altReason: 'Air-conditioned heritage galleries nearby',
-);
-
-const _CuratedStop _kIstiqlalStop = _CuratedStop(
-  id: 'istiqlal',
-  name: 'Istiqlal Mosque & Cathedral',
-  area: 'Central Jakarta',
-  time: '10:15 – 11:45',
-  duration: '1h 30m',
-  openHours: '06:00 – 21:00',
-  transit: '8 min · 1.6 km from Monas',
-  reason: 'Iconic twin landmarks connected by Tunnel of Friendship',
-  imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
-  altName: 'Lapangan Banteng Park',
-  altArea: 'Central Jakarta',
-  altImageAsset: 'assets/images/dest_taman_suropati_jakarta.jpg',
-  altReason: 'Open green plaza & iconic liberation monument',
-);
-
-const _CuratedStop _kKotaTuaStop = _CuratedStop(
-  id: 'kota-tua',
-  name: 'Kota Tua & Fatahillah Square',
-  area: 'West Jakarta',
-  time: '12:15 – 15:00',
-  duration: '2h 45m',
-  openHours: '08:00 – 20:00',
-  transit: '18 min · 5.2 km north',
-  reason: 'Lunch at Cafe Batavia + colonial heritage walk',
-  imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-  altName: 'Glodok Chinatown Culinary',
-  altArea: 'West Jakarta',
-  altImageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
-  altReason: 'Historic street food & Petak Sembilan market',
-);
-
-const _CuratedStop _kGrandIndoStop = _CuratedStop(
-  id: 'grand-indo',
-  name: 'Grand Indonesia & Bundaran HI',
-  area: 'Thamrin · Central',
-  time: '15:30 – 19:00',
-  duration: '3h 30m',
-  openHours: '10:00 – 22:00',
-  transit: '20 min · 5.6 km south',
-  reason: 'Sunset city lights right next to your stay',
-  imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-  altName: 'SCBD District & Ashta',
-  altArea: 'South Jakarta',
-  altImageAsset: 'assets/images/dest_scbd_ashta_jakarta.jpg',
-  altReason: 'Trendy rooftop dining & urban skyline',
-);
-
-const List<_CuratedStop> _kSingleDayCurated = [
-  _kMonasStop,
-  _kIstiqlalStop,
-  _kKotaTuaStop,
-  _kGrandIndoStop,
-];
-
-const List<_CuratedDayPlan> _kMultiDayCurated = [
-  _CuratedDayPlan(
-    dayTitle: 'Day 1 · Heart of Jakarta',
-    distance: '12.4 km',
-    saved: '32m Saved',
-    stops: [_kMonasStop, _kIstiqlalStop, _kGrandIndoStop],
-  ),
-  _CuratedDayPlan(
-    dayTitle: 'Day 2 · Old Town & Waterfront',
-    distance: '18.2 km',
-    saved: '44m Saved',
-    stops: [
-      _CuratedStop(
-        id: 'kota-tua',
-        name: 'Kota Tua & Fatahillah Square',
-        area: 'West Jakarta',
-        time: '08:30 – 11:15',
-        duration: '2h 45m',
-        openHours: '08:00 – 20:00',
-        transit: '15 min · 4.8 km north',
-        reason: 'Morning heritage walk & Cafe Batavia brunch',
-        imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
-        altName: 'Museum Bank Indonesia',
-        altArea: 'West Jakarta',
-        altImageAsset: 'assets/images/dest_museum_bank_indonesia.jpg',
-        altReason: 'Air-conditioned heritage galleries across the square',
-      ),
-      _CuratedStop(
-        id: 'glodok',
-        name: 'Glodok Chinatown',
-        area: 'West Jakarta',
-        time: '11:45 – 13:30',
-        duration: '1h 45m',
-        openHours: '07:00 – 19:00',
-        transit: '7 min · 1.1 km from Kota Tua',
-        reason: 'Authentic Kopi Es Tak Kie & street snacks',
-        imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
-        altName: 'Sunda Kelapa Harbor',
-        altArea: 'North Jakarta',
-        altImageAsset: 'assets/images/dest_cove_batavia_pik_jakarta.jpg',
-        altReason: 'Traditional wooden Phinisi schooners',
-      ),
-      _CuratedStop(
-        id: 'ancol',
-        name: 'Ancol Waterfront & Pier',
-        area: 'North Jakarta',
-        time: '14:15 – 18:30',
-        duration: '4h 15m',
-        openHours: '06:00 – 21:00',
-        transit: '16 min · 4.8 km east',
-        reason: 'Golden hour sea breeze & beachfront dining',
-        imageAsset: 'assets/images/dest_ancol_jakarta_1797642274818.jpg',
-        altName: 'JIExpo Kemayoran',
-        altArea: 'Central-North',
-        altImageAsset: 'assets/images/dest_plaza_senayan_jakarta.jpg',
-        altReason: 'Events & culinary night market',
-      ),
-    ],
-  ),
-  _CuratedDayPlan(
-    dayTitle: 'Day 3 · Culture & Modern Skyline',
-    distance: '21.0 km',
-    saved: '36m Saved',
-    stops: [
-      _CuratedStop(
-        id: 'tmii',
-        name: 'Taman Mini Indonesia Indah',
-        area: 'East Jakarta',
-        time: '08:30 – 12:30',
-        duration: '4h 00m',
-        openHours: '08:00 – 17:00',
-        transit: '28 min · 12.5 km southeast',
-        reason: 'Beat midday heat & see all 38 provinces',
-        imageAsset: 'assets/images/dest_tmii_jakarta_1797642276687.jpg',
-        altName: 'Ragunan Zoo & Park',
-        altArea: 'South Jakarta',
-        altImageAsset: 'assets/images/dest_ragunan_jakarta_1797841266037.jpg',
-        altReason: 'Lush rainforest canopy & primate center',
-      ),
-      _CuratedStop(
-        id: 'scbd',
-        name: 'SCBD & Senopati Dining',
-        area: 'South Jakarta',
-        time: '13:30 – 18:00',
-        duration: '4h 30m',
-        openHours: '10:00 – 23:00',
-        transit: '22 min · 9.2 km west',
-        reason: 'Specialty coffee, art spaces & sunset skyline',
-        imageAsset: 'assets/images/dest_scbd_ashta_jakarta.jpg',
-        altName: 'Grand Indonesia Mall',
-        altArea: 'Thamrin · Central',
-        altImageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
-        altReason: 'Last-minute souvenirs near your hotel',
-      ),
-    ],
-  ),
-];
-
-const Map<String, _TransitGuide> _kPublicTransitGuides = {
-  'monas': _TransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Halte Thamrin → Monas',
-    price: 'Rp 3.500',
-  ),
-  'monas-alt': _TransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Halte Thamrin → Monas',
-    price: 'Rp 3.500',
-  ),
-  'istiqlal': _TransitGuide(
-    how: 'Take TransJakarta Koridor 2 · Monas → Juanda',
-    price: 'Rp 3.500',
-  ),
-  'istiqlal-alt': _TransitGuide(
-    how: 'Take TransJakarta Koridor 2 · Monas → Lap. Banteng',
-    price: 'Rp 3.500',
-  ),
-  'grand-indo': _TransitGuide(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
-    rides: [
-      _TransitRide(
-        line: 'TransJakarta Koridor 2',
-        route: 'Juanda → Harmoni',
-        fare: 'Rp 3.500',
-      ),
-      _TransitRide(
-        line: 'TransJakarta Koridor 1',
-        route: 'Harmoni → Bundaran HI',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'grand-indo-alt': _TransitGuide(
-    how: 'Take MRT Jakarta · Bundaran HI → Istora Mandiri',
-    price: 'Rp 6.000',
-  ),
-  'kota-tua': _TransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Thamrin → Kota Tua',
-    price: 'Rp 3.500',
-  ),
-  'kota-tua-alt': _TransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Thamrin → Glodok',
-    price: 'Rp 3.500',
-  ),
-  'glodok': _TransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Kota Tua → Glodok',
-    price: 'Rp 3.500',
-  ),
-  'glodok-alt': _TransitGuide(
-    how: 'Take TransJakarta Koridor 12 · Kota → Sunda Kelapa',
-    price: 'Rp 3.500',
-  ),
-  'ancol': _TransitGuide(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
-    rides: [
-      _TransitRide(
-        line: 'TransJakarta Koridor 1',
-        route: 'Glodok → Kota',
-        fare: 'Rp 3.500',
-      ),
-      _TransitRide(
-        line: 'TransJakarta Koridor 5',
-        route: 'Kota → Ancol',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'ancol-alt': _TransitGuide(
-    how: 'Take TransJakarta Koridor 12 · Kota → Kemayoran',
-    price: 'Rp 3.500',
-  ),
-  'tmii': _TransitGuide(
-    price: 'Rp 8.500',
-    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
-    rides: [
-      _TransitRide(
-        line: 'MRT Jakarta',
-        route: 'Bundaran HI → Dukuh Atas',
-        fare: 'Rp 5.000',
-      ),
-      _TransitRide(
-        line: 'TransJakarta Koridor 7D',
-        route: 'Cawang → TMII Gate',
-        fare: 'Rp 3.500',
-      ),
-    ],
-  ),
-  'tmii-alt': _TransitGuide(
-    how: 'Take TransJakarta Koridor 6 · Dukuh Atas → Ragunan',
-    price: 'Rp 3.500',
-  ),
-  'scbd': _TransitGuide(
-    how: 'Take MRT Jakarta · Senayan → Istora Mandiri (SCBD)',
-    price: 'Rp 5.000',
-  ),
-  'scbd-alt': _TransitGuide(
-    how: 'Take MRT Jakarta · Istora → Bundaran HI',
-    price: 'Rp 5.000',
-  ),
-  'return': _TransitGuide(
-    how: 'Take TransJakarta Koridor 1 / MRT → Bundaran HI',
-    price: 'Rp 3.500',
-  ),
-};
-
-const _TransitGuide _kKotaTuaSingleDayGuide = _TransitGuide(
-  price: 'Rp 3.500',
-  transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
-  rides: [
-    _TransitRide(
-      line: 'TransJakarta Koridor 2',
-      route: 'Juanda → Harmoni',
-      fare: 'Rp 3.500',
-    ),
-    _TransitRide(
-      line: 'TransJakarta Koridor 1',
-      route: 'Harmoni → Kota Tua',
-      fare: 'Included',
-    ),
-  ],
-);
-
-const Map<String, _StopDetail> _kStopDetails = {
-  'monas': _StopDetail(
-    fee: 'Rp 15.000',
-    ticketNote:
-        'Park & museum entry Rp 15.000 · Top deck (Pelataran Puncak) Rp 24.000.',
-    desc:
-        'Indonesia’s 132m independence monument at Merdeka Square with a history museum and panoramic observation deck.',
-    highlights: ['Skyline View', 'History Museum', 'Morning Breeze'],
-  ),
-  'monas-alt': _StopDetail(
-    fee: 'Rp 25.000',
-    ticketNote:
-        'Domestic adult Rp 25.000 · Foreign visitor Rp 50.000 (cashless QRIS).',
-    desc:
-        'Premier archaeological and cultural museum housing 140,000+ artifacts from across the archipelago.',
-    highlights: ['Air-Conditioned', 'Heritage Galleries', 'QRIS Ready'],
-  ),
-  'istiqlal': _StopDetail(
-    fee: 'Free',
-    ticketNote:
-        'Free entry for all visitors · Modest attire & shoe bag provided at gate.',
-    desc:
-        'Southeast Asia’s largest mosque paired across the street with Neo-Gothic Jakarta Cathedral via the Tunnel of Friendship.',
-    highlights: ['Twin Landmarks', 'Free Entry', 'Guided Tour'],
-  ),
-  'istiqlal-alt': _StopDetail(
-    fee: 'Free',
-    ticketNote: 'Open public park · Evening fountain show free on weekends.',
-    desc:
-        'Spacious civic square anchored by the West Irian Liberation Monument and shaded walking paths.',
-    highlights: ['Open Park', 'Fountain Plaza', 'Photo Spot'],
-  ),
-  'kota-tua': _StopDetail(
-    fee: 'Free',
-    ticketNote:
-        'Square is free · Fatahillah & Wayang Museums Rp 5.000–Rp 10.000.',
-    desc:
-        'Historic 17th-century Dutch colonial square surrounded by museums, vintage bikes, and Cafe Batavia.',
-    highlights: ['Colonial Architecture', 'Cafe Batavia', 'Museums'],
-  ),
-  'kota-tua-alt': _StopDetail(
-    fee: 'Free',
-    ticketNote:
-        'Free to explore · Street food & coffee budget ~Rp 30.000–Rp 60.000.',
-    desc:
-        'Jakarta’s oldest Chinatown famous for Petak Sembilan market, Kopi Es Tak Kie, and heritage temples.',
-    highlights: ['Street Food', 'Heritage Market', 'Morning Walk'],
-  ),
-  'grand-indo': _StopDetail(
-    fee: 'Free',
-    ticketNote:
-        'Free mall & Bundaran HI skybridge access · Dining & shopping pay-as-you-go.',
-    desc:
-        'Flagship lifestyle mall overlooking the iconic Bundaran HI fountain and MRT hub.',
-    highlights: ['Bundaran HI View', 'Dining Hub', 'MRT Direct'],
-  ),
-  'grand-indo-alt': _StopDetail(
-    fee: 'Free',
-    ticketNote:
-        'Free public district · Rooftop cafes & Ashta District 8 open daily.',
-    desc:
-        'Modern financial and lifestyle enclave with shaded pedestrian walkways, galleries, and rooftop dining.',
-    highlights: ['Urban Skyline', 'Specialty Coffee', 'Ashta District 8'],
-  ),
-  'glodok': _StopDetail(
-    fee: 'Free',
-    ticketNote:
-        'Free entry · Traditional snacks & kopi average Rp 20.000–Rp 50.000.',
-    desc:
-        'Bustling heritage Chinatown alleyways with centuries-old temples and legendary Jakarta street eats.',
-    highlights: ['Kopi Es Tak Kie', 'Petak Enam', 'Culinary'],
-  ),
-  'glodok-alt': _StopDetail(
-    fee: 'Rp 2.500',
-    ticketNote: 'Port entry ticket Rp 2.500 per person · Boat tour optional.',
-    desc:
-        'Historic spice-trade harbor lined with towering traditional wooden Phinisi schooners.',
-    highlights: ['Phinisi Ships', 'Harbor Breeze', 'Photography'],
-  ),
-  'ancol': _StopDetail(
-    fee: 'Rp 30.000',
-    ticketNote:
-        'Ancol gate ticket Rp 30.000 per person · Beachfront promenade included.',
-    desc:
-        'North Jakarta’s waterfront recreation bay with seaside boardwalks, sunset piers, and seafood dining.',
-    highlights: ['Sunset Pier', 'Sea Breeze', 'Waterfront Dining'],
-  ),
-  'ancol-alt': _StopDetail(
-    fee: 'Rp 50.000',
-    ticketNote: 'Exhibition & night market entry varies Rp 35.000–Rp 50.000.',
-    desc:
-        'Major convention and festival ground hosting seasonal fairs, concerts, and night food bazaars.',
-    highlights: ['Night Market', 'Live Events', 'Food Stalls'],
-  ),
-  'tmii': _StopDetail(
-    fee: 'Rp 35.000',
-    ticketNote:
-        'Gate ticket Rp 35.000 · Cable car & museum pavilions Rp 15.000–Rp 50.000.',
-    desc:
-        'Expansive cultural park showcasing traditional architecture and heritage from all 38 Indonesian provinces.',
-    highlights: ['38 Pavilions', 'Cable Car', 'Cultural Park'],
-  ),
-  'tmii-alt': _StopDetail(
-    fee: 'Rp 4.000',
-    ticketNote:
-        'Park entry Rp 4.000 via JakCard · Schmutzer Primate Center Rp 7.500.',
-    desc:
-        '140-hectare tropical urban forest and wildlife park in South Jakarta.',
-    highlights: ['Rainforest Canopy', 'Family Friendly', 'Budget Entry'],
-  ),
-  'scbd': _StopDetail(
-    fee: 'Free',
-    ticketNote: 'Free public access · Specialty coffee & dining pay-as-you-go.',
-    desc:
-        'Trendy South Jakarta neighborhood blending tree-lined Senopati cafes with sleek SCBD skyscrapers.',
-    highlights: ['Senopati Cafes', 'Art Spaces', 'Sunset Skyline'],
-  ),
-  'scbd-alt': _StopDetail(
-    fee: 'Free',
-    ticketNote: 'Free entry · Direct pedestrian access to Thamrin hotels.',
-    desc:
-        'Convenient final stop for Indonesian souvenirs, local fashion, and dinner before returning.',
-    highlights: ['Souvenirs', 'Near Hotel', 'Late Dining'],
-  ),
-};
-
-const Map<String, Offset> _kCuratedCoords = {
-  'monas': Offset(188, 182),
-  'monas-alt': Offset(176, 194),
-  'istiqlal': Offset(215, 162),
-  'istiqlal-alt': Offset(224, 190),
-  'kota-tua': Offset(158, 108),
-  'kota-tua-alt': Offset(164, 138),
-  'grand-indo': Offset(172, 262),
-  'grand-indo-alt': Offset(152, 318),
-  'glodok': Offset(164, 138),
-  'glodok-alt': Offset(145, 88),
-  'ancol': Offset(235, 82),
-  'ancol-alt': Offset(245, 132),
-  'tmii': Offset(305, 385),
-  'tmii-alt': Offset(195, 425),
-  'scbd': Offset(145, 312),
-  'scbd-alt': Offset(172, 262),
-};
-
-enum _PickedTransportKey { transit, driving, cycling, walking }
-
-class _PickedTransportMeta {
-  final _PickedTransportKey key;
-  final String headerLabel;
-  final String footerLabel;
-  final String shortLabel;
-  final String costSubtitle;
-  final IconData costTileIcon;
-  final String costTileLabel;
-  final IconData connectorIcon;
-
-  const _PickedTransportMeta({
-    required this.key,
-    required this.headerLabel,
-    required this.footerLabel,
-    required this.shortLabel,
-    required this.costSubtitle,
-    required this.costTileIcon,
-    required this.costTileLabel,
-    required this.connectorIcon,
-  });
-}
-
-const Map<_PickedTransportKey, _PickedTransportMeta> _kPickedTransportMeta = {
-  _PickedTransportKey.transit: _PickedTransportMeta(
-    key: _PickedTransportKey.transit,
-    headerLabel: 'Transit',
-    footerLabel: 'Public Transportation',
-    shortLabel: 'Transit',
-    costSubtitle: 'Entry tickets + public transit',
-    costTileIcon: Icons.directions_transit_rounded,
-    costTileLabel: 'Public Transit',
-    connectorIcon: Icons.directions_transit_rounded,
-  ),
-  _PickedTransportKey.driving: _PickedTransportMeta(
-    key: _PickedTransportKey.driving,
-    headerLabel: 'Drive',
-    footerLabel: 'Private Car',
-    shortLabel: 'Driving',
-    costSubtitle: 'Entry tickets + est. parking',
-    costTileIcon: Icons.local_parking_rounded,
-    costTileLabel: 'Parking',
-    connectorIcon: Icons.directions_car_rounded,
-  ),
-  _PickedTransportKey.cycling: _PickedTransportMeta(
-    key: _PickedTransportKey.cycling,
-    headerLabel: 'Cycling',
-    footerLabel: 'Cycling',
-    shortLabel: 'Cycling',
-    costSubtitle: 'Entry tickets · Rp 0 cycling',
-    costTileIcon: Icons.directions_bike_rounded,
-    costTileLabel: 'Cycling',
-    connectorIcon: Icons.directions_bike_rounded,
-  ),
-  _PickedTransportKey.walking: _PickedTransportMeta(
-    key: _PickedTransportKey.walking,
-    headerLabel: 'Walking',
-    footerLabel: 'Walking',
-    shortLabel: 'Walking',
-    costSubtitle: 'Entry tickets · Rp 0 walking',
-    costTileIcon: Icons.directions_walk_rounded,
-    costTileLabel: 'Walking',
-    connectorIcon: Icons.directions_walk_rounded,
-  ),
-};
-
-class _DrivingLegGuide {
-  final String via;
-  final String parking;
-  final String price;
-  final int minutes;
-
-  const _DrivingLegGuide({
-    required this.via,
-    required this.parking,
-    required this.price,
-    required this.minutes,
-  });
-}
-
-const Map<String, _DrivingLegGuide> _kSingleDayDrivingGuides = {
-  'monas': _DrivingLegGuide(
-    via: 'Via Jl. M. H. Thamrin',
-    parking: 'Park at IRTI Monas',
-    price: 'Rp 10.000',
-    minutes: 9,
-  ),
-  'monas-alt': _DrivingLegGuide(
-    via: 'Via Jl. Medan Merdeka Barat',
-    parking: 'Museum Nasional Parking Lot',
-    price: 'Rp 10.000',
-    minutes: 9,
-  ),
-  'istiqlal': _DrivingLegGuide(
-    via: 'Via Jl. Medan Merdeka',
-    parking: 'Istiqlal North Gate Parking',
-    price: 'Rp 10.000',
-    minutes: 7,
-  ),
-  'istiqlal-alt': _DrivingLegGuide(
-    via: 'Via Jl. Pejambon',
-    parking: 'Lapangan Banteng Parking',
-    price: 'Rp 10.000',
-    minutes: 8,
-  ),
-  'kota-tua': _DrivingLegGuide(
-    via: 'Via Jl. Gajah Mada',
-    parking: 'Fatahillah Public Lot',
-    price: 'Rp 10.000',
-    minutes: 15,
-  ),
-  'kota-tua-alt': _DrivingLegGuide(
-    via: 'Via Jl. Hayam Wuruk',
-    parking: 'Glodok Chinatown Parking',
-    price: 'Rp 10.000',
-    minutes: 14,
-  ),
-  'grand-indo': _DrivingLegGuide(
-    via: 'Via Jl. M. H. Thamrin',
-    parking: 'Grand Indonesia B1 / Valet',
-    price: 'Rp 15.000',
-    minutes: 17,
-  ),
-  'grand-indo-alt': _DrivingLegGuide(
-    via: 'Via Jl. Jend. Sudirman',
-    parking: 'Ashta District 8 Basement',
-    price: 'Rp 15.000',
-    minutes: 19,
-  ),
-  'return': _DrivingLegGuide(
-    via: 'Via Jl. M. H. Thamrin',
-    parking: 'Hotel Basement Parking',
-    price: 'Included',
-    minutes: 13,
-  ),
-};
-
-_PickedTransportKey _resolvePickedTransport(String mode) {
-  final m = mode.trim().toLowerCase();
-  if (m.contains('walk') ||
-      m.contains('foot') ||
-      m.contains('jalan') ||
-      m.contains('pedestrian')) {
-    return _PickedTransportKey.walking;
-  }
-  if (m.contains('cycl') ||
-      m.contains('bike') ||
-      m.contains('bicycle') ||
-      m.contains('sepeda')) {
-    return _PickedTransportKey.cycling;
-  }
-  if (m.contains('transit') ||
-      m.contains('public') ||
-      m.contains('mrt') ||
-      m.contains('transjakarta') ||
-      m.contains('bus') ||
-      m.contains('train') ||
-      m.contains('rail') ||
-      m.contains('krl') ||
-      m.contains('lrt') ||
-      m.contains('commuter') ||
-      m.contains('shuttle')) {
-    return _PickedTransportKey.transit;
-  }
-  if (m.contains('driv') ||
-      RegExp(r'\bcar\b').hasMatch(m) ||
-      m.contains('rental') ||
-      m.contains('mobil') ||
-      m.contains('taxi') ||
-      m.contains('grab') ||
-      m.contains('gojek') ||
-      m.contains('ride')) {
-    return _PickedTransportKey.driving;
-  }
-  return _PickedTransportKey.transit;
-}
-
-int _extractBaseLegMinutes(String transitStr) {
-  final match =
-      RegExp(r'(\d+)\s*min', caseSensitive: false).firstMatch(transitStr);
-  return int.tryParse(match?.group(1) ?? '') ?? 12;
-}
-
-int _legMinutesForPickedMode({
-  required _PickedTransportKey modeKey,
-  required String detailKey,
-  required int baseMinutes,
-}) {
-  switch (modeKey) {
-    case _PickedTransportKey.driving:
-      final mapped = _kSingleDayDrivingGuides[detailKey]?.minutes;
-      return mapped ?? (baseMinutes * 0.85).round();
-    case _PickedTransportKey.cycling:
-      return (baseMinutes * 1.35).round();
-    case _PickedTransportKey.walking:
-      return (baseMinutes * 2.5).round();
-    case _PickedTransportKey.transit:
-      return baseMinutes;
-  }
-}
-
-int _parseRupiah(String? value) {
-  if (value == null || RegExp(r'free', caseSensitive: false).hasMatch(value)) {
-    return 0;
-  }
-  final digits = value.replaceAll(RegExp(r'[^\d]'), '');
-  return digits.isEmpty ? 0 : (int.tryParse(digits) ?? 0);
-}
-
-String _formatRupiah(int amount) {
-  if (amount <= 0) return 'Free';
-  final s = amount.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < s.length; i++) {
-    final posFromRight = s.length - i;
-    buf.write(s[i]);
-    if (posFromRight > 1 && posFromRight % 3 == 1) {
-      buf.write('.');
-    }
-  }
-  return 'Rp $buf';
-}
 
 class PickedForYouScreen extends StatefulWidget {
   final bool isMulti;
@@ -764,6 +20,9 @@ class PickedForYouScreen extends StatefulWidget {
   final String transport;
   final String departureTime;
   final String returnTime;
+  final String pace;
+  final TravelPreferencesData? initialPreferences;
+  final List<String>? initialStopIds;
   final VoidCallback? onBack;
   final VoidCallback? onClose;
   final VoidCallback? onStartTrip;
@@ -778,6 +37,9 @@ class PickedForYouScreen extends StatefulWidget {
     this.transport = 'Public Transportation',
     this.departureTime = '08:00',
     this.returnTime = '21:00',
+    this.pace = 'Balanced',
+    this.initialPreferences,
+    this.initialStopIds,
     this.onBack,
     this.onClose,
     this.onStartTrip,
@@ -793,10 +55,41 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   bool _isSaved = false;
   late String _departureTimeStr;
 
+  int _loadVersion = 0;
+  bool _isLoadingCityPlan = false;
+  String? _cityLoadError;
+  CuratedDayPlan? _citySingleDayPlan;
+  List<CuratedDayPlan> _cityMultiDayPlans = const [];
+  final Map<String, StopDetail> _cityStopDetails = {};
+  final Map<String, DrivingLegGuide> _cityDrivingGuides = {};
+  final Map<String, Offset> _cityStopCoords = {};
+  final Map<String, CityStopMeta> _cityStopMetaByKey = {};
+  String _cityHeroImageAsset = 'assets/images/jakarta_waterfront_loop.jpg';
+
+  String get _cityShort {
+    final trimmed = widget.destination.split(',').first.trim();
+    return trimmed.isNotEmpty ? trimmed : 'Jakarta';
+  }
+
+  bool get _hasExplicitCatalogIds {
+    final ids = widget.initialStopIds;
+    return ids != null && ids.any((id) => id.startsWith('dest_'));
+  }
+
+  bool get _usesStaticJakartaData =>
+      SmartLoopService.isJakartaContext(city: widget.destination) &&
+      !_hasExplicitCatalogIds;
+
+  List<CuratedDayPlan> get _activeMultiPlans =>
+      _usesStaticJakartaData ? kMultiDayCurated : _cityMultiDayPlans;
+
   @override
   void initState() {
     super.initState();
     _departureTimeStr = widget.departureTime;
+    if (!_usesStaticJakartaData) {
+      _loadCityCuratedPlans();
+    }
   }
 
   @override
@@ -805,24 +98,131 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     if (widget.departureTime != oldWidget.departureTime) {
       _departureTimeStr = widget.departureTime;
     }
+    final idsChanged = (widget.initialStopIds ?? const []).join(',') !=
+        (oldWidget.initialStopIds ?? const []).join(',');
+    final cityConfigChanged = widget.destination != oldWidget.destination ||
+        widget.hotel != oldWidget.hotel ||
+        widget.isMulti != oldWidget.isMulti ||
+        widget.totalDays != oldWidget.totalDays ||
+        widget.transport != oldWidget.transport ||
+        widget.pace != oldWidget.pace ||
+        idsChanged;
+    if (cityConfigChanged) {
+      _activeDayIdx = 0;
+      _swappedKeys.clear();
+      if (!_usesStaticJakartaData) {
+        _loadCityCuratedPlans();
+      }
+    }
+  }
+
+  Future<void> _loadCityCuratedPlans() async {
+    final version = ++_loadVersion;
+    setState(() {
+      _isLoadingCityPlan = true;
+      _cityLoadError = null;
+    });
+
+    final result = await PickedForYouService.loadCityCuratedPlans(
+      cityShort: _cityShort,
+      hotel: widget.hotel,
+      transport: widget.transport,
+      departureTimeStr: _departureTimeStr,
+      pace: widget.pace,
+      isMulti: widget.isMulti,
+      effectiveDays: _effectiveDays,
+      initialStopIds: widget.initialStopIds,
+      initialPreferences: widget.initialPreferences,
+    );
+    if (!mounted || version != _loadVersion) return;
+
+    if (result.errorMessage != null) {
+      setState(() {
+        _citySingleDayPlan = null;
+        _cityMultiDayPlans = const [];
+        _cityLoadError = result.errorMessage;
+        _isLoadingCityPlan = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _cityStopDetails
+        ..clear()
+        ..addAll(result.stopDetails);
+      _cityDrivingGuides
+        ..clear()
+        ..addAll(result.drivingGuides);
+      _cityStopCoords
+        ..clear()
+        ..addAll(result.stopCoords);
+      _cityStopMetaByKey
+        ..clear()
+        ..addAll(result.stopMetaByKey);
+      _citySingleDayPlan = result.singleDayPlan;
+      _cityMultiDayPlans = result.multiDayPlans;
+      if (result.heroImageAsset != null && result.heroImageAsset!.isNotEmpty) {
+        _cityHeroImageAsset = result.heroImageAsset!;
+      }
+      _isLoadingCityPlan = false;
+    });
+  }
+
+  StopDetail? _stopDetailFor(String detailKey) {
+    if (_usesStaticJakartaData) {
+      return kStopDetails[detailKey];
+    }
+    return _cityStopDetails[detailKey] ?? kStopDetails[detailKey];
+  }
+
+  Offset _stopCoordFor(String detailKey) {
+    if (_usesStaticJakartaData) {
+      return kCuratedCoords[detailKey] ?? const Offset(185, 236);
+    }
+    return _cityStopCoords[detailKey] ??
+        kCuratedCoords[detailKey] ??
+        const Offset(185, 236);
   }
 
   int get _effectiveDays => widget.isMulti ? widget.totalDays.clamp(2, 7) : 1;
 
-  int get _visibleDayCount => widget.isMulti
-      ? (_effectiveDays < _kMultiDayCurated.length
-          ? _effectiveDays
-          : _kMultiDayCurated.length)
-      : 1;
+  int get _visibleDayCount {
+    if (!widget.isMulti) return 1;
+    final plans = _activeMultiPlans;
+    if (plans.isEmpty) return 0;
+    return _effectiveDays < plans.length ? _effectiveDays : plans.length;
+  }
 
-  _CuratedDayPlan get _activeDayPlan => widget.isMulti
-      ? _kMultiDayCurated[_activeDayIdx % _kMultiDayCurated.length]
-      : const _CuratedDayPlan(
-          dayTitle: 'Day 1 · Heart of Jakarta',
-          distance: '14.8 km',
-          saved: '38m Saved',
-          stops: _kSingleDayCurated,
+  CuratedDayPlan get _activeDayPlan {
+    if (_usesStaticJakartaData) {
+      return widget.isMulti
+          ? kMultiDayCurated[_activeDayIdx % kMultiDayCurated.length]
+          : const CuratedDayPlan(
+              dayTitle: 'Day 1 · Heart of Jakarta',
+              distance: '14.8 km',
+              saved: '38m Saved',
+              stops: kSingleDayCurated,
+            );
+    }
+    if (widget.isMulti) {
+      if (_cityMultiDayPlans.isNotEmpty) {
+        return _cityMultiDayPlans[_activeDayIdx % _cityMultiDayPlans.length];
+      }
+      return CuratedDayPlan(
+        dayTitle: 'Day 1 · $_cityShort',
+        distance: '0.0 km',
+        saved: '0m Saved',
+        stops: const [],
+      );
+    }
+    return _citySingleDayPlan ??
+        CuratedDayPlan(
+          dayTitle: 'Day 1 · Highlights of $_cityShort',
+          distance: '0.0 km',
+          saved: '0m Saved',
+          stops: const [],
         );
+  }
 
   Future<void> _pickDepartureTime() async {
     final currentMin =
@@ -835,228 +235,133 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       ),
     );
     if (picked == null || !mounted) return;
+    final nextTime =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    if (nextTime == _departureTimeStr) return;
     setState(() {
-      _departureTimeStr =
-          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      _departureTimeStr = nextTime;
+      _isSaved = false;
     });
   }
 
-  int _parseDurationMinutes(String text) {
-    final hoursMatch = RegExp(r'(\d+)\s*h').firstMatch(text);
-    final minsMatch = RegExp(r'(\d+)\s*m').firstMatch(text);
-    final h = hoursMatch != null ? int.tryParse(hoursMatch.group(1)!) ?? 0 : 0;
-    final m = minsMatch != null ? int.tryParse(minsMatch.group(1)!) ?? 0 : 0;
-    final total = h * 60 + m;
-    return total > 0 ? total : 90;
-  }
+  String _formatDurationMin(int mins) =>
+      PickedForYouService.formatDurationMin(mins);
 
-  String _formatDurationMin(int mins) {
-    final h = mins ~/ 60;
-    final m = mins % 60;
-    if (h <= 0) return '${m}m';
-    return '${h}h ${m.toString().padLeft(2, '0')}m';
-  }
-
-  ({
-    String detailKey,
-    String serviceId,
-    String name,
-    String area,
-    String img,
-    String reason,
-    String baseHours,
-    int durationMin,
-  }) _resolvedStopMeta(int dayIdx, _CuratedStop stop) {
-    final isSwapped = _swappedKeys.contains('$dayIdx-${stop.id}');
-    final detailKey = isSwapped ? '${stop.id}-alt' : stop.id;
-    final name = isSwapped ? stop.altName : stop.name;
-    final area = isSwapped ? stop.altArea : stop.area;
-    final img = isSwapped ? stop.altImageAsset : stop.imageAsset;
-    final reason = isSwapped ? stop.altReason : stop.reason;
-    final lower = name.toLowerCase();
-
-    String serviceId = detailKey;
-    String baseHours = stop.openHours;
-    int durationMin = _parseDurationMinutes(stop.duration);
-
-    if (isSwapped) {
-      if (lower.contains('national museum')) {
-        serviceId = 'monas-alt';
-        baseHours = '08:00 – 16:00';
-        durationMin = 90;
-      } else if (lower.contains('lapangan banteng')) {
-        serviceId = 'istiqlal-alt';
-        baseHours = '06:00 – 21:00';
-        durationMin = 75;
-      } else if (lower.contains('bank indonesia')) {
-        serviceId = 'museum-bi';
-        baseHours = '08:00 – 15:30';
-        durationMin = 90;
-      } else if (lower.contains('glodok')) {
-        serviceId = 'glodok';
-        baseHours = '07:00 – 19:00';
-        durationMin = 105;
-      } else if (lower.contains('scbd') || lower.contains('ashta')) {
-        serviceId = 'grand-indo-alt';
-        baseHours = '10:00 – 23:00';
-        durationMin = 150;
-      } else if (lower.contains('sunda kelapa')) {
-        serviceId = 'glodok-alt';
-        baseHours = '06:00 – 18:00';
-        durationMin = 90;
-      } else if (lower.contains('jiexpo') || lower.contains('kemayoran')) {
-        serviceId = 'ancol-alt';
-        baseHours = '10:00 – 22:00';
-        durationMin = 120;
-      } else if (lower.contains('ragunan')) {
-        serviceId = 'ragunan';
-        baseHours = '07:00 – 16:00';
-        durationMin = 150;
-      } else if (lower.contains('grand indonesia')) {
-        serviceId = 'grand-indo';
-        baseHours = '10:00 – 22:00';
-        durationMin = 150;
-      }
-    }
-
-    return (
-      detailKey: detailKey,
-      serviceId: serviceId,
-      name: name,
-      area: area,
-      img: img,
-      reason: reason,
-      baseHours: baseHours,
-      durationMin: durationMin,
-    );
-  }
-
-  SmartDaySchedule _computeScheduleForDay(int dayIdx, _CuratedDayPlan plan) {
-    final modeKey = _modeKey;
-    final origin = SmartLoopService.resolveOriginCoords(
-      widget.hotel,
-      widget.destination,
-    );
-    final dayDate = DateTime.now().add(Duration(days: dayIdx));
-    final legMins = <int>[];
-    final orderedStops = <({
-      String id,
-      String name,
-      GeoCoord coord,
-      String hours,
-      int durationMin,
-    })>[];
-
-    for (final stop in plan.stops) {
-      final meta = _resolvedStopMeta(dayIdx, stop);
-      legMins.add(
-        _legMinutesForPickedMode(
-          modeKey: modeKey,
-          detailKey: meta.detailKey,
-          baseMinutes: _extractBaseLegMinutes(stop.transit),
-        ),
+  PickedStopMeta _resolvedStopMeta(int dayIdx, CuratedStop stop) =>
+      PickedForYouService.resolveStopMeta(
+        dayIdx: dayIdx,
+        stop: stop,
+        swappedKeys: _swappedKeys,
+        usesStaticJakartaData: _usesStaticJakartaData,
+        cityStopMetaByKey: _cityStopMetaByKey,
       );
-      orderedStops.add((
-        id: meta.serviceId,
-        name: meta.name,
-        coord: SmartLoopService.resolveStopCoords(
-          meta.serviceId,
-          area: meta.area,
-          city: widget.destination,
-        ),
-        hours: meta.baseHours,
-        durationMin: meta.durationMin,
-      ));
-    }
-    legMins.add(
-      _legMinutesForPickedMode(
-        modeKey: modeKey,
-        detailKey: 'return',
-        baseMinutes: 15,
-      ),
-    );
 
-    final depMin =
-        SmartLoopService.parseTimeMinutes(_departureTimeStr) ?? (8 * 60);
-    return SmartLoopService.buildOpeningAwareSchedule(
-      origin: origin,
-      orderedStops: orderedStops,
-      travelMode: widget.transport,
-      departureMin: depMin,
-      legMinsOverride: legMins,
-      tripWeekday: dayDate.weekday,
-      includeLunchBreak: true,
-    );
-  }
+  SmartDaySchedule _computeScheduleForDay(int dayIdx, CuratedDayPlan plan) =>
+      PickedForYouService.computeScheduleForDay(
+        dayIdx: dayIdx,
+        plan: plan,
+        modeKey: _modeKey,
+        hotel: widget.hotel,
+        destination: widget.destination,
+        transport: widget.transport,
+        departureTimeStr: _departureTimeStr,
+        swappedKeys: _swappedKeys,
+        usesStaticJakartaData: _usesStaticJakartaData,
+        cityStopMetaByKey: _cityStopMetaByKey,
+      );
 
-  _TransitGuide _getTransitGuide(String detailKey) {
-    if (!widget.isMulti && detailKey == 'kota-tua') {
-      return _kKotaTuaSingleDayGuide;
-    }
-    return _kPublicTransitGuides[detailKey] ?? _kPublicTransitGuides['return']!;
-  }
+  TransitGuide _getTransitGuide(
+    String detailKey, {
+    String? fromId,
+    String? toId,
+    String? fromName,
+    String? toName,
+  }) =>
+      PickedForYouService.getTransitGuide(
+        detailKey: detailKey,
+        usesStaticJakartaData: _usesStaticJakartaData,
+        isMulti: widget.isMulti,
+        hotel: widget.hotel,
+        cityShort: _cityShort,
+        fromId: fromId,
+        toId: toId,
+        fromName: fromName,
+        toName: toName,
+      );
 
-  _PickedTransportKey get _modeKey => _resolvePickedTransport(widget.transport);
+  PickedTransportKey get _modeKey =>
+      PickedForYouService.resolvePickedTransport(widget.transport);
 
-  _PickedTransportMeta get _modeMeta => _kPickedTransportMeta[_modeKey]!;
+  PickedTransportMeta get _modeMeta => kPickedTransportMeta[_modeKey]!;
 
-  _DrivingLegGuide _getDrivingGuide(String detailKey) {
-    return _kSingleDayDrivingGuides[detailKey] ??
-        const _DrivingLegGuide(
-          via: 'City Arterial Route',
-          parking: 'Designated Stop Parking',
-          price: 'Rp 10.000',
-          minutes: 12,
-        );
-  }
+  DrivingLegGuide _getDrivingGuide(String detailKey) =>
+      PickedForYouService.getDrivingGuide(
+        detailKey: detailKey,
+        usesStaticJakartaData: _usesStaticJakartaData,
+        cityShort: _cityShort,
+        transport: widget.transport,
+        cityDrivingGuides: _cityDrivingGuides,
+      );
 
-  ({int tickets, int transit, int total}) _calcDayCost(
-    List<_CuratedStop> stops,
-    int dayIdx,
-  ) {
-    final modeKey = _modeKey;
-    int tickets = 0;
-    int transit = 0;
-    for (final stop in stops) {
-      final isSwapped = _swappedKeys.contains('$dayIdx-${stop.id}');
-      final key = isSwapped ? '${stop.id}-alt' : stop.id;
-      final detail = _kStopDetails[key];
-      tickets += _parseRupiah(detail?.fee);
-      if (modeKey == _PickedTransportKey.transit) {
-        final guide = _getTransitGuide(key);
-        transit += _parseRupiah(guide.price);
-      } else if (modeKey == _PickedTransportKey.driving) {
-        transit += _parseRupiah(_getDrivingGuide(key).price);
-      }
-    }
-    if (modeKey == _PickedTransportKey.transit) {
-      transit += _parseRupiah(_kPublicTransitGuides['return']?.price);
-    }
-    return (tickets: tickets, transit: transit, total: tickets + transit);
-  }
+  PickedDayCost _calcDayCost(List<CuratedStop> stops, int dayIdx) =>
+      PickedForYouService.calculateDayCost(
+        stops: stops,
+        dayIdx: dayIdx,
+        modeKey: _modeKey,
+        hotel: widget.hotel,
+        cityShort: _cityShort,
+        transport: widget.transport,
+        isMulti: widget.isMulti,
+        usesStaticJakartaData: _usesStaticJakartaData,
+        swappedKeys: _swappedKeys,
+        cityStopMetaByKey: _cityStopMetaByKey,
+        cityStopDetails: _cityStopDetails,
+        cityDrivingGuides: _cityDrivingGuides,
+      );
 
   int _calcGrandTotalCost() {
     if (!widget.isMulti) {
       return _calcDayCost(_activeDayPlan.stops, _activeDayIdx).total;
     }
+    final plans = _activeMultiPlans;
     int sum = 0;
     for (int d = 0; d < _visibleDayCount; d++) {
-      sum += _calcDayCost(_kMultiDayCurated[d].stops, d).total;
+      sum += _calcDayCost(plans[d].stops, d).total;
     }
     return sum;
   }
 
+  PickedDisplayMetrics _computeDisplayMetrics(
+    int dayIdx,
+    CuratedDayPlan plan,
+    SmartDaySchedule schedule,
+  ) =>
+      PickedForYouService.computeDisplayMetrics(
+        dayIdx: dayIdx,
+        plan: plan,
+        schedule: schedule,
+        swappedKeys: _swappedKeys,
+        departureTimeStr: _departureTimeStr,
+        initialDepartureTime: widget.departureTime,
+        hotel: widget.hotel,
+        destination: widget.destination,
+        transport: widget.transport,
+        usesStaticJakartaData: _usesStaticJakartaData,
+        cityStopMetaByKey: _cityStopMetaByKey,
+      );
+
   List<ActiveTripDayPlan> _buildActiveDayPlans() {
+    final plans = _activeMultiPlans;
+    if (plans.isEmpty) return const [];
     final count = _visibleDayCount;
     return List<ActiveTripDayPlan>.generate(count, (dIdx) {
-      final plan = _kMultiDayCurated[dIdx % _kMultiDayCurated.length];
+      final plan = plans[dIdx % plans.length];
       final schedule = _computeScheduleForDay(dIdx, plan);
+      final metrics = _computeDisplayMetrics(dIdx, plan, schedule);
       final parts = plan.dayTitle.split(' · ');
       final theme =
           parts.length > 1 ? parts.sublist(1).join(' · ') : plan.dayTitle;
-      final distKm =
-          double.tryParse(plan.distance.replaceAll(RegExp(r'[^0-9.]'), '')) ??
-              12.4;
+      final distKm = metrics.distKm > 0 ? metrics.distKm : 12.4;
       final totalTransitMin = schedule.stops.fold<int>(
             0,
             (sum, s) => sum + s.legMin,
@@ -1075,7 +380,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
               ? sched.effectiveHours
               : meta.baseHours,
           imageAsset: meta.img,
-          mapCoord: _kCuratedCoords[meta.detailKey] ?? const Offset(185, 236),
+          mapCoord: _stopCoordFor(meta.detailKey),
         );
       });
       return ActiveTripDayPlan(
@@ -1096,10 +401,11 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       } else {
         _swappedKeys.add(key);
       }
+      _isSaved = false;
     });
   }
 
-  void _openStopDetailSheet(int dayIdx, _CuratedStop stop, int stopIndex) {
+  void _openStopDetailSheet(int dayIdx, CuratedStop stop, int stopIndex) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1107,16 +413,17 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            final plan = widget.isMulti
-                ? _kMultiDayCurated[dayIdx % _kMultiDayCurated.length]
+            final plans = _activeMultiPlans;
+            final plan = widget.isMulti && plans.isNotEmpty
+                ? plans[dayIdx % plans.length]
                 : _activeDayPlan;
             final schedule = _computeScheduleForDay(dayIdx, plan);
             final schedStop = stopIndex < schedule.stops.length
                 ? schedule.stops[stopIndex]
                 : null;
             final meta = _resolvedStopMeta(dayIdx, stop);
-            final detail = _kStopDetails[meta.detailKey] ??
-                const _StopDetail(
+            final detail = _stopDetailFor(meta.detailKey) ??
+                const StopDetail(
                   fee: 'Free',
                   ticketNote: 'Standard public access.',
                   desc: '',
@@ -1522,7 +829,27 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     );
   }
 
+  Future<void> _openGoogleMapsLoop() async {
+    if (_activeDayPlan.stops.isEmpty) return;
+    final stops = _activeDayPlan.stops.map((stop) {
+      final meta = _resolvedStopMeta(_activeDayIdx, stop);
+      return (
+        id: _usesStaticJakartaData ? meta.detailKey : meta.serviceId,
+        name: meta.name,
+      );
+    }).toList();
+    await launchGoogleMapsCircularRoute(
+      context,
+      hotel: widget.hotel,
+      stops: stops,
+      transport: widget.transport,
+      activeLegIdx: 0,
+      city: _cityShort,
+    );
+  }
+
   void _handleMapTap() {
+    if (_activeDayPlan.stops.isEmpty) return;
     if (widget.isMulti) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -1539,21 +866,23 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       return;
     }
     final navStops = _activeDayPlan.stops.map((stop) {
-      final isSwapped = _swappedKeys.contains('0-${stop.id}');
-      final resolvedKey = isSwapped ? '${stop.id}-alt' : stop.id;
+      final meta = _resolvedStopMeta(0, stop);
       return SingleDayNavStop(
-        id: stop.id,
-        guideKey: resolvedKey,
-        name: isSwapped ? stop.altName : stop.name,
+        id: meta.serviceId,
+        guideKey: meta.detailKey,
+        name: meta.name,
       );
     }).toList();
+    final schedule = _computeScheduleForDay(0, _activeDayPlan);
+    final liveDist =
+        _computeDisplayMetrics(0, _activeDayPlan, schedule).distance;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (routeCtx) => SingleDayLiveNavigationScreen(
           tripName: widget.tripName,
           hotel: widget.hotel,
           transport: widget.transport,
-          distLabel: _activeDayPlan.distance,
+          distLabel: liveDist,
           stops: navStops,
           initialLegIdx: 0,
           onBack: () => Navigator.of(routeCtx).pop(),
@@ -1567,24 +896,44 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   }
 
   void _handleSaveOnly() {
+    if (_activeDayPlan.stops.isEmpty) return;
+    final plans = _activeMultiPlans;
     final days = widget.isMulti ? _visibleDayCount : 1;
     final stopsCount = widget.isMulti
         ? List<int>.generate(
             days,
-            (i) => _kMultiDayCurated[i % _kMultiDayCurated.length].stops.length,
+            (i) => plans[i % plans.length].stops.length,
           ).fold<int>(0, (a, b) => a + b)
         : _activeDayPlan.stops.length;
+    final activeSchedule =
+        _computeScheduleForDay(_activeDayIdx, _activeDayPlan);
+    final activeMetrics =
+        _computeDisplayMetrics(_activeDayIdx, _activeDayPlan, activeSchedule);
+    final totalDistKm = widget.isMulti
+        ? List<double>.generate(
+            days,
+            (i) {
+              final p = plans[i % plans.length];
+              final s = _computeScheduleForDay(i, p);
+              return _computeDisplayMetrics(i, p, s).distKm;
+            },
+          ).fold<double>(0.0, (a, b) => a + b)
+        : 0.0;
+    final distanceLabel = widget.isMulti
+        ? '${totalDistKm.toStringAsFixed(1)} km'
+        : activeMetrics.distance;
     final totalCost = _calcGrandTotalCost();
     final costLabel = totalCost >= 1000
         ? 'Rp ${(totalCost / 1000).round()}K'
-        : _formatRupiah(totalCost);
+        : PickedForYouService.formatRupiah(totalCost);
     final heroImg = widget.isMulti
-        ? 'assets/images/jakarta_waterfront_loop.jpg'
+        ? (_usesStaticJakartaData
+            ? 'assets/images/jakarta_waterfront_loop.jpg'
+            : _cityHeroImageAsset)
         : (_activeDayPlan.stops.isNotEmpty
-            ? _activeDayPlan.stops.first.imageAsset
-            : 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg');
+            ? _resolvedStopMeta(0, _activeDayPlan.stops.first).img
+            : _cityHeroImageAsset);
 
-    final activeSchedule = _computeScheduleForDay(_activeDayIdx, _activeDayPlan);
     final effectiveDep = activeSchedule.effectiveDepartureTime;
     final effectiveRet = activeSchedule.returnTime;
 
@@ -1601,7 +950,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
         totalDays: days,
         isCustom: false,
         stopsCount: stopsCount,
-        distanceLabel: widget.isMulti ? '42.5 km' : _activeDayPlan.distance,
+        distanceLabel: distanceLabel,
         costLabel: costLabel,
         imageAsset: heroImg,
         savedAtMs: DateTime.now().millisecondsSinceEpoch,
@@ -1624,11 +973,14 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   }
 
   void _handleStartTrip() {
+    if (_activeDayPlan.stops.isEmpty) return;
     setState(() => _isSaved = true);
     final today = DateTime.now();
     if (widget.isMulti) {
+      final plans = _activeMultiPlans;
+      if (plans.isEmpty) return;
       final builtPlans = _buildActiveDayPlans();
-      final day0Schedule = _computeScheduleForDay(0, _kMultiDayCurated.first);
+      final day0Schedule = _computeScheduleForDay(0, plans.first);
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (routeContext) => ActiveMultiDayTripScreen(
@@ -1672,7 +1024,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
               ? '${sched.legMin} min · ${stop.transit.split('·').last.trim()}'
               : stop.transit,
           imageAsset: meta.img,
-          mapCoord: _kCuratedCoords[meta.detailKey] ?? const Offset(185, 236),
+          mapCoord: _stopCoordFor(meta.detailKey),
         );
       },
     );
@@ -1685,7 +1037,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
           transport: widget.transport,
           departureTime: schedule.effectiveDepartureTime,
           returnTime: schedule.returnTime,
-          distLabel: _activeDayPlan.distance,
+          distLabel:
+              _computeDisplayMetrics(0, _activeDayPlan, schedule).distance,
           stops: builtSingleStops,
           tripDate: today,
           onBack: () => Navigator.of(routeContext).pop(),
@@ -1713,7 +1066,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     final grandTotal = _calcGrandTotalCost();
     final modeMeta = _modeMeta;
     final modeKey = modeMeta.key;
-    final showPublic = modeKey == _PickedTransportKey.transit;
+    final showPublic = modeKey == PickedTransportKey.transit;
 
     return Scaffold(
       backgroundColor: FuntaColors.surface,
@@ -1797,163 +1150,261 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
 
               // Main Scrollable Content
               Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(20, 16, 20, 130 + bottomInset),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Hero Card
-                      _buildHeroCard(dayPlan, schedule),
-                      const SizedBox(height: 16),
-
-                      // Estimated Trip Cost Summary Card
-                      _buildCostSummaryCard(
-                        dayCost: dayCost,
-                        grandTotal: grandTotal,
-                        modeMeta: modeMeta,
-                      ),
-                      if (schedule.warnings.isNotEmpty ||
-                          schedule.wasDepartureAdjusted) ...[
-                        const SizedBox(height: 12),
-                        _buildOpeningSyncBanner(schedule),
-                      ],
-                      const SizedBox(height: 20),
-
-                      // Multi-Day Tabs & Theme Strip
-                      if (widget.isMulti) ...[
-                        _buildDayTabsSection(dayPlan),
-                        const SizedBox(height: 20),
-                      ],
-
-                      // Section Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            widget.isMulti
-                                ? 'Step-by-Step Route'
-                                : 'Recommended Stops',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: FuntaColors.onSurface,
+                child: (!_usesStaticJakartaData && _isLoadingCityPlan)
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(
+                              color: FuntaColors.primary,
                             ),
-                          ),
-                          if (widget.isMulti)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: FuntaColors.surfaceContainer,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: const BoxDecoration(
-                                      color: FuntaColors.primary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  const Text(
-                                    'Circular Flow',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            const Text(
-                              'Tap Swap to customize',
-                              style: TextStyle(
-                                fontSize: 11,
+                            const SizedBox(height: 14),
+                            Text(
+                              'Curating best spots in $_cityShort...',
+                              style: const TextStyle(
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: FuntaColors.onSurfaceVariant,
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Start Anchor
-                      _buildStartAnchor(schedule),
-
-                      // Stops + Transit Connectors + Lunch Break
-                      for (int i = 0; i < dayPlan.stops.length; i++) ...[
-                        const SizedBox(height: 10),
-                        Builder(
-                          builder: (_) {
-                            final stop = dayPlan.stops[i];
-                            final meta = _resolvedStopMeta(_activeDayIdx, stop);
-                            final legMin = i < schedule.stops.length
-                                ? schedule.stops[i].legMin
-                                : _legMinutesForPickedMode(
-                                    modeKey: modeKey,
-                                    detailKey: meta.detailKey,
-                                    baseMinutes:
-                                        _extractBaseLegMinutes(stop.transit),
-                                  );
-                            return _buildTransitConnector(
-                              labelText: i == 0
-                                  ? 'Stay → Stop 1'
-                                  : 'Stop $i → Stop ${i + 1}',
-                              timeText: '$legMin min',
-                              guide: _getTransitGuide(meta.detailKey),
-                              drivingGuide: _getDrivingGuide(meta.detailKey),
-                              modeMeta: modeMeta,
-                              showPublic: showPublic,
-                            );
-                          },
+                          ],
                         ),
-                        if (i < schedule.stops.length &&
-                            schedule.stops[i].adjustmentNote != null) ...[
-                          const SizedBox(height: 8),
-                          _buildScheduleBufferNote(
-                            schedule.stops[i].adjustmentNote!,
-                            isWarning: schedule.stops[i].arrivedClosed ||
-                                schedule.stops[i].closedOnDate,
+                      )
+                    : (!_usesStaticJakartaData &&
+                            _cityLoadError != null &&
+                            dayPlan.stops.isEmpty)
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.map_outlined,
+                                    size: 40,
+                                    color: FuntaColors.outline,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _cityLoadError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: FuntaColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  FilledButton(
+                                    onPressed: _loadCityCuratedPlans,
+                                    child: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(
+                                20, 16, 20, 130 + bottomInset),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Hero Card
+                                _buildHeroCard(dayPlan, schedule),
+                                const SizedBox(height: 16),
+
+                                // Estimated Trip Cost Summary Card
+                                _buildCostSummaryCard(
+                                  dayCost: dayCost,
+                                  grandTotal: grandTotal,
+                                  modeMeta: modeMeta,
+                                ),
+                                if (schedule.warnings.isNotEmpty ||
+                                    schedule.wasDepartureAdjusted) ...[
+                                  const SizedBox(height: 12),
+                                  _buildOpeningSyncBanner(schedule),
+                                ],
+                                const SizedBox(height: 20),
+
+                                // Multi-Day Tabs & Theme Strip
+                                if (widget.isMulti && _visibleDayCount > 0) ...[
+                                  _buildDayTabsSection(dayPlan),
+                                  const SizedBox(height: 20),
+                                ],
+
+                                // Section Header
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      widget.isMulti
+                                          ? 'Step-by-Step Route'
+                                          : 'Recommended Stops',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: FuntaColors.onSurface,
+                                      ),
+                                    ),
+                                    if (widget.isMulti)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: FuntaColors.surfaceContainer,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: const BoxDecoration(
+                                                color: FuntaColors.primary,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            const Text(
+                                              'Circular Flow',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: FuntaColors.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    else
+                                      const Text(
+                                        'Tap Swap to customize',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: FuntaColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+
+                                // Start Anchor
+                                _buildStartAnchor(schedule),
+
+                                // Stops + Transit Connectors + Lunch Break
+                                for (int i = 0;
+                                    i < dayPlan.stops.length;
+                                    i++) ...[
+                                  const SizedBox(height: 10),
+                                  Builder(
+                                    builder: (_) {
+                                      final stop = dayPlan.stops[i];
+                                      final meta = _resolvedStopMeta(
+                                          _activeDayIdx, stop);
+                                      final prevMeta = i > 0
+                                          ? _resolvedStopMeta(
+                                              _activeDayIdx,
+                                              dayPlan.stops[i - 1],
+                                            )
+                                          : null;
+                                      final legMin = i < schedule.stops.length
+                                          ? schedule.stops[i].legMin
+                                          : PickedForYouService
+                                              .legMinutesForPickedMode(
+                                              modeKey: modeKey,
+                                              detailKey: meta.detailKey,
+                                              baseMinutes: PickedForYouService
+                                                  .extractBaseLegMinutes(
+                                                      stop.transit),
+                                            );
+                                      return _buildTransitConnector(
+                                        labelText: i == 0
+                                            ? 'Stay → Stop 1'
+                                            : 'Stop $i → Stop ${i + 1}',
+                                        timeText: '$legMin min',
+                                        guide: _getTransitGuide(
+                                          meta.detailKey,
+                                          fromId:
+                                              prevMeta?.serviceId ?? 'hotel',
+                                          toId: meta.serviceId,
+                                          fromName:
+                                              prevMeta?.name ?? widget.hotel,
+                                          toName: meta.name,
+                                        ),
+                                        drivingGuide:
+                                            _getDrivingGuide(meta.detailKey),
+                                        modeMeta: modeMeta,
+                                        showPublic: showPublic,
+                                      );
+                                    },
+                                  ),
+                                  if (i < schedule.stops.length &&
+                                      schedule.stops[i].adjustmentNote !=
+                                          null) ...[
+                                    const SizedBox(height: 8),
+                                    _buildScheduleBufferNote(
+                                      schedule.stops[i].adjustmentNote!,
+                                      isWarning:
+                                          schedule.stops[i].arrivedClosed ||
+                                              schedule.stops[i].closedOnDate,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  _buildStopCard(
+                                    i,
+                                    dayPlan.stops[i],
+                                    i < schedule.stops.length
+                                        ? schedule.stops[i]
+                                        : null,
+                                  ),
+                                  if (schedule.lunchAfterStopIndex == i &&
+                                      schedule.lunchStartMin != null) ...[
+                                    const SizedBox(height: 10),
+                                    _buildLunchBreakTimelineCard(schedule),
+                                  ],
+                                ],
+
+                                // Return Connector
+                                const SizedBox(height: 10),
+                                Builder(
+                                  builder: (_) {
+                                    final lastMeta = dayPlan.stops.isNotEmpty
+                                        ? _resolvedStopMeta(
+                                            _activeDayIdx,
+                                            dayPlan.stops.last,
+                                          )
+                                        : null;
+                                    return _buildTransitConnector(
+                                      labelText:
+                                          'Stop ${dayPlan.stops.length} → Return',
+                                      timeText: '${schedule.returnLegMin} min',
+                                      guide: _getTransitGuide(
+                                        'return',
+                                        fromId: lastMeta?.serviceId ?? 'hotel',
+                                        toId: 'hotel',
+                                        fromName:
+                                            lastMeta?.name ?? widget.hotel,
+                                        toName: widget.hotel,
+                                      ),
+                                      drivingGuide: _getDrivingGuide('return'),
+                                      modeMeta: modeMeta,
+                                      showPublic: showPublic,
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Return Anchor
+                                _buildReturnAnchor(schedule),
+                              ],
+                            ),
                           ),
-                        ],
-                        const SizedBox(height: 10),
-                        _buildStopCard(
-                          i,
-                          dayPlan.stops[i],
-                          i < schedule.stops.length ? schedule.stops[i] : null,
-                        ),
-                        if (schedule.lunchAfterStopIndex == i &&
-                            schedule.lunchStartMin != null) ...[
-                          const SizedBox(height: 10),
-                          _buildLunchBreakTimelineCard(schedule),
-                        ],
-                      ],
-
-                      // Return Connector
-                      const SizedBox(height: 10),
-                      _buildTransitConnector(
-                        labelText: 'Stop ${dayPlan.stops.length} → Return',
-                        timeText: '${schedule.returnLegMin} min',
-                        guide: _kPublicTransitGuides['return']!,
-                        drivingGuide: _getDrivingGuide('return'),
-                        modeMeta: modeMeta,
-                        showPublic: showPublic,
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Return Anchor
-                      _buildReturnAnchor(schedule),
-                    ],
-                  ),
-                ),
               ),
             ],
           ),
@@ -1981,7 +1432,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${dayPlan.stops.length} stops · ${dayPlan.distance} · ${widget.isMulti ? widget.transport : modeMeta.footerLabel}',
+                          '${dayPlan.stops.length} stops · ${_computeDisplayMetrics(_activeDayIdx, dayPlan, schedule).distance} · ${widget.isMulti ? widget.transport : modeMeta.footerLabel}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -2121,7 +1572,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     );
   }
 
-  Widget _buildHeroCard(_CuratedDayPlan dayPlan, SmartDaySchedule schedule) {
+  Widget _buildHeroCard(CuratedDayPlan dayPlan, SmartDaySchedule schedule) {
     final hasWarning = schedule.warnings.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(20),
@@ -2197,8 +1648,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
           const SizedBox(height: 14),
           Text(
             widget.isMulti
-                ? "$_effectiveDays days of Jakarta's best, auto-grouped"
-                : 'Handpicked Jakarta highlights, zero backtracking',
+                ? "$_effectiveDays days of $_cityShort's best, auto-grouped"
+                : 'Handpicked $_cityShort highlights, zero backtracking',
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
@@ -2234,11 +1685,66 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
             children: [
               _buildMetricTile('${dayPlan.stops.length} Stops', 'Top Picks'),
               const SizedBox(width: 8),
-              _buildMetricTile(dayPlan.distance, 'Shortest Loop'),
+              _buildMetricTile(
+                _computeDisplayMetrics(_activeDayIdx, dayPlan, schedule)
+                    .distance,
+                'Shortest Loop',
+              ),
               const SizedBox(width: 8),
-              _buildMetricTile(dayPlan.saved, 'vs. Unordered'),
+              _buildMetricTile(
+                _computeDisplayMetrics(_activeDayIdx, dayPlan, schedule).saved,
+                'vs. Unordered',
+              ),
             ],
           ),
+          if (dayPlan.stops.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Material(
+              color: const Color(0x33FFFFFF),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                onTap: _openGoogleMapsLoop,
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.directions_rounded,
+                        size: 16,
+                        color: FuntaColors.onPrimary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          googleMapsTravelMode(widget.transport) == 'transit'
+                              ? 'Open First Leg in Google Maps'
+                              : 'Open Full Loop in Google Maps',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 14,
+                        color: FuntaColors.onPrimary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -2284,7 +1790,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   Widget _buildCostSummaryCard({
     required ({int tickets, int transit, int total}) dayCost,
     required int grandTotal,
-    required _PickedTransportMeta modeMeta,
+    required PickedTransportMeta modeMeta,
   }) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -2352,7 +1858,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    _formatRupiah(dayCost.total),
+                    PickedForYouService.formatRupiah(dayCost.total),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -2381,7 +1887,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                 child: _buildCostMiniTile(
                   icon: Icons.confirmation_number_outlined,
                   label: 'Tickets',
-                  amount: _formatRupiah(dayCost.tickets),
+                  amount: PickedForYouService.formatRupiah(dayCost.tickets),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2389,7 +1895,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                 child: _buildCostMiniTile(
                   icon: modeMeta.costTileIcon,
                   label: modeMeta.costTileLabel,
-                  amount: _formatRupiah(dayCost.transit),
+                  amount: PickedForYouService.formatRupiah(dayCost.transit),
                 ),
               ),
             ],
@@ -2417,7 +1923,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                     ),
                   ),
                   Text(
-                    _formatRupiah(grandTotal),
+                    PickedForYouService.formatRupiah(grandTotal),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
@@ -2474,7 +1980,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     );
   }
 
-  Widget _buildDayTabsSection(_CuratedDayPlan dayPlan) {
+  Widget _buildDayTabsSection(CuratedDayPlan dayPlan) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2513,29 +2019,66 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
             children: [
               for (int i = 0; i < _visibleDayCount; i++) ...[
                 Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => _activeDayIdx = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: i == _activeDayIdx
-                            ? FuntaColors.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Day ${i + 1}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: i == _activeDayIdx
-                              ? FuntaColors.onPrimary
-                              : FuntaColors.onSurfaceVariant,
+                  child: Builder(
+                    builder: (_) {
+                      final plans = _activeMultiPlans;
+                      final tabSchedule = i < plans.length
+                          ? _computeScheduleForDay(i, plans[i])
+                          : null;
+                      final hasClosed =
+                          tabSchedule?.stops.any((s) => s.closedOnDate) ??
+                              false;
+                      final hasAlert =
+                          (tabSchedule?.warnings.isNotEmpty ?? false) ||
+                              hasClosed;
+                      final selected = i == _activeDayIdx;
+                      final dotColor = hasClosed
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFFF59E0B);
+                      return GestureDetector(
+                        onTap: () => setState(() => _activeDayIdx = i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? FuntaColors.primary
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Day ${i + 1}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected
+                                      ? FuntaColors.onPrimary
+                                      : FuntaColors.onSurfaceVariant,
+                                ),
+                              ),
+                              if (hasAlert) ...[
+                                const SizedBox(width: 4),
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? const Color(0xFFFDE68A)
+                                        : dotColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
                 if (i != _visibleDayCount - 1) const SizedBox(width: 6),
@@ -2655,9 +2198,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     final bg = isWarning
         ? const Color(0xFFFEF3C7)
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
-    final fg = isWarning
-        ? const Color(0xFF92400E)
-        : FuntaColors.onPrimaryFixedVariant;
+    final fg =
+        isWarning ? const Color(0xFF92400E) : FuntaColors.onPrimaryFixedVariant;
     return Padding(
       padding: const EdgeInsets.only(left: 40),
       child: Container(
@@ -3016,9 +2558,9 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   Widget _buildTransitConnector({
     required String labelText,
     required String timeText,
-    required _TransitGuide guide,
-    required _DrivingLegGuide drivingGuide,
-    required _PickedTransportMeta modeMeta,
+    required TransitGuide guide,
+    required DrivingLegGuide drivingGuide,
+    required PickedTransportMeta modeMeta,
     required bool showPublic,
   }) {
     final icon = modeMeta.connectorIcon;
@@ -3246,7 +2788,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
           ],
         ),
       );
-    } else if (modeMeta.key == _PickedTransportKey.driving) {
+    } else if (modeMeta.key == PickedTransportKey.driving) {
       card = Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
@@ -3423,7 +2965,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
 
   Widget _buildStopCard(
     int idx,
-    _CuratedStop stop,
+    CuratedStop stop,
     SmartScheduledStop? scheduledStop,
   ) {
     final meta = _resolvedStopMeta(_activeDayIdx, stop);
@@ -3431,7 +2973,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     final displayArea = meta.area;
     final displayImg = meta.img;
     final displayReason = meta.reason;
-    final detail = _kStopDetails[meta.detailKey];
+    final detail = _stopDetailFor(meta.detailKey);
     final feeLabel = (detail == null || detail.fee == 'Free')
         ? 'Free Entry'
         : 'Entry ${detail.fee}';

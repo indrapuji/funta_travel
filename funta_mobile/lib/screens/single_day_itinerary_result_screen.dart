@@ -2,9 +2,9 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../repositories/funta_api_repository.dart';
+import '../data/single_day_itinerary_data.dart';
 import '../services/active_trip_progress_service.dart';
-import '../services/location_service.dart';
+import '../services/single_day_itinerary_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'active_single_day_trip_screen.dart';
@@ -17,628 +17,6 @@ const Color _kOnPrimaryFixed = Color(0xFF0E006A);
 const Color _kSecondaryFixed = Color(0xFFE4DFFF);
 const Color _kOnSecondaryFixedVariant = Color(0xFF3F2FAF);
 const Color _kSurfaceContainerHigh = Color(0xFFE8E5FF);
-
-class _SingleDayStopDetailMeta {
-  final String area;
-  final String fee;
-  final String ticketNote;
-  final String desc;
-  final String tip;
-  final List<String> highlights;
-
-  const _SingleDayStopDetailMeta({
-    required this.area,
-    required this.fee,
-    required this.ticketNote,
-    required this.desc,
-    required this.tip,
-    required this.highlights,
-  });
-}
-
-class _SingleDayTransitRide {
-  final String line;
-  final String route;
-  final String fare;
-
-  const _SingleDayTransitRide({
-    required this.line,
-    required this.route,
-    required this.fare,
-  });
-}
-
-class _SingleDayTransitGuide {
-  final String? how;
-  final String price;
-  final String? transferNote;
-  final List<_SingleDayTransitRide>? rides;
-
-  const _SingleDayTransitGuide({
-    this.how,
-    required this.price,
-    this.transferNote,
-    this.rides,
-  });
-}
-
-const Map<String, _SingleDayStopDetailMeta> _kSingleStopDetails = {
-  'monas': _SingleDayStopDetailMeta(
-    area: 'Central Jakarta',
-    fee: 'Rp 15.000',
-    ticketNote:
-        'Park & museum entry Rp 15.000 · Top deck (Pelataran Puncak) Rp 24.000.',
-    desc:
-        'Indonesia’s 132m independence monument at Merdeka Square with a history museum and panoramic observation deck.',
-    tip: 'Cool morning breeze & clear skyline views',
-    highlights: ['Skyline View', 'History Museum', 'Morning Breeze'],
-  ),
-  'istiqlal': _SingleDayStopDetailMeta(
-    area: 'Central Jakarta',
-    fee: 'Free',
-    ticketNote:
-        'Free entry for all visitors · Modest attire & shoe bag provided at gate.',
-    desc:
-        'Southeast Asia’s largest mosque paired across the street with Neo-Gothic Jakarta Cathedral via the Tunnel of Friendship.',
-    tip: 'Iconic landmark with free guided visitor tours',
-    highlights: ['Twin Landmarks', 'Free Entry', 'Guided Tour'],
-  ),
-  'cathedral': _SingleDayStopDetailMeta(
-    area: 'Pasar Baru · Central',
-    fee: 'Free',
-    ticketNote:
-        'Free entry outside service hours · Heritage museum inside courtyard.',
-    desc:
-        '1901 Neo-Gothic Roman Catholic cathedral connected to Istiqlal Mosque via the Tunnel of Friendship.',
-    tip: 'Neo-Gothic twin spires across from Istiqlal',
-    highlights: ['Architecture', 'Free Entry', 'Tunnel of Friendship'],
-  ),
-  'grand-indo': _SingleDayStopDetailMeta(
-    area: 'Thamrin · Central',
-    fee: 'Free',
-    ticketNote:
-        'Free mall & Bundaran HI skybridge access · Dining & shopping pay-as-you-go.',
-    desc:
-        'Flagship lifestyle mall overlooking the iconic Bundaran HI fountain and MRT hub.',
-    tip: 'Sunset city lights right next to your stay',
-    highlights: ['Bundaran HI View', 'Dining Hub', 'MRT Direct'],
-  ),
-  'kota-tua': _SingleDayStopDetailMeta(
-    area: 'West Jakarta',
-    fee: 'Free',
-    ticketNote:
-        'Square is free · Fatahillah & Wayang Museums Rp 5.000–Rp 10.000.',
-    desc:
-        'Historic 17th-century Dutch colonial square surrounded by museums, vintage bikes, and Cafe Batavia.',
-    tip: 'Colonial heritage walk & Cafe Batavia lunch',
-    highlights: ['Colonial Square', 'Cafe Batavia', 'Museums'],
-  ),
-  'glodok': _SingleDayStopDetailMeta(
-    area: 'West Jakarta',
-    fee: 'Free',
-    ticketNote:
-        'Free entry · Traditional snacks & kopi average Rp 20.000–Rp 50.000.',
-    desc:
-        'Jakarta’s oldest Chinatown famous for Petak Sembilan market, Kopi Es Tak Kie, and heritage temples.',
-    tip: 'Authentic Kopi Es Tak Kie & street snacks',
-    highlights: ['Kopi Es Tak Kie', 'Petak Enam', 'Culinary'],
-  ),
-  'museum-macan': _SingleDayStopDetailMeta(
-    area: 'West Jakarta',
-    fee: 'Rp 70.000',
-    ticketNote:
-        'Weekday adult Rp 70.000 · Weekend Rp 90.000 (timed entry via QRIS/online).',
-    desc:
-        'Indonesia’s premier contemporary art museum featuring Yayoi Kusama’s Infinity Mirrored Room and rotating exhibitions.',
-    tip: 'Air-conditioned modern art & Infinity Room',
-    highlights: ['Contemporary Art', 'Air-Conditioned', 'Photo Spot'],
-  ),
-  'ancol': _SingleDayStopDetailMeta(
-    area: 'North Jakarta',
-    fee: 'Rp 30.000',
-    ticketNote:
-        'Ancol gate ticket Rp 30.000 per person · Beachfront promenade included.',
-    desc:
-        'North Jakarta’s waterfront recreation bay with seaside boardwalks, sunset piers, and seafood dining.',
-    tip: 'Golden hour sea breeze & beachfront dining',
-    highlights: ['Sunset Pier', 'Sea Breeze', 'Waterfront Dining'],
-  ),
-  'taman-mini': _SingleDayStopDetailMeta(
-    area: 'East Jakarta',
-    fee: 'Rp 35.000',
-    ticketNote:
-        'Gate ticket Rp 35.000 · Cable car & museum pavilions Rp 15.000–Rp 50.000.',
-    desc:
-        'Expansive cultural park showcasing traditional architecture and heritage from all 38 Indonesian provinces.',
-    tip: 'See all 38 Indonesian provinces in one loop',
-    highlights: ['38 Pavilions', 'Cable Car', 'Cultural Park'],
-  ),
-  'ragunan': _SingleDayStopDetailMeta(
-    area: 'South Jakarta',
-    fee: 'Rp 4.000',
-    ticketNote:
-        'Park entry Rp 4.000 via JakCard · Schmutzer Primate Center Rp 7.500.',
-    desc:
-        '140-hectare tropical urban forest and wildlife park in South Jakarta.',
-    tip: 'Lush rainforest canopy & morning wildlife',
-    highlights: ['Rainforest Canopy', 'Family Friendly', 'Budget Entry'],
-  ),
-  'gbk-senayan': _SingleDayStopDetailMeta(
-    area: 'Senayan · South',
-    fee: 'Free',
-    ticketNote:
-        'Free public park & jogging track · Adjacent to Senayan cafes & malls.',
-    desc:
-        'Jakarta’s iconic sports & green urban park surrounded by Senayan dining and MRT stations.',
-    tip: 'Shaded city park & MRT-connected dining',
-    highlights: ['Urban Park', 'MRT Direct', 'Sunset Walk'],
-  ),
-  'pik-cove': _SingleDayStopDetailMeta(
-    area: 'North Coast',
-    fee: 'Free',
-    ticketNote:
-        'Free waterfront promenade · Dining & sunset decks pay-as-you-go.',
-    desc:
-        'Trendy seaside boardwalk in Pantai Indah Kapuk with oceanfront cafes and evening breeze.',
-    tip: 'Seaside boardwalk & sunset dining spot',
-    highlights: ['Waterfront', 'Evening Breeze', 'Cafes'],
-  ),
-};
-
-const Map<String, _SingleDayTransitGuide> _kSinglePublicTransitGuides = {
-  'monas': _SingleDayTransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Halte Thamrin → Monas',
-    price: 'Rp 3.500',
-  ),
-  'istiqlal': _SingleDayTransitGuide(
-    how: 'Take TransJakarta Koridor 2 · Monas → Juanda',
-    price: 'Rp 3.500',
-  ),
-  'cathedral': _SingleDayTransitGuide(
-    how: 'Walk 3 min via Tunnel of Friendship · Juanda → Cathedral',
-    price: 'Free',
-  ),
-  'grand-indo': _SingleDayTransitGuide(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer inside Halte Harmoni (walk 3 min)',
-    rides: [
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 2',
-        route: 'Juanda → Harmoni',
-        fare: 'Rp 3.500',
-      ),
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 1',
-        route: 'Harmoni → Bundaran HI',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'kota-tua': _SingleDayTransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Thamrin → Kota Tua',
-    price: 'Rp 3.500',
-  ),
-  'glodok': _SingleDayTransitGuide(
-    how: 'Take TransJakarta Koridor 1 · Kota Tua → Glodok',
-    price: 'Rp 3.500',
-  ),
-  'museum-macan': _SingleDayTransitGuide(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer at Halte Harmoni (walk 3 min)',
-    rides: [
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 1',
-        route: 'Glodok → Harmoni',
-        fare: 'Rp 3.500',
-      ),
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 3 / 8',
-        route: 'Harmoni → Kebon Jeruk',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'ancol': _SingleDayTransitGuide(
-    price: 'Rp 3.500',
-    transferNote: 'Free transfer inside Halte Kota (walk 2 min)',
-    rides: [
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 1',
-        route: 'Harmoni → Kota',
-        fare: 'Rp 3.500',
-      ),
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 5',
-        route: 'Kota → Ancol',
-        fare: 'Included',
-      ),
-    ],
-  ),
-  'taman-mini': _SingleDayTransitGuide(
-    price: 'Rp 8.500',
-    transferNote: 'Transfer at Cawang Sentral (walk 4 min)',
-    rides: [
-      _SingleDayTransitRide(
-        line: 'MRT Jakarta',
-        route: 'Bundaran HI → Dukuh Atas',
-        fare: 'Rp 5.000',
-      ),
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 7D',
-        route: 'Cawang → TMII Gate',
-        fare: 'Rp 3.500',
-      ),
-    ],
-  ),
-  'ragunan': _SingleDayTransitGuide(
-    how: 'Take TransJakarta Koridor 6 · Dukuh Atas → Ragunan',
-    price: 'Rp 3.500',
-  ),
-  'gbk-senayan': _SingleDayTransitGuide(
-    how: 'Take MRT Jakarta · Dukuh Atas → Istora Mandiri (GBK)',
-    price: 'Rp 5.000',
-  ),
-  'pik-cove': _SingleDayTransitGuide(
-    price: 'Rp 7.000',
-    transferNote: 'Transfer at Halte Monas to PIK shuttle (walk 3 min)',
-    rides: [
-      _SingleDayTransitRide(
-        line: 'TransJakarta Koridor 1',
-        route: 'Senayan → Monas',
-        fare: 'Rp 3.500',
-      ),
-      _SingleDayTransitRide(
-        line: 'TransJakarta 1A',
-        route: 'Monas → PIK Avenue',
-        fare: 'Rp 3.500',
-      ),
-    ],
-  ),
-  'return': _SingleDayTransitGuide(
-    how: 'Take TransJakarta / MRT · Last Stop → Bundaran HI',
-    price: 'Rp 3.500',
-  ),
-};
-
-String _fmtTimeMin(int min) {
-  final h = (min ~/ 60) % 24;
-  final m = min % 60;
-  return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-}
-
-String _fmtDurationMin(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  return m > 0 ? '${h}h ${m}m' : '${h}h';
-}
-
-int _parseIdrAmount(String? raw) {
-  if (raw == null || raw.toLowerCase().contains('free')) return 0;
-  final digits = raw.replaceAll(RegExp(r'[^\d]'), '');
-  return digits.isEmpty ? 0 : (int.tryParse(digits) ?? 0);
-}
-
-String _formatIdrAmount(int amount) {
-  if (amount <= 0) return 'Free';
-  final digits = amount.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < digits.length; i++) {
-    final fromEnd = digits.length - i;
-    buf.write(digits[i]);
-    if (fromEnd > 1 && fromEnd % 3 == 1) {
-      buf.write('.');
-    }
-  }
-  return 'Rp $buf';
-}
-
-enum _ItineraryTransportKey { driving, transit, cycling, walking }
-
-_ItineraryTransportKey _resolveItineraryTransport(String mode) {
-  final m = mode.trim().toLowerCase();
-  if (m.contains('walk') ||
-      m.contains('foot') ||
-      m.contains('jalan') ||
-      m.contains('pedestrian')) {
-    return _ItineraryTransportKey.walking;
-  }
-  if (m.contains('cycl') ||
-      m.contains('bike') ||
-      m.contains('bicycle') ||
-      m.contains('sepeda')) {
-    return _ItineraryTransportKey.cycling;
-  }
-  if (m.contains('transit') ||
-      m.contains('public') ||
-      m.contains('mrt') ||
-      m.contains('transjakarta') ||
-      m.contains('bus') ||
-      m.contains('train') ||
-      m.contains('rail') ||
-      m.contains('krl') ||
-      m.contains('lrt') ||
-      m.contains('commuter') ||
-      m.contains('shuttle')) {
-    return _ItineraryTransportKey.transit;
-  }
-  if (m.contains('driv') ||
-      RegExp(r'\bcar\b').hasMatch(m) ||
-      m.contains('rental') ||
-      m.contains('mobil') ||
-      m.contains('taxi') ||
-      m.contains('grab') ||
-      m.contains('gojek') ||
-      m.contains('ride')) {
-    return _ItineraryTransportKey.driving;
-  }
-  return _ItineraryTransportKey.transit;
-}
-
-class _SingleDayModeLegGuide {
-  final String title;
-  final String subtitle;
-  final String price;
-  final int priceAmount;
-  final int minutes;
-  final bool isWalk;
-
-  const _SingleDayModeLegGuide({
-    required this.title,
-    required this.subtitle,
-    required this.price,
-    required this.priceAmount,
-    required this.minutes,
-    this.isWalk = false,
-  });
-}
-
-const Map<String, _SingleDayModeLegGuide> _kDrivingLegGuides = {
-  'monas': _SingleDayModeLegGuide(
-    title: 'Via Jl. M. H. Thamrin',
-    subtitle: 'Park at IRTI Monas',
-    price: 'Rp 10.000',
-    priceAmount: 10000,
-    minutes: 9,
-  ),
-  'istiqlal': _SingleDayModeLegGuide(
-    title: 'Via Jl. Medan Merdeka',
-    subtitle: 'Istiqlal East Gate Parking',
-    price: 'Rp 10.000',
-    priceAmount: 10000,
-    minutes: 15,
-  ),
-  'cathedral': _SingleDayModeLegGuide(
-    title: 'Cross Jl. Katedral',
-    subtitle: 'Cathedral Courtyard Parking',
-    price: 'Rp 5.000',
-    priceAmount: 5000,
-    minutes: 9,
-  ),
-  'grand-indo': _SingleDayModeLegGuide(
-    title: 'Via Jl. Medan Merdeka',
-    subtitle: 'Grand Indonesia B1 / Valet',
-    price: 'Rp 15.000',
-    priceAmount: 15000,
-    minutes: 13,
-  ),
-  'return': _SingleDayModeLegGuide(
-    title: 'Via Jl. M. H. Thamrin',
-    subtitle: 'Hotel Basement Parking',
-    price: 'Included',
-    priceAmount: 0,
-    minutes: 13,
-  ),
-};
-
-const Map<String, _SingleDayModeLegGuide> _kCyclingLegGuides = {
-  'monas': _SingleDayModeLegGuide(
-    title: 'Thamrin Protected Bike Lane',
-    subtitle: 'Bike racks at Monas North Gate · Flat +4m',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 10,
-  ),
-  'istiqlal': _SingleDayModeLegGuide(
-    title: 'Medan Merdeka Bike Path',
-    subtitle: 'Shaded lane · Lock near Istiqlal Gate',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 13,
-  ),
-  'cathedral': _SingleDayModeLegGuide(
-    title: 'Jl. Katedral Bike Lane',
-    subtitle: '2 min roll across · Courtyard bike stand',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 10,
-  ),
-  'grand-indo': _SingleDayModeLegGuide(
-    title: 'Sudirman–Thamrin Bike Lane',
-    subtitle: 'East Mall lobby bike parking & water refill',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 13,
-  ),
-  'return': _SingleDayModeLegGuide(
-    title: 'Thamrin Protected Bike Lane',
-    subtitle: 'Return to hotel lobby bike storage',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 12,
-  ),
-};
-
-const Map<String, _SingleDayModeLegGuide> _kWalkingLegGuides = {
-  'monas': _SingleDayModeLegGuide(
-    title: 'Thamrin Shaded Sidewalk',
-    subtitle: '~2,400 steps · Wide pedestrian boulevard',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 22,
-    isWalk: true,
-  ),
-  'istiqlal': _SingleDayModeLegGuide(
-    title: 'Merdeka Timur Walk',
-    subtitle: '~2,800 steps · Shaded park crossing',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 30,
-    isWalk: true,
-  ),
-  'cathedral': _SingleDayModeLegGuide(
-    title: 'Tunnel of Friendship',
-    subtitle: '~350 steps · Air-conditioned underpass',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 4,
-    isWalk: true,
-  ),
-  'grand-indo': _SingleDayModeLegGuide(
-    title: 'Thamrin Skybridge Walk',
-    subtitle: '~3,200 steps · Covered pedestrian bridges',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 30,
-    isWalk: true,
-  ),
-  'return': _SingleDayModeLegGuide(
-    title: 'Bundaran HI Promenade',
-    subtitle: '~1,600 steps · Return to hotel lobby',
-    price: 'Free',
-    priceAmount: 0,
-    minutes: 18,
-    isWalk: true,
-  ),
-};
-
-bool _isPublicTransitMode(String mode) =>
-    _resolveItineraryTransport(mode) == _ItineraryTransportKey.transit;
-
-IconData _modeTransportIcon(String mode) {
-  switch (_resolveItineraryTransport(mode)) {
-    case _ItineraryTransportKey.driving:
-      return Icons.directions_car_rounded;
-    case _ItineraryTransportKey.cycling:
-      return Icons.directions_bike_rounded;
-    case _ItineraryTransportKey.walking:
-      return Icons.directions_walk_rounded;
-    case _ItineraryTransportKey.transit:
-      return Icons.directions_transit_rounded;
-  }
-}
-
-class _ItineraryModeMeta {
-  final _ItineraryTransportKey key;
-  final String displayLabel;
-  final String headerTitle;
-  final String headerSubtitleSuffix;
-  final IconData heroBadgeIcon;
-  final String heroBadgeLabel;
-  final String heroStopsSubtitle;
-  final String heroTravelLabel;
-  final double baseDistKm;
-  final double distPerStopKm;
-  final int heroTravelBaseMin;
-  final int heroTravelPerStopMin;
-  final String costSubtitle;
-  final IconData costTileIcon;
-  final String costTileLabel;
-  final String readyLabel;
-
-  const _ItineraryModeMeta({
-    required this.key,
-    required this.displayLabel,
-    required this.headerTitle,
-    required this.headerSubtitleSuffix,
-    required this.heroBadgeIcon,
-    required this.heroBadgeLabel,
-    required this.heroStopsSubtitle,
-    required this.heroTravelLabel,
-    required this.baseDistKm,
-    required this.distPerStopKm,
-    required this.heroTravelBaseMin,
-    required this.heroTravelPerStopMin,
-    required this.costSubtitle,
-    required this.costTileIcon,
-    required this.costTileLabel,
-    required this.readyLabel,
-  });
-}
-
-const Map<_ItineraryTransportKey, _ItineraryModeMeta> _kItineraryModeMeta = {
-  _ItineraryTransportKey.driving: _ItineraryModeMeta(
-    key: _ItineraryTransportKey.driving,
-    displayLabel: 'Driving',
-    headerTitle: 'Your 1-Day Custom Trip',
-    headerSubtitleSuffix: 'Driving',
-    heroBadgeIcon: Icons.directions_car_rounded,
-    heroBadgeLabel: 'Driving 1-Day Loop',
-    heroStopsSubtitle: 'Custom Route',
-    heroTravelLabel: 'Est. Travel',
-    baseDistKm: 4.8,
-    distPerStopKm: 2.4,
-    heroTravelBaseMin: 11,
-    heroTravelPerStopMin: 7,
-    costSubtitle: 'Entry tickets + est. parking',
-    costTileIcon: Icons.local_parking_rounded,
-    costTileLabel: 'Parking',
-    readyLabel: 'Ready to go',
-  ),
-  _ItineraryTransportKey.transit: _ItineraryModeMeta(
-    key: _ItineraryTransportKey.transit,
-    displayLabel: 'Transit',
-    headerTitle: 'Your 1-Day Transit Trip',
-    headerSubtitleSuffix: '1 Day',
-    heroBadgeIcon: Icons.verified_rounded,
-    heroBadgeLabel: 'Transit 1-Day Loop',
-    heroStopsSubtitle: 'Transit Route',
-    heroTravelLabel: 'Est. Travel',
-    baseDistKm: 4.8,
-    distPerStopKm: 2.4,
-    heroTravelBaseMin: 18,
-    heroTravelPerStopMin: 7,
-    costSubtitle: 'Entry tickets + public transit',
-    costTileIcon: Icons.directions_transit_rounded,
-    costTileLabel: 'Transit',
-    readyLabel: 'Ready to go',
-  ),
-  _ItineraryTransportKey.cycling: _ItineraryModeMeta(
-    key: _ItineraryTransportKey.cycling,
-    displayLabel: 'Cycling',
-    headerTitle: 'Your 1-Day Custom Trip',
-    headerSubtitleSuffix: 'Cycling',
-    heroBadgeIcon: Icons.directions_bike_rounded,
-    heroBadgeLabel: 'Cycling 1-Day Loop',
-    heroStopsSubtitle: 'Custom Route',
-    heroTravelLabel: 'Est. Ride',
-    baseDistKm: 4.4,
-    distPerStopKm: 2.2,
-    heroTravelBaseMin: 16,
-    heroTravelPerStopMin: 9,
-    costSubtitle: 'Entry tickets · Rp 0 cycling',
-    costTileIcon: Icons.directions_bike_rounded,
-    costTileLabel: 'Cycling',
-    readyLabel: 'Ready to ride',
-  ),
-  _ItineraryTransportKey.walking: _ItineraryModeMeta(
-    key: _ItineraryTransportKey.walking,
-    displayLabel: 'Walking',
-    headerTitle: 'Your 1-Day Custom Trip',
-    headerSubtitleSuffix: 'Walking',
-    heroBadgeIcon: Icons.directions_walk_rounded,
-    heroBadgeLabel: 'Walking 1-Day Loop',
-    heroStopsSubtitle: 'Custom Route',
-    heroTravelLabel: 'Est. Walk',
-    baseDistKm: 2.4,
-    distPerStopKm: 1.8,
-    heroTravelBaseMin: 15,
-    heroTravelPerStopMin: 25,
-    costSubtitle: 'Entry tickets · Rp 0 walking',
-    costTileIcon: Icons.directions_walk_rounded,
-    costTileLabel: 'Walking',
-    readyLabel: 'Ready to walk',
-  ),
-};
 
 class SingleDayItineraryResultScreen extends StatefulWidget {
   final SingleDayTripDraft draft;
@@ -712,199 +90,53 @@ class _SingleDayItineraryResultScreenState
   }
 
   Future<void> _hydrateComputedRoute() async {
-    if (_stops.isEmpty) return;
-    final origin = SmartLoopService.resolveOriginCoords(
-      _draft.hotel,
-      _draft.city,
+    final hydrated = await SingleDayItineraryService.hydrateComputedRoute(
+      draft: _draft,
+      stops: _stops,
+      departStartMin: _departStartMin,
     );
-    final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
-    final departStr = _fmtTimeMin(_departStartMin);
-    try {
-      final result = await FuntaApiRepository.instance.computeRoute(
-        origin: {
-          'name': _draft.hotel.split(',').first.trim(),
-          'latitude': origin.lat,
-          'longitude': origin.lng,
-        },
-        destination: {
-          'name': _draft.hotel.split(',').first.trim(),
-          'latitude': origin.lat,
-          'longitude': origin.lng,
-        },
-        waypoints: _stops.map((s) {
-          final c = SmartLoopService.resolveStopCoords(
-            s.id,
-            area: s.area,
-            city: _draft.city,
-          );
-          return {
-            'id': s.id,
-            'name': s.name,
-            'category': s.cat,
-            'latitude': c.lat,
-            'longitude': c.lng,
-            'hours': s.hours,
-            'duration_min': s.durationMin,
-          };
-        }).toList(),
-        travelMode: travelMode,
-        optimizeWaypointOrder: false,
-        departureTime: departStr,
-        tripWeekday: _draft.tripDate.weekday,
-        pace: _draft.pace,
-      );
-      if (!mounted) return;
-
-      final legMins = <int>[];
-      String? transitHint;
-      final legs = result['legs'];
-      if (legs is List) {
-        for (final leg in legs) {
-          if (leg is Map<String, dynamic>) {
-            final sec = (leg['duration_seconds'] as num?)?.toInt() ?? 600;
-            legMins.add((sec / 60).round().clamp(3, 180));
-            transitHint ??= leg['transit_hint'] as String?;
-          }
-        }
+    if (!mounted || hydrated == null) return;
+    setState(() {
+      _apiDistKm = hydrated.distanceKm;
+      if (hydrated.transitMinutes != null) {
+        _apiTransitMin = hydrated.transitMinutes;
       }
-
-      final closed = result['closed_day_warnings'] is List
-          ? (result['closed_day_warnings'] as List).whereType<String>().toList()
-          : const <String>[];
-      final hours = result['opening_hour_warnings'] is List
-          ? (result['opening_hour_warnings'] as List)
-              .whereType<String>()
-              .toList()
-          : const <String>[];
-      final adjustments = result['schedule_adjustments'] is List
-          ? (result['schedule_adjustments'] as List)
-              .whereType<String>()
-              .toList()
-          : const <String>[];
-
-      setState(() {
-        _apiDistKm = (result['distance_km'] as num?)?.toDouble();
-        final totalSec = (result['duration_seconds'] as num?)?.toInt();
-        if (totalSec != null && totalSec > 0) {
-          _apiTransitMin = (totalSec / 60).round();
-        }
-        if (legMins.length >= _stops.length) {
-          _apiLegMins = legMins;
-        }
-        _smartTransitOrTrafficNote =
-            transitHint ?? (result['traffic_note'] as String?);
-        _lunchBreakNote = result['lunch_break_note'] as String?;
-        _paceWarning = result['pace_warning'] as String?;
-        _scheduleAdjustments = adjustments;
-        _scheduleWarnings = [...closed, ...hours];
-      });
-    } catch (_) {
-      // Keep fallback calculations on transient error.
-    }
-  }
-
-  SmartDaySchedule _computeSchedule() {
-    final city = _inferredCity;
-    final origin = SmartLoopService.resolveOriginCoords(_draft.hotel, city);
-    final legOverrides = <int>[
-      for (int i = 0; i < _stops.length; i++) _legMinutesForIndex(i),
-      _returnLegMinutes(),
-    ];
-    return SmartLoopService.buildOpeningAwareSchedule(
-      origin: origin,
-      orderedStops: _stops
-          .map(
-            (s) => (
-              id: s.id,
-              name: s.name,
-              coord: SmartLoopService.resolveStopCoords(
-                s.id,
-                area: s.area,
-                city: city,
-              ),
-              hours: s.hours,
-              durationMin: s.durationMin,
-            ),
-          )
-          .toList(),
-      travelMode: _draft.transport,
-      departureMin: _departStartMin,
-      legMinsOverride: legOverrides,
-      tripWeekday: _draft.tripDate.weekday,
-    );
-  }
-
-  int _legMinutesForIndex(int index) {
-    if (_apiLegMins != null && index >= 0 && index < _apiLegMins!.length) {
-      return _apiLegMins![index];
-    }
-    if (index >= 0 && index < _stops.length) {
-      final stop = _stops[index];
-      final city = _inferredCity;
-      if (!SmartLoopService.isJakartaContext(stopId: stop.id, city: city)) {
-        final fromCoord = index == 0
-            ? SmartLoopService.resolveOriginCoords(_draft.hotel, city)
-            : SmartLoopService.resolveStopCoords(
-                _stops[index - 1].id,
-                area: _stops[index - 1].area,
-                city: city,
-              );
-        final toCoord = SmartLoopService.resolveStopCoords(
-          stop.id,
-          area: stop.area,
-          city: city,
-        );
-        final km = FuntaLocationService.haversineDistanceKm(
-              fromCoord.lat,
-              fromCoord.lng,
-              toCoord.lat,
-              toCoord.lng,
-            ) *
-            1.28;
-        final speed = SmartLoopService.speedKmhForMode(_draft.transport);
-        return ((km / speed) * 60).round().clamp(5, 95);
+      if (hydrated.legMinutes != null) {
+        _apiLegMins = hydrated.legMinutes;
       }
-    }
-    if (_modeKey == _ItineraryTransportKey.transit) {
-      return 10 + (index % 2) * 5;
-    }
-    return _nonTransitGuideForStop(_stops[index].id).minutes;
+      _smartTransitOrTrafficNote = hydrated.smartTransitOrTrafficNote;
+      _lunchBreakNote = hydrated.lunchBreakNote;
+      _paceWarning = hydrated.paceWarning;
+      _scheduleAdjustments = hydrated.scheduleAdjustments;
+      _scheduleWarnings = hydrated.scheduleWarnings;
+    });
   }
 
-  int _returnLegMinutes() {
-    if (_apiLegMins != null && _apiLegMins!.length > _stops.length) {
-      return _apiLegMins!.last;
-    }
-    final city = _inferredCity;
-    if (_stops.isNotEmpty &&
-        !SmartLoopService.isJakartaContext(
-            stopId: _stops.last.id, city: city)) {
-      final last = _stops.last;
-      final fromCoord = SmartLoopService.resolveStopCoords(
-        last.id,
-        area: last.area,
-        city: city,
+  SmartDaySchedule _computeSchedule() =>
+      SingleDayItineraryService.computeSchedule(
+        draft: _draft,
+        stops: _stops,
+        city: _inferredCity,
+        departStartMin: _departStartMin,
+        modeKey: _modeKey,
+        apiLegMins: _apiLegMins,
       );
-      final toCoord = SmartLoopService.resolveOriginCoords(_draft.hotel, city);
-      final km = FuntaLocationService.haversineDistanceKm(
-            fromCoord.lat,
-            fromCoord.lng,
-            toCoord.lat,
-            toCoord.lng,
-          ) *
-          1.28;
-      final speed = SmartLoopService.speedKmhForMode(_draft.transport);
-      return ((km / speed) * 60).round().clamp(5, 95);
-    }
-    return _modeKey == _ItineraryTransportKey.transit
-        ? 15
-        : _nonTransitGuideForStop('return').minutes;
-  }
 
-  _ItineraryTransportKey get _modeKey =>
-      _resolveItineraryTransport(_draft.transport);
+  int _legMinutesForIndex(int index) =>
+      SingleDayItineraryService.legMinutesForIndex(
+        index: index,
+        stops: _stops,
+        city: _inferredCity,
+        hotel: _draft.hotel,
+        transport: _draft.transport,
+        modeKey: _modeKey,
+        apiLegMins: _apiLegMins,
+      );
 
-  _ItineraryModeMeta get _modeMeta => _kItineraryModeMeta[_modeKey]!;
+  ItineraryTransportKey get _modeKey =>
+      SingleDayItineraryService.resolveItineraryTransport(_draft.transport);
+
+  ItineraryModeMeta get _modeMeta => kItineraryModeMeta[_modeKey]!;
 
   double get _totalDistKm =>
       _apiDistKm ??
@@ -918,227 +150,51 @@ class _SingleDayItineraryResultScreenState
   int get _departStartMin =>
       _draft.departureTime.hour * 60 + _draft.departureTime.minute;
 
-  String get _departStr => _fmtTimeMin(_departStartMin);
+  String get _departStr =>
+      SingleDayItineraryService.fmtTimeMin(_departStartMin);
 
-  _SingleDayTransitGuide _transitGuideForLeg({
+  SingleDayTransitGuide _transitGuideForLeg({
     required String fromId,
     required String toId,
     required String fromName,
     required String toName,
-  }) {
-    final city = _inferredCity;
-    final isJakarta = SmartLoopService.isJakartaContext(city: city);
-    if (toId == 'return' || toId == 'hotel') {
-      if (isJakarta) {
-        return _kSinglePublicTransitGuides['return']!;
-      }
-      final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
+  }) =>
+      SingleDayItineraryService.transitGuideForLeg(
         fromId: fromId,
-        toId: 'hotel',
+        toId: toId,
         fromName: fromName,
-        toName: _draft.hotel,
-        city: city,
-      );
-      return _SingleDayTransitGuide(
-        how: dynamicGuide.how,
-        price: dynamicGuide.price,
-        transferNote: dynamicGuide.transferNote,
-        rides: dynamicGuide.rides
-            ?.map(
-              (r) => _SingleDayTransitRide(
-                line: r.line,
-                route: r.route,
-                fare: r.fare,
-              ),
-            )
-            .toList(),
-      );
-    }
-    if (isJakarta && _kSinglePublicTransitGuides.containsKey(toId)) {
-      return _kSinglePublicTransitGuides[toId]!;
-    }
-    final dynamicGuide = SmartLoopService.cityDetailedTransitGuide(
-      fromId: fromId,
-      toId: toId,
-      fromName: fromName,
-      toName: toName,
-      city: city,
-    );
-    return _SingleDayTransitGuide(
-      how: dynamicGuide.how,
-      price: dynamicGuide.price,
-      transferNote: dynamicGuide.transferNote,
-      rides: dynamicGuide.rides
-          ?.map(
-            (r) => _SingleDayTransitRide(
-              line: r.line,
-              route: r.route,
-              fare: r.fare,
-            ),
-          )
-          .toList(),
-    );
-  }
-
-  _SingleDayModeLegGuide _nonTransitGuideForStop(String stopId) {
-    final city = _inferredCity;
-    final isJakarta = SmartLoopService.isJakartaContext(city: city);
-    switch (_modeKey) {
-      case _ItineraryTransportKey.driving:
-        if (isJakarta && _kDrivingLegGuides.containsKey(stopId)) {
-          return _kDrivingLegGuides[stopId]!;
-        }
-        if (stopId == 'return' || stopId == 'hotel') {
-          return const _SingleDayModeLegGuide(
-            title: 'Return to Hotel',
-            subtitle: 'Hotel drop-off · Valet / self parking',
-            price: 'No parking',
-            priceAmount: 0,
-            minutes: 12,
-          );
-        }
-        final parkFee = SmartLoopService.parkingFeeIdrForStop(
-          stopId,
-          city: city,
-          travelMode: _draft.transport,
-        );
-        return _SingleDayModeLegGuide(
-          title: '$city City Arterial Route',
-          subtitle: 'Designated stop parking',
-          price: parkFee <= 0
-              ? 'No parking'
-              : SmartLoopService.formatRupiah(parkFee),
-          priceAmount: parkFee,
-          minutes: 12,
-        );
-      case _ItineraryTransportKey.cycling:
-        if (isJakarta && _kCyclingLegGuides.containsKey(stopId)) {
-          return _kCyclingLegGuides[stopId]!;
-        }
-        return _SingleDayModeLegGuide(
-          title: '$city Bike-Friendly Route',
-          subtitle: 'Secure bike parking at stop',
-          price: 'Free',
-          priceAmount: 0,
-          minutes: 11,
-        );
-      case _ItineraryTransportKey.walking:
-        if (isJakarta && _kWalkingLegGuides.containsKey(stopId)) {
-          return _kWalkingLegGuides[stopId]!;
-        }
-        return _SingleDayModeLegGuide(
-          title: '$city Pedestrian Walk',
-          subtitle: '~1,800 steps · Sidewalk route',
-          price: 'Free',
-          priceAmount: 0,
-          minutes: 18,
-          isWalk: true,
-        );
-      case _ItineraryTransportKey.transit:
-        final dynamicGuide = SmartLoopService.cityTransitLegGuide(
-          fromId: 'hotel',
-          toId: stopId,
-          fromName: _draft.hotel,
-          toName: stopId,
-          city: city,
-        );
-        return _SingleDayModeLegGuide(
-          title: dynamicGuide.line,
-          subtitle: dynamicGuide.route,
-          price: dynamicGuide.price,
-          priceAmount: _parseIdrAmount(dynamicGuide.price),
-          minutes: 12,
-          isWalk: dynamicGuide.isWalk,
-        );
-    }
-  }
-
-  ({int tickets, int transit}) _calcCostBreakdown() {
-    final city = _inferredCity;
-    final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
-    int tickets = 0;
-    int transit = 0;
-    for (int i = 0; i < _stops.length; i++) {
-      final s = _stops[i];
-      final det = _kSingleStopDetails[s.id];
-      if (det != null) {
-        tickets += _parseIdrAmount(det.fee);
-      } else if (s.fee.trim().isNotEmpty) {
-        tickets += _parseIdrAmount(s.fee);
-      } else {
-        tickets += SmartLoopService.ticketPriceIdrForStop(s.id);
-      }
-
-      if (travelMode == 'transit') {
-        final prev = i == 0 ? null : _stops[i - 1];
-        final guide = _transitGuideForLeg(
-          fromId: prev?.id ?? 'hotel',
-          toId: s.id,
-          fromName: prev?.name ?? _draft.hotel,
-          toName: s.name,
-        );
-        transit += _parseIdrAmount(guide.price);
-      } else if (travelMode == 'driving') {
-        transit += (SmartLoopService.isJakartaContext(city: city) &&
-                _kDrivingLegGuides.containsKey(s.id))
-            ? _kDrivingLegGuides[s.id]!.priceAmount
-            : SmartLoopService.parkingFeeIdrForStop(
-                s.id,
-                city: city,
-                travelMode: _draft.transport,
-              );
-      }
-    }
-    if (travelMode == 'transit' && _stops.isNotEmpty) {
-      final last = _stops.last;
-      final returnGuide = _transitGuideForLeg(
-        fromId: last.id,
-        toId: 'return',
-        fromName: last.name,
-        toName: _draft.hotel,
-      );
-      transit += _parseIdrAmount(returnGuide.price);
-    }
-    return (tickets: tickets, transit: transit);
-  }
-
-  List<SingleDayStopItem> _buildActiveStops([SmartDaySchedule? precomputed]) {
-    final schedule = precomputed ?? _computeSchedule();
-    final result = <SingleDayStopItem>[];
-    for (int i = 0; i < _stops.length; i++) {
-      final s = _stops[i];
-      final sched = i < schedule.stops.length ? schedule.stops[i] : null;
-      final legMin = sched?.legMin ?? _legMinutesForIndex(i);
-      final legKm = (1.8 + (i % 3) * 0.9).toStringAsFixed(1);
-      final timeWindow = sched != null
-          ? sched.timeRange
-          : '${_fmtTimeMin(_departStartMin)} – ${_fmtTimeMin(_departStartMin + s.durationMin)}';
-      final durMin = sched?.visitDurationMin ?? s.durationMin;
-      final det = _kSingleStopDetails[s.id];
-      final canvasPt = SmartLoopService.resolveStopCanvasPoint(
-        s.id,
-        area: s.area,
+        toName: toName,
         city: _inferredCity,
+        hotel: _draft.hotel,
       );
-      final coord =
-          kSingleDayMapCoords[s.id]?.pos ?? Offset(canvasPt.dx, canvasPt.dy);
-      result.add(
-        SingleDayStopItem(
-          id: s.id,
-          guideKey: s.id,
-          name: s.name,
-          area: det?.area ?? s.address,
-          time: timeWindow,
-          duration: _fmtDurationMin(durMin),
-          openHours: s.hours,
-          transit: '$legMin min · $legKm km',
-          imageAsset: s.img,
-          mapCoord: coord,
-        ),
+
+  SingleDayModeLegGuide _nonTransitGuideForStop(String stopId) =>
+      SingleDayItineraryService.nonTransitGuideForStop(
+        stopId: stopId,
+        city: _inferredCity,
+        hotel: _draft.hotel,
+        transport: _draft.transport,
+        modeKey: _modeKey,
       );
-    }
-    return result;
-  }
+
+  ({int tickets, int transit}) _calcCostBreakdown() =>
+      SingleDayItineraryService.calculateCostBreakdown(
+        stops: _stops,
+        city: _inferredCity,
+        hotel: _draft.hotel,
+        transport: _draft.transport,
+      );
+
+  List<SingleDayStopItem> _buildActiveStops([SmartDaySchedule? precomputed]) =>
+      SingleDayItineraryService.buildActiveStops(
+        draft: _draft,
+        stops: _stops,
+        city: _inferredCity,
+        departStartMin: _departStartMin,
+        modeKey: _modeKey,
+        apiLegMins: _apiLegMins,
+        precomputed: precomputed,
+      );
 
   void _applyEditedTrip(EditSingleDayTripResult result) {
     setState(() {
@@ -1184,7 +240,7 @@ class _SingleDayItineraryResultScreenState
         ? 'Free'
         : (totalCost >= 1000
             ? 'Rp ${(totalCost / 1000).round()}K'
-            : _formatIdrAmount(totalCost));
+            : SingleDayItineraryService.formatIdrAmount(totalCost));
     final heroImg = _stops.isNotEmpty
         ? _stops.first.img
         : 'assets/images/dest_monas_jakarta_1797582601392.jpg';
@@ -1295,8 +351,8 @@ class _SingleDayItineraryResultScreenState
     final cityLabel = _draft.city.split(',').first.trim().isNotEmpty
         ? _draft.city.split(',').first.trim()
         : 'Jakarta';
-    final det = _kSingleStopDetails[stop.id] ??
-        _SingleDayStopDetailMeta(
+    final det = kSingleStopDetails[stop.id] ??
+        SingleDayStopDetailMeta(
           area: stop.area.isNotEmpty ? stop.area : cityLabel,
           fee: SmartLoopService.formattedTicketFeeForStop(
             stop.id,
@@ -1493,7 +549,8 @@ class _SingleDayItineraryResultScreenState
                                 Expanded(
                                   child: _modalMetricTile(
                                     'DURATION',
-                                    _fmtDurationMin(stop.durationMin),
+                                    SingleDayItineraryService.fmtDurationMin(
+                                        stop.durationMin),
                                   ),
                                 ),
                               ],
@@ -1690,7 +747,7 @@ class _SingleDayItineraryResultScreenState
       for (int i = 0; i < _stops.length; i++)
         i < schedule.stops.length
             ? schedule.stops[i].timeRange
-            : '${_fmtTimeMin(_departStartMin)} – ${_fmtTimeMin(_departStartMin + _stops[i].durationMin)}',
+            : '${SingleDayItineraryService.fmtTimeMin(_departStartMin)} – ${SingleDayItineraryService.fmtTimeMin(_departStartMin + _stops[i].durationMin)}',
     ];
     final returnLegMin = schedule.returnLegMin;
     final returnTimeStr = schedule.returnTime;
@@ -1958,7 +1015,7 @@ class _SingleDayItineraryResultScreenState
   Widget _buildHeroCard(String transportBadge) {
     final transitValue = _totalTransitMin < 60
         ? '${_totalTransitMin}m'
-        : _fmtDurationMin(_totalTransitMin);
+        : SingleDayItineraryService.fmtDurationMin(_totalTransitMin);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -2191,7 +1248,8 @@ class _SingleDayItineraryResultScreenState
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    _formatIdrAmount(cost.tickets + cost.transit),
+                    SingleDayItineraryService.formatIdrAmount(
+                        cost.tickets + cost.transit),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -2218,7 +1276,8 @@ class _SingleDayItineraryResultScreenState
                 child: _costMiniTile(
                   icon: Icons.confirmation_number_rounded,
                   label: 'Tickets',
-                  amount: _formatIdrAmount(cost.tickets),
+                  amount:
+                      SingleDayItineraryService.formatIdrAmount(cost.tickets),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2226,7 +1285,8 @@ class _SingleDayItineraryResultScreenState
                 child: _costMiniTile(
                   icon: _modeMeta.costTileIcon,
                   label: _modeMeta.costTileLabel,
-                  amount: _formatIdrAmount(cost.transit),
+                  amount:
+                      SingleDayItineraryService.formatIdrAmount(cost.transit),
                 ),
               ),
             ],
@@ -2542,17 +1602,17 @@ class _SingleDayItineraryResultScreenState
   Widget _buildTransitConnector({
     required String labelText,
     required String timeText,
-    required _SingleDayTransitGuide guide,
-    required _SingleDayModeLegGuide modeGuide,
+    required SingleDayTransitGuide guide,
+    required SingleDayModeLegGuide modeGuide,
   }) {
     final mode = _draft.transport;
-    final showPublic = _isPublicTransitMode(mode);
+    final showPublic = SingleDayItineraryService.isPublicTransitMode(mode);
     final isWalkTransitLeg = showPublic &&
         guide.how != null &&
         guide.how!.toLowerCase().startsWith('walk');
     final icon = (isWalkTransitLeg || modeGuide.isWalk)
         ? Icons.directions_walk_rounded
-        : _modeTransportIcon(mode);
+        : SingleDayItineraryService.modeTransportIcon(mode);
 
     Widget content;
     if (showPublic && guide.rides != null && guide.rides!.length > 1) {
@@ -3005,9 +2065,8 @@ class _SingleDayItineraryResultScreenState
     final bg = isWarning
         ? const Color(0xFFFEF3C7)
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
-    final fg = isWarning
-        ? const Color(0xFF92400E)
-        : FuntaColors.onPrimaryFixedVariant;
+    final fg =
+        isWarning ? const Color(0xFF92400E) : FuntaColors.onPrimaryFixedVariant;
     return Padding(
       padding: const EdgeInsets.only(left: 40),
       child: Container(
@@ -3020,7 +2079,9 @@ class _SingleDayItineraryResultScreenState
         child: Row(
           children: [
             Icon(
-              isWarning ? Icons.schedule_rounded : Icons.access_time_filled_rounded,
+              isWarning
+                  ? Icons.schedule_rounded
+                  : Icons.access_time_filled_rounded,
               size: 14,
               color: fg,
             ),
@@ -3051,8 +2112,8 @@ class _SingleDayItineraryResultScreenState
     final cityLabel = _draft.city.split(',').first.trim().isNotEmpty
         ? _draft.city.split(',').first.trim()
         : 'Jakarta';
-    final det = _kSingleStopDetails[stop.id] ??
-        _SingleDayStopDetailMeta(
+    final det = kSingleStopDetails[stop.id] ??
+        SingleDayStopDetailMeta(
           area: stop.area.isNotEmpty ? stop.area : cityLabel,
           fee: SmartLoopService.formattedTicketFeeForStop(
             stop.id,
@@ -3157,7 +2218,8 @@ class _SingleDayItineraryResultScreenState
                                 ),
                                 const SizedBox(width: 6),
                                 _miniBadge(
-                                  _fmtDurationMin(displayDur),
+                                  SingleDayItineraryService.fmtDurationMin(
+                                      displayDur),
                                   FuntaColors.surfaceContainer,
                                   FuntaColors.onSurfaceVariant,
                                 ),

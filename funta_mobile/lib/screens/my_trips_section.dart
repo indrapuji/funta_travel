@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/user_trip_models.dart';
 import '../repositories/auth_trip_repository.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_buttons.dart';
 import '../widgets/funta_skeleton.dart';
@@ -300,6 +301,12 @@ class _MyTripsSectionState extends State<MyTripsSection> {
       final transportLabel = multi.transport.trim().isNotEmpty
           ? multi.transport.trim()
           : 'Public Transit';
+      final multiCity = SmartLoopService.inferCityFromContext(
+        hotel: multi.hotel,
+        tripName: multi.tripName,
+        stopIds:
+            multi.dayPlans.expand((d) => d.stops.map((s) => s.id)).toList(),
+      );
       items.add(
         _CompletedCardItem(
           id: 'completed-multi',
@@ -307,9 +314,12 @@ class _MyTripsSectionState extends State<MyTripsSection> {
           dateLabel: _formatShortDate(multi.savedAtMs),
           durationShort: '$days-Day',
           metaSubtitle: '$stopsCount Stops · $dist · $transportLabel',
-          imageAsset: multi.isCustomTrip
-              ? 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg'
-              : 'assets/images/jakarta_adventure_trip.jpg',
+          imageAsset: SmartLoopService.heroImageForCity(
+            multiCity,
+            jakartaFallback: multi.isCustomTrip
+                ? 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg'
+                : 'assets/images/jakarta_adventure_trip.jpg',
+          ),
           completedAtMs: multi.savedAtMs,
           multiDay: multi,
         ),

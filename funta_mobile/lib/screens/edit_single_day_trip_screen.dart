@@ -48,7 +48,9 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
     super.initState();
     _stops = (widget.stops != null && widget.stops!.isNotEmpty)
         ? List<SingleDayDestinationItem>.from(widget.stops!)
-        : kSingleDayJakartaCatalog.take(4).toList();
+        : (SmartLoopService.isJakartaContext(city: widget.draft.city)
+            ? kSingleDayJakartaCatalog.take(4).toList()
+            : <SingleDayDestinationItem>[]);
   }
 
   String get _inferredCity {
@@ -63,9 +65,13 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
 
   String get _shortHotelName {
     final raw = widget.draft.hotel.trim();
-    if (raw.isEmpty) return 'Thamrin Skyline Hotel';
+    final fallback = SmartLoopService.defaultStayForCity(_inferredCity)
+        .split(',')
+        .first
+        .trim();
+    if (raw.isEmpty) return fallback;
     final first = raw.split(',').first.trim();
-    return first.isEmpty ? 'Thamrin Skyline Hotel' : first;
+    return first.isEmpty ? fallback : first;
   }
 
   String _formatDuration(int min) {

@@ -82,7 +82,7 @@ const Map<String, SingleDayMapCoordMeta> kSingleDayMapCoords = {
     name: 'Jakarta Cathedral',
     area: 'Pasar Baru',
     hours: '06:00–18:00',
-    imageAsset: 'assets/images/dest_gereja_katedral_jakarta_1797754545237.jpg',
+    imageAsset: 'assets/images/dest_gereja_katedral_jakarta.jpg',
   ),
   'grand-indo': SingleDayMapCoordMeta(
     pos: Offset(172, 262),
@@ -103,14 +103,14 @@ const Map<String, SingleDayMapCoordMeta> kSingleDayMapCoords = {
     name: 'Glodok Chinatown',
     area: 'Pancoran, West Jakarta',
     hours: '09:00–21:00',
-    imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta_1797754548990.jpg',
+    imageAsset: 'assets/images/dest_kuliner_blok_m_jakarta.jpg',
   ),
   'museum-macan': SingleDayMapCoordMeta(
     pos: Offset(82, 218),
     name: 'Museum MACAN',
     area: 'Kebon Jeruk, West Jakarta',
     hours: '10:00–18:00',
-    imageAsset: 'assets/images/dest_museum_macan_jakarta_1797754545183.jpg',
+    imageAsset: 'assets/images/dest_museum_macan_jakarta.jpg',
   ),
   'ancol': SingleDayMapCoordMeta(
     pos: Offset(235, 82),
@@ -138,15 +138,14 @@ const Map<String, SingleDayMapCoordMeta> kSingleDayMapCoords = {
     name: 'Senayan & GBK Park',
     area: 'Jl. Asia Afrika, Senayan',
     hours: '06:00–22:00',
-    imageAsset:
-        'assets/images/dest_hutan_kota_plataran_jakarta_1797754546790.jpg',
+    imageAsset: 'assets/images/dest_hutan_kota_plataran_jakarta.jpg',
   ),
   'pik-cove': SingleDayMapCoordMeta(
     pos: Offset(75, 74),
     name: 'PIK Avenue & Cove',
     area: 'Pantai Indah Kapuk',
     hours: '10:00–22:00',
-    imageAsset: 'assets/images/dest_cove_batavia_pik_jakarta_1797754573345.jpg',
+    imageAsset: 'assets/images/dest_cove_batavia_pik_jakarta.jpg',
   ),
 };
 
@@ -188,7 +187,9 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
     _draft = widget.draft;
     _stops = (widget.stops != null && widget.stops!.isNotEmpty)
         ? List<SingleDayDestinationItem>.from(widget.stops!)
-        : kSingleDayJakartaCatalog.take(4).toList();
+        : SmartLoopService.isJakartaContext(city: _draft.city)
+            ? kSingleDayJakartaCatalog.take(4).toList()
+            : const <SingleDayDestinationItem>[];
   }
 
   @override
@@ -209,9 +210,13 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
 
   String get _shortHotelName {
     final raw = _draft.hotel.trim();
-    if (raw.isEmpty) return kSingleDayDefaultHotelCoord.name;
+    final fallbackStay = SmartLoopService.defaultStayForCity(_inferredCity)
+        .split(',')
+        .first
+        .trim();
+    if (raw.isEmpty) return fallbackStay;
     final first = raw.split(',').first.trim();
-    return first.isEmpty ? kSingleDayDefaultHotelCoord.name : first;
+    return first.isEmpty ? fallbackStay : first;
   }
 
   String get _hotelArea {
@@ -280,8 +285,9 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
         return;
       }
       final bounds = LatLngBounds.fromPoints(points);
-      final samePoint = bounds.southWest.latitude == bounds.northEast.latitude &&
-          bounds.southWest.longitude == bounds.northEast.longitude;
+      final samePoint =
+          bounds.southWest.latitude == bounds.northEast.latitude &&
+              bounds.southWest.longitude == bounds.northEast.longitude;
       if (samePoint) {
         _mapController.move(points.first, 14.0);
         return;
@@ -403,8 +409,8 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
                             minZoom: _kMinZoom,
                             maxZoom: _kMaxZoom,
                             interactionOptions: const InteractionOptions(
-                              flags: InteractiveFlag.all &
-                                  ~InteractiveFlag.rotate,
+                              flags:
+                                  InteractiveFlag.all & ~InteractiveFlag.rotate,
                             ),
                             onMapReady: () {
                               _mapReady = true;

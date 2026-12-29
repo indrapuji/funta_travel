@@ -1,517 +1,13 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
+import '../data/plan_first_trip_data.dart';
 import '../models/user_profile_models.dart';
-import '../repositories/destination_repository.dart';
-import '../repositories/funta_api_repository.dart';
-import '../services/smart_loop_service.dart';
+import '../services/plan_first_trip_service.dart';
 import '../theme/funta_theme.dart';
-import 'active_multi_day_trip_screen.dart';
 import 'multi_day_create_trip_screen.dart';
-import 'multi_day_itinerary_result_screen.dart';
 import 'picked_for_you_screen.dart';
-import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
-import 'single_day_itinerary_result_screen.dart';
-
-enum _TripMode { single, multi }
-
-enum _PlanStyle { picked, scratch }
-
-class _CityAreaPreset {
-  final String chip;
-  final String area;
-  final double x;
-  final double y;
-  final double lat;
-  final double lng;
-
-  const _CityAreaPreset({
-    required this.chip,
-    required this.area,
-    required this.x,
-    required this.y,
-    required this.lat,
-    required this.lng,
-  });
-}
-
-class _CityStayPreset {
-  final String label;
-  final String name;
-  final String area;
-  final double x;
-  final double y;
-  final double lat;
-  final double lng;
-
-  const _CityStayPreset({
-    required this.label,
-    required this.name,
-    required this.area,
-    required this.x,
-    required this.y,
-    required this.lat,
-    required this.lng,
-  });
-}
-
-class _CityPreset {
-  final String id;
-  final String city;
-  final String shortName;
-  final String subtitle;
-  final String imageAsset;
-  final double centerLat;
-  final double centerLng;
-  final String labelNorth;
-  final String labelCenter;
-  final String labelSouth;
-  final List<_CityAreaPreset> areas;
-  final List<_CityStayPreset> stays;
-
-  const _CityPreset({
-    required this.id,
-    required this.city,
-    required this.shortName,
-    required this.subtitle,
-    required this.imageAsset,
-    required this.centerLat,
-    required this.centerLng,
-    required this.labelNorth,
-    required this.labelCenter,
-    required this.labelSouth,
-    required this.areas,
-    required this.stays,
-  });
-}
-
-class _DraftPin {
-  final String name;
-  final String area;
-  final double x;
-  final double y;
-  final double lat;
-  final double lng;
-
-  const _DraftPin({
-    required this.name,
-    required this.area,
-    required this.x,
-    required this.y,
-    required this.lat,
-    required this.lng,
-  });
-
-  _DraftPin copyWith({
-    String? name,
-    String? area,
-    double? x,
-    double? y,
-    double? lat,
-    double? lng,
-  }) {
-    return _DraftPin(
-      name: name ?? this.name,
-      area: area ?? this.area,
-      x: x ?? this.x,
-      y: y ?? this.y,
-      lat: lat ?? this.lat,
-      lng: lng ?? this.lng,
-    );
-  }
-}
-
-class _TransportOption {
-  final String value;
-  final String label;
-  final IconData icon;
-
-  const _TransportOption({
-    required this.value,
-    required this.label,
-    required this.icon,
-  });
-}
-
-class _PaceOption {
-  final String value;
-  final String label;
-  final String sub;
-
-  const _PaceOption({
-    required this.value,
-    required this.label,
-    required this.sub,
-  });
-}
-
-const List<_CityPreset> _kCityPresets = [
-  _CityPreset(
-    id: 'jakarta',
-    city: 'Jakarta, Indonesia',
-    shortName: 'Jakarta',
-    subtitle: 'Capital',
-    imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
-    centerLat: -6.1950,
-    centerLng: 106.8230,
-    labelNorth: 'KOTA TUA',
-    labelCenter: 'MONAS · THAMRIN',
-    labelSouth: 'SUDIRMAN · SCBD',
-    areas: [
-      _CityAreaPreset(
-        chip: 'Thamrin',
-        area: 'Central Jakarta',
-        x: 50,
-        y: 44,
-        lat: -6.1944,
-        lng: 106.8229,
-      ),
-      _CityAreaPreset(
-        chip: 'SCBD',
-        area: 'South Jakarta',
-        x: 54,
-        y: 68,
-        lat: -6.2250,
-        lng: 106.8096,
-      ),
-      _CityAreaPreset(
-        chip: 'Kota Tua',
-        area: 'West Jakarta',
-        x: 45,
-        y: 24,
-        lat: -6.1352,
-        lng: 106.8133,
-      ),
-    ],
-    stays: [
-      _CityStayPreset(
-        label: 'Thamrin Skyline',
-        name: 'Thamrin Skyline Hotel, Jakarta',
-        area: 'Central Jakarta',
-        x: 50,
-        y: 44,
-        lat: -6.1950,
-        lng: 106.8230,
-      ),
-      _CityStayPreset(
-        label: 'SCBD Suites',
-        name: 'SCBD Suites, South Jakarta',
-        area: 'South Jakarta',
-        x: 56,
-        y: 68,
-        lat: -6.2250,
-        lng: 106.8096,
-      ),
-      _CityStayPreset(
-        label: 'Kota Tua Stay',
-        name: 'Kota Tua Heritage Stay, Jakarta',
-        area: 'West Jakarta',
-        x: 42,
-        y: 25,
-        lat: -6.1352,
-        lng: 106.8133,
-      ),
-    ],
-  ),
-  _CityPreset(
-    id: 'yogyakarta',
-    city: 'Yogyakarta, Indonesia',
-    shortName: 'Yogyakarta',
-    subtitle: 'Temples',
-    imageAsset: 'assets/images/trip_yogyakarta_borobudur_1797582605480.jpg',
-    centerLat: -7.7956,
-    centerLng: 110.3695,
-    labelNorth: 'TUGU · UGM',
-    labelCenter: 'MALIOBORO · KRATON',
-    labelSouth: 'PRAWIROTAMAN',
-    areas: [
-      _CityAreaPreset(
-        chip: 'Malioboro',
-        area: 'Central Jogja',
-        x: 50,
-        y: 44,
-        lat: -7.7926,
-        lng: 110.3658,
-      ),
-      _CityAreaPreset(
-        chip: 'Prawirotaman',
-        area: 'South Jogja',
-        x: 55,
-        y: 68,
-        lat: -7.8190,
-        lng: 110.3688,
-      ),
-      _CityAreaPreset(
-        chip: 'Tugu Station',
-        area: 'North Jogja',
-        x: 44,
-        y: 25,
-        lat: -7.7829,
-        lng: 110.3670,
-      ),
-    ],
-    stays: [
-      _CityStayPreset(
-        label: 'Malioboro Stay',
-        name: 'Malioboro Heritage Hotel, Yogyakarta',
-        area: 'Central Jogja',
-        x: 50,
-        y: 44,
-        lat: -7.7926,
-        lng: 110.3658,
-      ),
-      _CityStayPreset(
-        label: 'Prawirotaman',
-        name: 'Prawirotaman Boutique Villa, Yogyakarta',
-        area: 'South Jogja',
-        x: 55,
-        y: 68,
-        lat: -7.8190,
-        lng: 110.3688,
-      ),
-      _CityStayPreset(
-        label: 'Tugu Suites',
-        name: 'Tugu Station Suites, Yogyakarta',
-        area: 'North Jogja',
-        x: 44,
-        y: 25,
-        lat: -7.7829,
-        lng: 110.3670,
-      ),
-    ],
-  ),
-  _CityPreset(
-    id: 'bandung',
-    city: 'Bandung, Indonesia',
-    shortName: 'Bandung',
-    subtitle: 'Highlands',
-    imageAsset: 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg',
-    centerLat: -6.9175,
-    centerLng: 107.6191,
-    labelNorth: 'DAGO · LEMBANG',
-    labelCenter: 'BRAGA · ALUN-ALUN',
-    labelSouth: 'PASKAL · CIBADUYUT',
-    areas: [
-      _CityAreaPreset(
-        chip: 'Braga',
-        area: 'Braga Center',
-        x: 50,
-        y: 44,
-        lat: -6.9175,
-        lng: 107.6095,
-      ),
-      _CityAreaPreset(
-        chip: 'Dago',
-        area: 'North Dago',
-        x: 44,
-        y: 25,
-        lat: -6.8686,
-        lng: 107.6186,
-      ),
-      _CityAreaPreset(
-        chip: 'Pasir Kaliki',
-        area: 'Pasir Kaliki',
-        x: 56,
-        y: 68,
-        lat: -6.9147,
-        lng: 107.5944,
-      ),
-    ],
-    stays: [
-      _CityStayPreset(
-        label: 'Braga Heritage',
-        name: 'Braga Heritage Hotel, Bandung',
-        area: 'Braga Center',
-        x: 50,
-        y: 44,
-        lat: -6.9175,
-        lng: 107.6095,
-      ),
-      _CityStayPreset(
-        label: 'Dago Highland',
-        name: 'Dago Highland Resort, Bandung',
-        area: 'North Dago',
-        x: 44,
-        y: 25,
-        lat: -6.8686,
-        lng: 107.6186,
-      ),
-      _CityStayPreset(
-        label: 'Paskal Suites',
-        name: 'Pasir Kaliki Suites, Bandung',
-        area: 'Pasir Kaliki',
-        x: 56,
-        y: 68,
-        lat: -6.9147,
-        lng: 107.5944,
-      ),
-    ],
-  ),
-  _CityPreset(
-    id: 'surabaya',
-    city: 'Surabaya, Indonesia',
-    shortName: 'Surabaya',
-    subtitle: 'East Java',
-    imageAsset: 'assets/images/dest_tugu_pahlawan_surabaya_1797841267342.jpg',
-    centerLat: -7.2575,
-    centerLng: 112.7521,
-    labelNorth: 'KOTA LAMA · AMPEL',
-    labelCenter: 'TUNJUNGAN · BALAI KOTA',
-    labelSouth: 'GUBENG · DARMO',
-    areas: [
-      _CityAreaPreset(
-        chip: 'Tunjungan',
-        area: 'Central Surabaya',
-        x: 50,
-        y: 44,
-        lat: -7.2620,
-        lng: 112.7383,
-      ),
-      _CityAreaPreset(
-        chip: 'Gubeng',
-        area: 'Gubeng · Darmo',
-        x: 56,
-        y: 68,
-        lat: -7.2654,
-        lng: 112.7519,
-      ),
-      _CityAreaPreset(
-        chip: 'Kota Lama',
-        area: 'North Surabaya',
-        x: 42,
-        y: 25,
-        lat: -7.2371,
-        lng: 112.7381,
-      ),
-    ],
-    stays: [
-      _CityStayPreset(
-        label: 'Tunjungan Stay',
-        name: 'Tunjungan Plaza Hotel, Surabaya',
-        area: 'Central Surabaya',
-        x: 50,
-        y: 44,
-        lat: -7.2620,
-        lng: 112.7383,
-      ),
-      _CityStayPreset(
-        label: 'Gubeng Suites',
-        name: 'Gubeng Station Suites, Surabaya',
-        area: 'Gubeng · Darmo',
-        x: 56,
-        y: 68,
-        lat: -7.2654,
-        lng: 112.7519,
-      ),
-      _CityStayPreset(
-        label: 'Kota Lama Stay',
-        name: 'Kota Lama Heritage Stay, Surabaya',
-        area: 'North Surabaya',
-        x: 42,
-        y: 25,
-        lat: -7.2371,
-        lng: 112.7381,
-      ),
-    ],
-  ),
-  _CityPreset(
-    id: 'denpasar',
-    city: 'Denpasar, Indonesia',
-    shortName: 'Denpasar',
-    subtitle: 'Bali',
-    imageAsset: 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg',
-    centerLat: -8.6705,
-    centerLng: 115.2126,
-    labelNorth: 'UBUD CORRIDOR',
-    labelCenter: 'RENON · PUPUTAN',
-    labelSouth: 'SANUR · COAST',
-    areas: [
-      _CityAreaPreset(
-        chip: 'Renon',
-        area: 'Central Denpasar',
-        x: 50,
-        y: 44,
-        lat: -8.6716,
-        lng: 115.2335,
-      ),
-      _CityAreaPreset(
-        chip: 'Sanur',
-        area: 'Sanur Coast',
-        x: 56,
-        y: 68,
-        lat: -8.6939,
-        lng: 115.2623,
-      ),
-      _CityAreaPreset(
-        chip: 'Seminyak Edge',
-        area: 'West Denpasar',
-        x: 42,
-        y: 25,
-        lat: -8.6815,
-        lng: 115.1740,
-      ),
-    ],
-    stays: [
-      _CityStayPreset(
-        label: 'Sanur Resort',
-        name: 'Sanur Beachfront Resort, Denpasar',
-        area: 'Sanur Coast',
-        x: 56,
-        y: 68,
-        lat: -8.6939,
-        lng: 115.2623,
-      ),
-      _CityStayPreset(
-        label: 'Renon Suites',
-        name: 'Renon Civic Suites, Denpasar',
-        area: 'Central Denpasar',
-        x: 50,
-        y: 44,
-        lat: -8.6716,
-        lng: 115.2335,
-      ),
-      _CityStayPreset(
-        label: 'Seminyak Edge',
-        name: 'Seminyak Border Villa, Denpasar',
-        area: 'West Denpasar',
-        x: 42,
-        y: 25,
-        lat: -8.6815,
-        lng: 115.1740,
-      ),
-    ],
-  ),
-];
-
-const List<_TransportOption> _kTransportOptions = [
-  _TransportOption(
-    value: 'Public Transportation',
-    label: 'Transit',
-    icon: Icons.directions_transit_outlined,
-  ),
-  _TransportOption(
-    value: 'Driving',
-    label: 'Car',
-    icon: Icons.directions_car_outlined,
-  ),
-  _TransportOption(
-    value: 'Walking',
-    label: 'Walk',
-    icon: Icons.directions_walk_rounded,
-  ),
-  _TransportOption(
-    value: 'Cycling',
-    label: 'Bike',
-    icon: Icons.directions_bike_rounded,
-  ),
-];
-
-const List<_PaceOption> _kPaceOptions = [
-  _PaceOption(value: 'Relaxed', label: 'Relaxed', sub: '2–3 stops'),
-  _PaceOption(value: 'Balanced', label: 'Balanced', sub: '4 stops'),
-  _PaceOption(value: 'Packed', label: 'Packed', sub: '5–6 stops'),
-];
 
 class PlanFirstTripScreen extends StatefulWidget {
   final String initialDestination;
@@ -534,8 +30,8 @@ class PlanFirstTripScreen extends StatefulWidget {
 }
 
 class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
-  _TripMode _mode = _TripMode.single;
-  _PlanStyle _planStyle = _PlanStyle.picked;
+  TripMode _mode = TripMode.single;
+  PlanStyle _planStyle = PlanStyle.picked;
 
   late final TextEditingController _cityController;
   late final TextEditingController _hotelController;
@@ -555,7 +51,6 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
   late double _lng;
   String? _pinBadgeText;
   bool _isLocating = false;
-  bool _isGeneratingPicked = false;
   int _geoRequestId = 0;
 
   @override
@@ -563,14 +58,14 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     super.initState();
     final initialCity = widget.initialDestination.trim().isNotEmpty
         ? widget.initialDestination.trim()
-        : _kCityPresets.first.city;
+        : kCityPresets.first.city;
     final preset = _getActivePreset(initialCity);
     final primaryStay = preset.stays.first;
 
     final rawInitialName = widget.initialTripName.trim();
     final resolvedTripName =
         rawInitialName.isEmpty || rawInitialName == 'My First Jakarta Escape'
-            ? _getDefaultTripName(initialCity, _TripMode.single)
+            ? _getDefaultTripName(initialCity, TripMode.single)
             : rawInitialName;
 
     _cityController = TextEditingController(text: initialCity);
@@ -620,51 +115,21 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     super.dispose();
   }
 
-  _CityPreset? _matchCityPreset(String rawCity) {
-    final q = rawCity.trim().toLowerCase();
-    if (q.isEmpty) return null;
-    for (final p in _kCityPresets) {
-      if (p.city.toLowerCase() == q) return p;
-    }
-    for (final p in _kCityPresets) {
-      if (q.contains(p.shortName.toLowerCase()) ||
-          p.city.toLowerCase().contains(q)) {
-        return p;
-      }
-    }
-    return null;
-  }
+  CityPreset? _matchCityPreset(String rawCity) =>
+      PlanFirstTripService.matchCityPreset(rawCity);
 
-  _CityPreset _getActivePreset(String cityVal) {
-    return _matchCityPreset(cityVal) ?? _kCityPresets.first;
-  }
+  CityPreset _getActivePreset(String cityVal) =>
+      PlanFirstTripService.getActivePreset(cityVal);
 
-  String _getDefaultTripName(String cityVal, _TripMode targetMode) {
-    final short = cityVal.trim().split(',').first.trim();
-    final safeShort = short.isEmpty ? 'Jakarta' : short;
-    return targetMode == _TripMode.single
-        ? '$safeShort Day Trip'
-        : '$safeShort Adventure';
-  }
+  String _getDefaultTripName(String cityVal, TripMode targetMode) =>
+      PlanFirstTripService.getDefaultTripName(cityVal, targetMode);
 
-  bool _isAnyDefaultTripName(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return true;
-    for (final p in _kCityPresets) {
-      if (trimmed == _getDefaultTripName(p.city, _TripMode.single) ||
-          trimmed == _getDefaultTripName(p.city, _TripMode.multi)) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool _isAnyDefaultTripName(String value) =>
+      PlanFirstTripService.isAnyDefaultTripName(value);
 
-  int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
+  int _toMinutes(TimeOfDay t) => PlanFirstTripService.toMinutes(t);
 
-  TimeOfDay _fromMinutes(int total) {
-    final clamped = total.clamp(0, 23 * 60 + 59);
-    return TimeOfDay(hour: clamped ~/ 60, minute: clamped % 60);
-  }
+  TimeOfDay _fromMinutes(int total) => PlanFirstTripService.fromMinutes(total);
 
   double get _windowHours {
     final startMins = _toMinutes(_startTime);
@@ -673,25 +138,13 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     return (((endMins - startMins) / 60) * 10).round() / 10;
   }
 
-  String _formatHours(double value) {
-    if (value == value.roundToDouble()) return value.round().toString();
-    return value.toStringAsFixed(1);
-  }
+  String _formatHours(double value) => PlanFirstTripService.formatHours(value);
 
-  String _formatDate(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
+  String _formatDate(DateTime date) => PlanFirstTripService.formatDate(date);
 
-  String _formatTime(TimeOfDay time) {
-    final h = time.hour.toString().padLeft(2, '0');
-    final m = time.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
+  String _formatTime(TimeOfDay time) => PlanFirstTripService.formatTime(time);
 
-  void _setMode(_TripMode nextMode) {
+  void _setMode(TripMode nextMode) {
     setState(() {
       _mode = nextMode;
       if (_isAnyDefaultTripName(_tripNameController.text)) {
@@ -701,7 +154,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     });
   }
 
-  void _selectCityCard(_CityPreset preset) {
+  void _selectCityCard(CityPreset preset) {
     _geoRequestId += 1;
     final primaryStay = preset.stays.first;
     setState(() {
@@ -717,7 +170,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     });
   }
 
-  void _selectQuickStay(_CityStayPreset stay) {
+  void _selectQuickStay(CityStayPreset stay) {
     _geoRequestId += 1;
     setState(() {
       _isLocating = false;
@@ -854,7 +307,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
   Future<void> _openMapPickerModal() async {
     final preset = _getActivePreset(_cityController.text);
     final currentHotel = _hotelController.text.trim();
-    _CityStayPreset? matchedStay;
+    CityStayPreset? matchedStay;
     for (final s in preset.stays) {
       if (s.name.toLowerCase() == currentHotel.toLowerCase()) {
         matchedStay = s;
@@ -862,7 +315,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
       }
     }
     final fallbackStay = preset.stays.first;
-    final initialDraft = _DraftPin(
+    final initialDraft = DraftPin(
       name: currentHotel.isNotEmpty ? currentHotel : fallbackStay.name,
       area: matchedStay?.area ?? fallbackStay.area,
       x: matchedStay?.x ?? fallbackStay.x,
@@ -871,7 +324,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
       lng: matchedStay?.lng ?? _lng,
     );
 
-    final result = await Navigator.of(context).push<_DraftPin>(
+    final result = await Navigator.of(context).push<DraftPin>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => _LocationMapPickerModal(
@@ -897,7 +350,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     final preset = _getActivePreset(_cityController.text);
     final resolvedCity = _cityController.text.trim().isNotEmpty
         ? _cityController.text.trim()
-        : _kCityPresets.first.city;
+        : kCityPresets.first.city;
     final resolvedHotel = _hotelController.text.trim().isNotEmpty
         ? _hotelController.text.trim()
         : preset.stays.first.name;
@@ -905,35 +358,27 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ? _tripNameController.text.trim()
         : _getDefaultTripName(resolvedCity, _mode);
 
-    if (_planStyle == _PlanStyle.picked) {
+    if (_planStyle == PlanStyle.picked) {
       String fmtTime(TimeOfDay t) =>
           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-      if (SmartLoopService.isJakartaContext(city: resolvedCity)) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PickedForYouScreen(
-              isMulti: _mode == _TripMode.multi,
-              totalDays: _mode == _TripMode.multi ? _days : 1,
-              tripName: resolvedTripName,
-              destination: resolvedCity,
-              hotel: resolvedHotel,
-              transport: _transport,
-              departureTime: fmtTime(_startTime),
-              returnTime:
-                  _mode == _TripMode.multi ? '19:30' : fmtTime(_returnTime),
-            ),
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PickedForYouScreen(
+            isMulti: _mode == TripMode.multi,
+            totalDays: _mode == TripMode.multi ? _days : 1,
+            tripName: resolvedTripName,
+            destination: resolvedCity,
+            hotel: resolvedHotel,
+            transport: _transport,
+            departureTime: fmtTime(_startTime),
+            returnTime:
+                _mode == TripMode.multi ? '19:30' : fmtTime(_returnTime),
+            pace: _pace,
+            initialPreferences: widget.initialPreferences,
           ),
-        );
-      } else {
-        _launchCityPickedRoute(
-          resolvedCity: resolvedCity,
-          resolvedHotel: resolvedHotel,
-          resolvedTripName: resolvedTripName,
-          departureStr: fmtTime(_startTime),
-          returnStr: _mode == _TripMode.multi ? '19:30' : fmtTime(_returnTime),
-        );
-      }
-    } else if (_mode == _TripMode.multi) {
+        ),
+      );
+    } else if (_mode == TripMode.multi) {
       String fmtTime(TimeOfDay t) =>
           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
       Navigator.of(context).push(
@@ -973,290 +418,6 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     }
   }
 
-  Future<void> _launchCityPickedRoute({
-    required String resolvedCity,
-    required String resolvedHotel,
-    required String resolvedTripName,
-    required String departureStr,
-    required String returnStr,
-  }) async {
-    if (_isGeneratingPicked) return;
-    setState(() => _isGeneratingPicked = true);
-
-    try {
-      final cityShort = resolvedCity.split(',').first.trim();
-      final results = await Future.wait([
-        DestinationRepository.instance.fetchDestinations(
-          city: cityShort,
-          limit: 50,
-        ),
-        FuntaApiRepository.instance.fetchRoutePresets(city: cityShort),
-      ]);
-      if (!mounted) return;
-
-      final resp = results[0] as PaginatedDestinationsResponse;
-      final cityCatalog = resp.destinations;
-      final presets = results[1] as List<Map<String, dynamic>>;
-
-      final byId = <String, DestinationModel>{
-        for (final d in cityCatalog) d.id: d,
-      };
-      final targetStops = _mode == _TripMode.multi
-          ? (_days *
-                  (_pace == 'Relaxed'
-                      ? 2
-                      : (_pace == 'Packed' ? 4 : 3)))
-              .clamp(2, 20)
-          : (_pace == 'Relaxed' ? 3 : (_pace == 'Packed' ? 5 : 4));
-
-      final presetStopIds = <String>{};
-      final orderedPresetIds = <String>[];
-      for (final p in presets) {
-        final rawIds = p['stop_ids'];
-        if (rawIds is List) {
-          for (final id in rawIds.whereType<String>()) {
-            if (presetStopIds.add(id)) {
-              orderedPresetIds.add(id);
-            }
-          }
-        }
-      }
-
-      final prefs = widget.initialPreferences;
-      final normalizedInterests = (prefs?.interests ?? const <String>[])
-          .map((e) => e.trim().toLowerCase())
-          .where((e) => e.isNotEmpty)
-          .toList();
-
-      double preferenceScore(DestinationModel m) {
-        var score = m.rating;
-        if (presetStopIds.contains(m.id)) {
-          score += 0.25;
-        }
-        if (normalizedInterests.isNotEmpty) {
-          final haystack =
-              '${m.category} ${m.name} ${m.description}'.toLowerCase();
-          var matches = 0;
-          for (final interest in normalizedInterests) {
-            final matched = haystack.contains(interest) ||
-                (interest == 'food' &&
-                    (haystack.contains('culinary') ||
-                        haystack.contains('cafe') ||
-                        haystack.contains('market'))) ||
-                (interest == 'culture' &&
-                    (haystack.contains('heritage') ||
-                        haystack.contains('temple') ||
-                        haystack.contains('museum') ||
-                        haystack.contains('palace'))) ||
-                (interest == 'nature' &&
-                    (haystack.contains('beach') ||
-                        haystack.contains('park') ||
-                        haystack.contains('volcano') ||
-                        haystack.contains('garden'))) ||
-                (interest == 'wellness' &&
-                    (haystack.contains('spa') ||
-                        haystack.contains('botanical') ||
-                        haystack.contains('promenade')));
-            if (matched) matches++;
-          }
-          if (matches > 0) {
-            score += 0.50 + (matches - 1) * 0.15;
-          }
-        }
-        if (prefs?.budget == TravelBudgetTier.budget) {
-          if (m.ticketPriceIdr <= 50000) {
-            score += 0.35;
-          } else if (m.ticketPriceIdr > 150000) {
-            score -= 0.25;
-          }
-        } else if (prefs?.budget == TravelBudgetTier.luxury) {
-          if (m.ticketPriceIdr >= 100000 || m.rating >= 4.7) {
-            score += 0.25;
-          }
-        }
-        return score;
-      }
-
-      final selected = <DestinationModel>[];
-      final seenIds = <String>{};
-      if (normalizedInterests.isEmpty &&
-          (prefs == null || prefs.budget == TravelBudgetTier.mid)) {
-        for (final id in orderedPresetIds) {
-          final model = byId[id];
-          if (model != null && seenIds.add(id)) {
-            selected.add(model);
-          }
-        }
-      }
-      final sortedCatalog = List<DestinationModel>.of(cityCatalog)
-        ..sort((a, b) => preferenceScore(b).compareTo(preferenceScore(a)));
-      for (final model in sortedCatalog) {
-        if (selected.length >= targetStops) break;
-        if (seenIds.add(model.id)) {
-          selected.add(model);
-        }
-      }
-      if (selected.length > targetStops) {
-        selected.removeRange(targetStops, selected.length);
-      }
-
-      if (selected.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('No destinations found for $cityShort yet.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-
-      final origin = SmartLoopService.resolveOriginCoords(
-        resolvedHotel,
-        cityShort,
-      );
-      final travelMode = SmartLoopService.normalizeTravelMode(_transport);
-      final depMin =
-          SmartLoopService.parseTimeMinutes(departureStr) ?? (8 * 60);
-
-      if (_mode == _TripMode.multi) {
-        final stops = selected.map((m) {
-          final canvasPt = SmartLoopService.projectCityCoordToCanvas(
-            lat: m.latitude,
-            lng: m.longitude,
-            city: cityShort,
-          );
-          return ActiveTripStop(
-            id: m.id,
-            name: m.name,
-            area: m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-            durationMin: m.estimatedVisitMins,
-            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-            imageAsset: m.imageUrl,
-            mapCoord: Offset(canvasPt.dx, canvasPt.dy),
-          );
-        }).toList();
-
-        final catById = {for (final m in selected) m.id: m.category};
-        final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
-          stops: stops,
-          dayCount: _days,
-          origin: origin,
-          travelMode: travelMode,
-          idOf: (s) => s.id,
-          nameOf: (s) => s.name,
-          categoryOf: (s) => catById[s.id] ?? '',
-          areaOf: (s) => s.area,
-          hoursOf: (s) => s.hours,
-          durationOf: (s) => s.durationMin,
-          departureMin: depMin,
-          city: cityShort,
-          startWeekday: _checkin.weekday,
-        );
-
-        final dayPlans = clusters
-            .map(
-              (c) => ActiveTripDayPlan(
-                day: c.day,
-                theme: c.theme,
-                distKm: c.distKm,
-                transitMin: c.transitMin,
-                stops: c.stops,
-              ),
-            )
-            .toList();
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => MultiDayItineraryResultScreen(
-              draft: MultiDayTripDraft(
-                tripName: resolvedTripName,
-                city: resolvedCity,
-                hotel: resolvedHotel,
-                checkin: _checkin,
-                checkout: _checkout,
-                days: dayPlans.length,
-                transport: _transport,
-                pace: _pace,
-                departureTime: departureStr,
-              ),
-              dayPlans: dayPlans,
-            ),
-          ),
-        );
-      } else {
-        final rawStops = selected.map((m) {
-          return SingleDayDestinationItem(
-            id: m.id,
-            name: m.name,
-            address:
-                m.district.isNotEmpty ? '${m.district}, ${m.city}' : m.city,
-            rating: m.rating,
-            durationMin: m.estimatedVisitMins,
-            hours: SmartLoopService.normalizeHoursLabel(m.openHours),
-            fee: m.formattedTicketPrice,
-            cat: m.category,
-            area: m.district.isNotEmpty ? m.district : m.city,
-            img: m.imageUrl,
-            desc: m.description,
-          );
-        }).toList();
-
-        final coords = rawStops
-            .map(
-              (s) => SmartLoopService.resolveStopCoords(
-                s.id,
-                area: s.area,
-                city: cityShort,
-              ),
-            )
-            .toList();
-        final order = SmartLoopService.optimizeLoopIndices(
-          origin: origin,
-          coords: coords,
-          hoursList: rawStops.map((s) => s.hours).toList(),
-          departureMin: depMin,
-          travelMode: travelMode,
-          durationsMin: rawStops.map((s) => s.durationMin).toList(),
-          stopIds: rawStops.map((s) => s.id).toList(),
-          names: rawStops.map((s) => s.name).toList(),
-          categories: rawStops.map((s) => s.cat).toList(),
-          tripWeekday: _tripDate.weekday,
-        );
-        final orderedStops = [for (final idx in order) rawStops[idx]];
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => SingleDayItineraryResultScreen(
-              draft: SingleDayTripDraft(
-                tripName: resolvedTripName,
-                city: resolvedCity,
-                hotel: resolvedHotel,
-                tripDate: _tripDate,
-                departureTime: _startTime,
-                returnTime: _returnTime,
-                transport: _transport,
-                pace: _pace,
-              ),
-              selectedStops: orderedStops,
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to generate picked route right now.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isGeneratingPicked = false);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final matchedPreset = _matchCityPreset(_cityController.text);
@@ -1265,14 +426,14 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     final displayShortCity =
         shortCity.isNotEmpty ? shortCity : activePreset.shortName;
     final nights = (_days - 1).clamp(0, 6);
-    final stepPillLabel = _planStyle == _PlanStyle.picked
+    final stepPillLabel = _planStyle == PlanStyle.picked
         ? 'Step 1 / 2'
-        : _mode == _TripMode.single
+        : _mode == TripMode.single
             ? 'Step 1 / 4'
             : 'Step 1 / 5';
     final styleTag =
-        _planStyle == _PlanStyle.picked ? 'FUNTA Picked' : 'Scratch';
-    final summaryText = _mode == _TripMode.single
+        _planStyle == PlanStyle.picked ? 'FUNTA Picked' : 'Scratch';
+    final summaryText = _mode == TripMode.single
         ? '$displayShortCity · 1 Day · $styleTag · $_pace'
         : '$displayShortCity · $_days Days · $styleTag · $_pace';
 
@@ -1326,7 +487,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                                 ),
                               ),
                               Text(
-                                _mode == _TripMode.single
+                                _mode == TripMode.single
                                     ? 'Single-Day Smart Route'
                                     : 'Multi-Day Smart Route',
                                 style: const TextStyle(
@@ -1383,21 +544,21 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                         children: [
                           Expanded(
                             child: _buildModeCard(
-                              active: _mode == _TripMode.single,
+                              active: _mode == TripMode.single,
                               icon: Icons.today_outlined,
                               title: 'Single-Day',
                               subtitle: '1 day · hourly loop',
-                              onTap: () => _setMode(_TripMode.single),
+                              onTap: () => _setMode(TripMode.single),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: _buildModeCard(
-                              active: _mode == _TripMode.multi,
+                              active: _mode == TripMode.multi,
                               icon: Icons.date_range_outlined,
                               title: 'Multi-Day',
                               subtitle: '2–7 days · daily loops',
-                              onTap: () => _setMode(_TripMode.multi),
+                              onTap: () => _setMode(TripMode.multi),
                             ),
                           ),
                         ],
@@ -1415,26 +576,26 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                         children: [
                           Expanded(
                             child: _buildPlanStyleCard(
-                              active: _planStyle == _PlanStyle.picked,
+                              active: _planStyle == PlanStyle.picked,
                               icon: Icons.auto_awesome_rounded,
                               badge: 'Best',
                               title: 'FUNTA Picked For You',
                               subtitle:
                                   'Zero guesswork · top spots auto-routed',
                               onTap: () => setState(
-                                () => _planStyle = _PlanStyle.picked,
+                                () => _planStyle = PlanStyle.picked,
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: _buildPlanStyleCard(
-                              active: _planStyle == _PlanStyle.scratch,
+                              active: _planStyle == PlanStyle.scratch,
                               icon: Icons.tune_rounded,
                               title: 'Build From Scratch',
                               subtitle: 'Your picks · custom pace & order',
                               onTap: () => setState(
-                                () => _planStyle = _PlanStyle.scratch,
+                                () => _planStyle = PlanStyle.scratch,
                               ),
                             ),
                           ),
@@ -1464,7 +625,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                       // Step 2: Date & Time Window / Travel Dates
                       _buildStepHeader(
                         stepNumber: '2',
-                        title: _mode == _TripMode.single
+                        title: _mode == TripMode.single
                             ? 'Date & Time Window'
                             : 'Travel Dates',
                         trailing: Container(
@@ -1477,7 +638,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            _mode == _TripMode.single
+                            _mode == TripMode.single
                                 ? '1 Day · ${_formatHours(_windowHours)}h Window'
                                 : '$_days Day${_days > 1 ? 's' : ''} · $nights Night${nights != 1 ? 's' : ''}',
                             style: const TextStyle(
@@ -1489,7 +650,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _mode == _TripMode.single
+                      _mode == TripMode.single
                           ? _buildSingleDateCard()
                           : _buildMultiDateCard(),
                       const SizedBox(height: 24),
@@ -1620,7 +781,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            _planStyle == _PlanStyle.picked
+                            _planStyle == PlanStyle.picked
                                 ? 'Curated & optimized'
                                 : 'Custom circular route',
                             style: const TextStyle(
@@ -1635,8 +796,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed:
-                              _isGeneratingPicked ? null : _handleContinue,
+                          onPressed: _handleContinue,
                           style: FilledButton.styleFrom(
                             backgroundColor: FuntaColors.primaryContainer,
                             foregroundColor: FuntaColors.onPrimaryContainer,
@@ -1653,32 +813,21 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                _isGeneratingPicked
-                                    ? 'Building Smart Loop...'
-                                    : _planStyle == _PlanStyle.picked
-                                        ? "See FUNTA's Picked Route"
-                                        : _mode == _TripMode.multi
-                                            ? 'Set Up Multi-Day Trip'
-                                            : 'Choose Destinations',
+                                _planStyle == PlanStyle.picked
+                                    ? "See FUNTA's Picked Route"
+                                    : _mode == TripMode.multi
+                                        ? 'Set Up Multi-Day Trip'
+                                        : 'Choose Destinations',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              _isGeneratingPicked
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: FuntaColors.onPrimaryContainer,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.arrow_forward_rounded,
-                                      size: 20,
-                                    ),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 20,
+                              ),
                             ],
                           ),
                         ),
@@ -1733,7 +882,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _mode == _TripMode.single
+                      _mode == TripMode.single
                           ? 'Circular 1-Day Route'
                           : 'Circular Daily Routes',
                       style: const TextStyle(
@@ -1754,7 +903,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  _mode == _TripMode.single
+                  _mode == TripMode.single
                       ? '1 Day'
                       : '$_days Day${_days > 1 ? 's' : ''}',
                   style: const TextStyle(
@@ -1770,7 +919,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _planStyle == _PlanStyle.picked
+                _planStyle == PlanStyle.picked
                     ? (widget.isFirstTrip
                         ? 'Plan your first route with FUNTA'
                         : 'Let FUNTA curate your next route')
@@ -1788,7 +937,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                _planStyle == _PlanStyle.picked
+                _planStyle == PlanStyle.picked
                     ? 'Top-rated local spots near your starting point, auto-ordered by opening hours & shortest travel.'
                     : 'Start & end at your stay. FUNTA organizes your stops by opening hours and shortest travel time.',
                 maxLines: 3,
@@ -2071,15 +1220,15 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     );
   }
 
-  Widget _buildCityCardsStrip(_CityPreset? matchedPreset) {
+  Widget _buildCityCardsStrip(CityPreset? matchedPreset) {
     return SizedBox(
       height: 136,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _kCityPresets.length,
+        itemCount: kCityPresets.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
-          final preset = _kCityPresets[index];
+          final preset = kCityPresets[index];
           final active = matchedPreset?.id == preset.id;
           return InkWell(
             onTap: () => _selectCityCard(preset),
@@ -2174,7 +1323,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     );
   }
 
-  Widget _buildCityAndStayCard(_CityPreset activePreset) {
+  Widget _buildCityAndStayCard(CityPreset activePreset) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -2267,7 +1416,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  _mode == _TripMode.single
+                  _mode == TripMode.single
                       ? 'Start & End Point'
                       : 'Start & End Daily',
                   style: const TextStyle(
@@ -2677,9 +1826,9 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           ),
           const SizedBox(height: 8),
           Row(
-            children: _kTransportOptions.map((opt) {
+            children: kTransportOptions.map((opt) {
               final active = _transport == opt.value;
-              final isLast = opt == _kTransportOptions.last;
+              final isLast = opt == kTransportOptions.last;
               return Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(right: isLast ? 0 : 6),
@@ -2748,9 +1897,9 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           ),
           const SizedBox(height: 8),
           Row(
-            children: _kPaceOptions.map((opt) {
+            children: kPaceOptions.map((opt) {
               final active = _pace == opt.value;
-              final isLast = opt == _kPaceOptions.last;
+              final isLast = opt == kPaceOptions.last;
               return Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(right: isLast ? 0 : 8),
@@ -2814,8 +1963,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
 }
 
 class _LocationMapPickerModal extends StatefulWidget {
-  final _CityPreset preset;
-  final _DraftPin initialPin;
+  final CityPreset preset;
+  final DraftPin initialPin;
 
   const _LocationMapPickerModal({
     required this.preset,
@@ -2828,7 +1977,7 @@ class _LocationMapPickerModal extends StatefulWidget {
 }
 
 class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
-  late _DraftPin _draftPin;
+  late DraftPin _draftPin;
   late final TextEditingController _nameController;
   final MapController _mapController = MapController();
   bool _mapReady = false;
@@ -2849,16 +1998,15 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
     super.dispose();
   }
 
-  void _panToPin(_DraftPin target, {double? minZoom}) {
+  void _panToPin(DraftPin target, {double? minZoom}) {
     if (!_mapReady) return;
     final currentZoom = _mapController.camera.zoom;
-    final nextZoom = minZoom != null && currentZoom < minZoom
-        ? minZoom
-        : currentZoom;
+    final nextZoom =
+        minZoom != null && currentZoom < minZoom ? minZoom : currentZoom;
     _mapController.move(LatLng(target.lat, target.lng), nextZoom);
   }
 
-  void _setDraftPin(_DraftPin next, {bool panMap = true}) {
+  void _setDraftPin(DraftPin next, {bool panMap = true}) {
     _geoRequestId += 1;
     setState(() {
       _isLocating = false;
@@ -2877,7 +2025,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
       if (!mounted || _geoRequestId != reqId) return;
       final label =
           'My Current Location (${widget.preset.areas.first.chip}, ${widget.preset.shortName})';
-      final next = _DraftPin(
+      final next = DraftPin(
         name: label,
         area: 'Current GPS',
         x: 50,
@@ -2906,7 +2054,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
             : widget.preset.labelCenter;
 
     _setDraftPin(
-      _DraftPin(
+      DraftPin(
         name: 'Custom Pin · $area',
         area: area,
         x: xPct,
@@ -2958,7 +2106,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                               child: Center(
                                 child: GestureDetector(
                                   onTap: () => _setDraftPin(
-                                    _DraftPin(
+                                    DraftPin(
                                       name: stay.name,
                                       area: stay.area,
                                       x: stay.x,
@@ -3072,198 +2220,187 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                   ),
                 ),
 
-                      // Top Floating Header + Area Chips
-                      SafeArea(
-                        bottom: false,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  InkWell(
-                                    onTap: () => Navigator.of(context).pop(),
-                                    borderRadius: BorderRadius.circular(999),
-                                    child: Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: FuntaColors
-                                            .surfaceContainerLowest
-                                            .withValues(alpha: 0.95),
-                                        shape: BoxShape.circle,
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF202033)
-                                                .withValues(alpha: 0.08),
-                                            blurRadius: 14,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 20,
+                // Top Floating Header + Area Chips
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            InkWell(
+                              onTap: () => Navigator.of(context).pop(),
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: FuntaColors.surfaceContainerLowest
+                                      .withValues(alpha: 0.95),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF202033)
+                                          .withValues(alpha: 0.08),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.close_rounded,
+                                  size: 20,
+                                  color: FuntaColors.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: FuntaColors.surfaceContainerLowest
+                                      .withValues(alpha: 0.95),
+                                  borderRadius: BorderRadius.circular(999),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF202033)
+                                          .withValues(alpha: 0.08),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      'Pin Start in ${widget.preset.shortName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
                                         color: FuntaColors.onSurface,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: FuntaColors
-                                            .surfaceContainerLowest
-                                            .withValues(alpha: 0.95),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF202033)
-                                                .withValues(alpha: 0.08),
-                                            blurRadius: 14,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ],
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Text(
-                                            'Pin Start in ${widget.preset.shortName}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                              color: FuntaColors.onSurface,
-                                            ),
-                                          ),
-                                          const Text(
-                                            'Tap anywhere on map or use GPS',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: FuntaColors.primary,
-                                            ),
-                                          ),
-                                        ],
+                                    const Text(
+                                      'Tap anywhere on map or use GPS',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: FuntaColors.primary,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 48),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                height: 34,
-                                child: ListView(
-                                  scrollDirection: Axis.horizontal,
-                                  children: [
-                                    InkWell(
-                                      onTap: _useMyLocation,
-                                      borderRadius: BorderRadius.circular(999),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: FuntaColors.tertiaryFixed,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(
-                                              Icons.my_location_rounded,
-                                              size: 15,
-                                              color:
-                                                  FuntaColors.onTertiaryFixed,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              _isLocating
-                                                  ? 'Locating...'
-                                                  : 'Based on My Location',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color:
-                                                    FuntaColors.onTertiaryFixed,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    ...widget.preset.areas.map((areaItem) {
-                                      final active =
-                                          _draftPin.area == areaItem.area;
-                                      return Padding(
-                                        padding:
-                                            const EdgeInsets.only(right: 8),
-                                        child: InkWell(
-                                          onTap: () => _setDraftPin(
-                                            _DraftPin(
-                                              name:
-                                                  '${areaItem.area} Hub, ${widget.preset.shortName}',
-                                              area: areaItem.area,
-                                              x: areaItem.x,
-                                              y: areaItem.y,
-                                              lat: areaItem.lat,
-                                              lng: areaItem.lng,
-                                            ),
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                            ),
-                                            alignment: Alignment.center,
-                                            decoration: BoxDecoration(
-                                              color: active
-                                                  ? FuntaColors.primary
-                                                  : FuntaColors
-                                                      .surfaceContainerLowest
-                                                      .withValues(alpha: 0.95),
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              areaItem.chip,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: active
-                                                    ? FontWeight.w700
-                                                    : FontWeight.w600,
-                                                color: active
-                                                    ? FuntaColors.onPrimary
-                                                    : FuntaColors
-                                                        .onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    }),
                                   ],
                                 ),
                               ),
+                            ),
+                            const SizedBox(width: 48),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 34,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              InkWell(
+                                onTap: _useMyLocation,
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: FuntaColors.tertiaryFixed,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.my_location_rounded,
+                                        size: 15,
+                                        color: FuntaColors.onTertiaryFixed,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _isLocating
+                                            ? 'Locating...'
+                                            : 'Based on My Location',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: FuntaColors.onTertiaryFixed,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ...widget.preset.areas.map((areaItem) {
+                                final active = _draftPin.area == areaItem.area;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: InkWell(
+                                    onTap: () => _setDraftPin(
+                                      DraftPin(
+                                        name:
+                                            '${areaItem.area} Hub, ${widget.preset.shortName}',
+                                        area: areaItem.area,
+                                        x: areaItem.x,
+                                        y: areaItem.y,
+                                        lat: areaItem.lat,
+                                        lng: areaItem.lng,
+                                      ),
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: active
+                                            ? FuntaColors.primary
+                                            : FuntaColors.surfaceContainerLowest
+                                                .withValues(alpha: 0.95),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        areaItem.chip,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: active
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
+                                          color: active
+                                              ? FuntaColors.onPrimary
+                                              : FuntaColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -3395,4 +2532,3 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
     );
   }
 }
-

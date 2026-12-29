@@ -135,9 +135,7 @@ class SingleDayCreateTripScreen extends StatefulWidget {
 }
 
 class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
-  static const String _defaultTripName = 'Jakarta Day Trip';
   static const String _defaultCity = 'Jakarta, Indonesia';
-  static const String _defaultHotel = 'Thamrin Skyline Hotel, Jakarta';
   static const String _defaultTransport = 'Public Transportation';
   static const String _defaultPace = 'Balanced';
 
@@ -155,20 +153,21 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
   void initState() {
     super.initState();
     final d = widget.initialDraft;
+    final initialCity =
+        (d != null && d.city.trim().isNotEmpty) ? d.city.trim() : _defaultCity;
+    final initialCityShort = initialCity.split(',').first.trim();
+    final safeInitialCityShort =
+        initialCityShort.isNotEmpty ? initialCityShort : 'Jakarta';
     _tripNameController = TextEditingController(
       text: (d != null && d.tripName.trim().isNotEmpty)
           ? d.tripName.trim()
-          : _defaultTripName,
+          : '$safeInitialCityShort Day Trip',
     );
-    _cityController = TextEditingController(
-      text: (d != null && d.city.trim().isNotEmpty)
-          ? d.city.trim()
-          : _defaultCity,
-    );
+    _cityController = TextEditingController(text: initialCity);
     _hotelController = TextEditingController(
       text: (d != null && d.hotel.trim().isNotEmpty)
           ? d.hotel.trim()
-          : _defaultHotel,
+          : SmartLoopService.defaultStayForCity(safeInitialCityShort),
     );
     _tripDate = d?.tripDate ?? DateTime(2026, 5, 14);
     _departureTime = d?.departureTime ?? const TimeOfDay(hour: 8, minute: 0);
@@ -243,7 +242,7 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
 
   String get _resolvedTripName {
     final val = _tripNameController.text.trim();
-    return val.isNotEmpty ? val : _defaultTripName;
+    return val.isNotEmpty ? val : '$_cityShort Day Trip';
   }
 
   String get _resolvedCity {
@@ -253,7 +252,9 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
 
   String get _resolvedHotel {
     final val = _hotelController.text.trim();
-    return val.isNotEmpty ? val : _defaultHotel;
+    return val.isNotEmpty
+        ? val
+        : SmartLoopService.defaultStayForCity(_cityShort);
   }
 
   String get _hotelShort {
@@ -521,9 +522,7 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            _cityShort.toLowerCase().contains('jakarta')
-                                ? 'Select Jakarta Stay'
-                                : 'Select $_cityShort Stay',
+                            'Select $_cityShort Stay',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -565,8 +564,8 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
                         if (i > 0) const SizedBox(height: 8),
                         _buildStayOptionTile(
                           option: stayOptions[i],
-                          isSelected: currentHotel ==
-                              stayOptions[i].name.toLowerCase(),
+                          isSelected:
+                              currentHotel == stayOptions[i].name.toLowerCase(),
                           onTap: () => Navigator.of(sheetContext)
                               .pop(stayOptions[i].name),
                         ),
@@ -898,7 +897,7 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/images/hotel_thamrin_skyline_jakarta.jpg',
+            SmartLoopService.heroImageForCity(_cityShort),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => Container(
               color: FuntaColors.primary,
@@ -1033,7 +1032,7 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
           _buildStyledTextField(
             controller: _tripNameController,
             icon: Icons.luggage_rounded,
-            hintText: _defaultTripName,
+            hintText: '$_cityShort Day Trip',
           ),
           const SizedBox(height: 16),
           _buildInputLabel('Destination City'),
@@ -1094,7 +1093,7 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
                 child: _buildStyledTextField(
                   controller: _hotelController,
                   icon: Icons.hotel_rounded,
-                  hintText: _defaultHotel,
+                  hintText: SmartLoopService.defaultStayForCity(_cityShort),
                   fontSize: 13,
                 ),
               ),

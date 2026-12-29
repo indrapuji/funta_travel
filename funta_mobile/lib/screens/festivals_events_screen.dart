@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/festivals_data.dart';
 import '../repositories/funta_api_repository.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'festival_details_screen.dart';
 import 'my_trips_screen.dart';
+import 'picked_for_you_screen.dart';
 
 class FestivalsEventsScreen extends StatefulWidget {
   final String initialCity;
@@ -90,6 +92,34 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
           festival: festival,
           initialIsAddedToTrip: _isAdded(festival.destinationId),
           onToggleAddToTrip: () => _toggleTrip(festival),
+        ),
+      ),
+    );
+  }
+
+  void _openFestivalItinerary() {
+    final rawCity = _selectedCity.trim();
+    final city = (rawCity.isEmpty || rawCity.toLowerCase() == 'all')
+        ? (_festivals.isNotEmpty && _festivals.first.city.trim().isNotEmpty
+            ? _festivals.first.city.trim()
+            : 'Jakarta')
+        : rawCity;
+    final hotel = SmartLoopService.defaultStayForCity(city);
+    final cityMatches = _festivals.where(
+      (f) => f.city.trim().toLowerCase() == city.toLowerCase(),
+    );
+    final destId =
+        cityMatches.isNotEmpty ? cityMatches.first.destinationId.trim() : '';
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PickedForYouScreen(
+          isMulti: false,
+          totalDays: 1,
+          tripName: '$city Festival Day',
+          destination: '$city, Indonesia',
+          hotel: hotel,
+          transport: 'Public Transportation',
+          initialStopIds: destId.isNotEmpty ? [destId] : null,
         ),
       ),
     );
@@ -838,8 +868,7 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
                 ),
                 const SizedBox(height: 8),
                 GestureDetector(
-                  onTap: () =>
-                      _showToast('Festival itinerary builder is coming soon.'),
+                  onTap: _openFestivalItinerary,
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
