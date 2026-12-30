@@ -98,7 +98,12 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedFestivalCity = 'All';
   bool _hasUserTrips = false;
 
-  final ScrollController _scrollController = ScrollController();
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
+  final ValueNotifier<double> _heroParallax = ValueNotifier<double>(0.0);
+  ScrollController? _activeSheetScrollController;
+  double _lastInitialSheetSize = 0.55;
+  double _lastMaxSheetSize = 0.90;
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _searchDebounce;
 
@@ -126,8 +131,21 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _sheetController.addListener(_onSheetSizeChanged);
     _loadCityDestinations();
     _loadFestivalsAndTips();
+  }
+
+  void _onSheetSizeChanged() {
+    if (!_sheetController.isAttached) return;
+    final span = _lastMaxSheetSize - _lastInitialSheetSize;
+    final next = span > 0.001
+        ? ((_sheetController.size - _lastInitialSheetSize) / span)
+            .clamp(0.0, 1.0)
+        : 0.0;
+    if ((next - _heroParallax.value).abs() > 0.001) {
+      _heroParallax.value = next;
+    }
   }
 
   Future<void> _loadFestivalsAndTips() async {
@@ -137,8 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
         FuntaApiRepository.instance.fetchTips(),
       ]);
       if (!mounted) return;
-      final festivalItems =
-          results[0].map(FuntaFestivalItem.fromJson).toList();
+      final festivalItems = results[0].map(FuntaFestivalItem.fromJson).toList();
       final tipMap = <String, _CityTip>{};
       for (final raw in results[1]) {
         final city = (raw['city'] as String? ?? '').trim();
@@ -208,9 +225,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _scrollToTop() {
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
+    final innerCtrl = _activeSheetScrollController;
+    if (innerCtrl != null && innerCtrl.hasClients && innerCtrl.offset > 0) {
+      innerCtrl.animateTo(
         0,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (_sheetController.isAttached &&
+        _sheetController.size > _lastInitialSheetSize + 0.001) {
+      _sheetController.animateTo(
+        _lastInitialSheetSize,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
@@ -221,7 +247,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
-    _scrollController.dispose();
+    _sheetController.removeListener(_onSheetSizeChanged);
+    _sheetController.dispose();
+    _heroParallax.dispose();
     super.dispose();
   }
 
@@ -426,10 +454,9 @@ class _HomeScreenState extends State<HomeScreen> {
           (preset?['transport'] as String?)?.trim().isNotEmpty == true
               ? (preset!['transport'] as String).trim()
               : 'Public Transit';
-      final stopIds = (preset?['stop_ids'] as List?)
-              ?.whereType<String>()
-              .toList() ??
-          const <String>[];
+      final stopIds =
+          (preset?['stop_ids'] as List?)?.whereType<String>().toList() ??
+              const <String>[];
 
       final preferredPace = switch (widget.preferences?.dailyPace) {
         TravelDailyPace.relaxed => 'Relaxed',
@@ -523,65 +550,137 @@ class _HomeScreenState extends State<HomeScreen> {
     final topInset = MediaQuery.of(context).padding.top;
     final bottomInset = MediaQuery.of(context).padding.bottom;
     final heroTotalHeight = _heroContentHeight + topInset;
+    const double topBarHeight = 40;
+    const double topBarTopGap = 16;
+    const double sheetStopGapBelowTopBar = 12;
 
     return Scaffold(
       backgroundColor: FuntaColors.surfaceContainerLowest,
-      body: Stack(
-        children: [
-          // Fixed full-bleed sunrise hero behind the scrollable rounded sheet
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: heroTotalHeight,
-            child: _buildHeroBackdrop(),
-          ),
+      resizeToAvoidBottomInset: false,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableHeight = constraints.maxHeight;
+          final sheetTopPinned =
+              topInset + topBarTopGap + topBarHeight + sheetStopGapBelowTopBar;
+          final sheetTopInitial = heroTotalHeight - _sheetOverlap;
+          final maxChildSize =
+              ((availableHeight - sheetTopPinned) / availableHeight)
+                  .clamp(0.45, 0.95);
+          final minChildSize =
+              ((availableHeight - sheetTopInitial) / availableHeight)
+                  .clamp(0.25, maxChildSize);
+          _lastInitialSheetSize = minChildSize;
+          _lastMaxSheetSize = maxChildSize;
 
-          // Scrollable hero foreground + overlapping elevated bottom sheet
-          RefreshIndicator(
-            color: FuntaColors.primaryContainer,
-            edgeOffset: topInset + 12,
-            onRefresh: () => _loadCityDestinations(forceRefresh: true),
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: heroTotalHeight - _sheetOverlap,
-                    child: _buildHeroForeground(topInset),
+          return Stack(
+            children: [
+              // Layer 1: Fixed full-bleed sunrise hero backdrop
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: heroTotalHeight,
+                child: _buildHeroBackdrop(),
+              ),
+
+              // Layer 2: Stationary hero copy & search bar behind the rising sheet
+              Positioned(
+                top: topInset + topBarTopGap + topBarHeight,
+                left: 0,
+                right: 0,
+                height: (_heroContentHeight -
+                        _sheetOverlap -
+                        topBarTopGap -
+                        topBarHeight)
+                    .clamp(0.0, availableHeight),
+                child: _buildHeroBody(),
+              ),
+
+              // Layer 3: Sheet rises over hero/search bar, stops below location bar,
+              // then only its inner content scrolls (and reverses on scroll down).
+              DraggableScrollableSheet(
+                controller: _sheetController,
+                initialChildSize: minChildSize,
+                minChildSize: minChildSize,
+                maxChildSize: maxChildSize,
+                expand: true,
+                builder: (context, sheetScrollController) {
+                  _activeSheetScrollController = sheetScrollController;
+                  return _buildBottomSheetShell(
+                    sheetScrollController: sheetScrollController,
+                    bottomInset: bottomInset,
+                  );
+                },
+              ),
+
+              // Layer 4: Pinned location pill, notifications & avatar above the sheet
+              Positioned(
+                top: topInset + topBarTopGap,
+                left: 20,
+                right: 20,
+                child: _buildHeroTopBar(),
+              ),
+
+              if (widget.showBottomNav)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: FuntaHomeBottomNav(
+                    bottomInset: bottomInset,
+                    onHome: _scrollToTop,
+                    onExplore: _openExplore,
+                    onPlan: () =>
+                        _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
+                    onMyTrips: _openMyTrips,
+                    onProfile: _openProfile,
                   ),
-                  _buildBottomSheetBody(bottomInset),
-                ],
-              ),
-            ),
-          ),
-
-          if (widget.showBottomNav)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FuntaHomeBottomNav(
-                bottomInset: bottomInset,
-                onHome: _scrollToTop,
-                onExplore: _openExplore,
-                onPlan: () => _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
-                onMyTrips: _openMyTrips,
-                onProfile: _openProfile,
-              ),
-            ),
-        ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildHeroBackdrop() {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FuntaSmartImage(
+    return ClipRect(
+      child: ValueListenableBuilder<double>(
+        valueListenable: _heroParallax,
+        builder: (context, progress, imageChild) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Transform.translate(
+                offset: Offset(0, -24 * progress),
+                child: Transform.scale(
+                  scale: 1.0 + (0.08 * progress),
+                  alignment: Alignment.center,
+                  child: imageChild,
+                ),
+              ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xA6000000),
+                      Color(0x40000000),
+                      Color(0xE6000000),
+                    ],
+                    stops: [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+              if (progress > 0)
+                ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.28 * progress),
+                ),
+            ],
+          );
+        },
+        child: FuntaSmartImage(
           'assets/images/jakarta_waterfront_loop.jpg',
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const DecoratedBox(
@@ -597,78 +696,79 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xA6000000),
-                Color(0x40000000),
-                Color(0xE6000000),
-              ],
-              stops: [0.0, 0.45, 1.0],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildHeroForeground(double topInset) {
+  Widget _buildHeroBody() {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, topInset + 16, 20, 22),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeroTopBar(),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.isGuest
-                    ? 'WELCOME TO FUNTA'
-                    : 'GOOD MORNING, ${_firstName.toUpperCase()}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  height: 1.25,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.primaryFixedDim,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Make Every Journey Count.',
-                style: TextStyle(
-                  fontSize: 30,
-                  height: 1.18,
-                  letterSpacing: -0.6,
-                  fontWeight: FontWeight.w800,
-                  color: FuntaColors.onPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: Text(
-                  'Plan smarter routes and explore more places without wasting time backtracking.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ValueListenableBuilder<double>(
+              valueListenable: _heroParallax,
+              builder: (context, progress, copyChild) {
+                final opacity = (1.0 - (progress * 1.35)).clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: opacity,
+                  child: Transform.translate(
+                    offset: Offset(0, -28 * progress),
+                    child: copyChild,
                   ),
-                ),
+                );
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.isGuest
+                        ? 'WELCOME TO FUNTA'
+                        : 'GOOD MORNING, ${_firstName.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.25,
+                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w700,
+                      color: FuntaColors.primaryFixedDim,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Make Every Journey Count.',
+                    style: TextStyle(
+                      fontSize: 30,
+                      height: 1.18,
+                      letterSpacing: -0.6,
+                      fontWeight: FontWeight.w800,
+                      color: FuntaColors.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Text(
+                      'Plan smarter routes and explore more places without wasting time backtracking.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: FuntaColors.onPrimary.withValues(alpha: 0.9),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              _buildGlassSearchBar(),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 14),
+            _buildGlassSearchBar(),
+          ],
+        ),
       ),
     );
   }
@@ -894,85 +994,151 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBottomSheetBody(double bottomInset) {
+  Widget _buildBottomSheetShell({
+    required ScrollController sheetScrollController,
+    required double bottomInset,
+  }) {
+    const sheetRadius = BorderRadius.vertical(top: Radius.circular(24));
+
     return Container(
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLowest,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: sheetRadius,
         boxShadow: [
           BoxShadow(
-            color: FuntaColors.onSurface.withValues(alpha: 0.12),
+            color: FuntaColors.onSurface.withValues(alpha: 0.14),
             blurRadius: 28,
             offset: const Offset(0, -8),
           ),
         ],
       ),
-      padding: EdgeInsets.fromLTRB(0, 24, 0, 120 + bottomInset),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_searchQuery.trim().isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _buildSearchResultsPanel(),
-            ),
-            const SizedBox(height: 20),
-          ],
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: ListenableBuilder(
-              listenable: ActiveTripProgressService.instance,
-              builder: (context, _) {
-                final activeTrip = widget.isGuest
-                    ? null
-                    : ActiveTripProgressService.instance.latestInProgressTrip;
-                if (activeTrip != null) {
-                  return _buildInProgressBanner(activeTrip);
-                }
-                return _buildSmartPlannerBanner();
-              },
-            ),
-          ),
-          MyTripsSection(
-            isGuest: widget.isGuest,
-            authToken: widget.authToken,
-            refreshTick: widget.tripsRefreshTick,
-            onLoginTap: _openLogin,
-            onCreateTrip: () => _openPlanFirstTrip(isFirstTrip: true),
-            onAddTrip: _openAddTrip,
-            onViewItinerary: (_) => _openMyTrips(),
-            onSeeAll: _openMyTrips,
-            topSpacing: 16,
-            showTopDivider: true,
-            bottomSpacing: 20,
-            horizontalPadding: 20,
-            onHasTripsChanged: (hasTrips) {
-              if (_hasUserTrips != hasTrips) {
-                setState(() => _hasUserTrips = hasTrips);
-              }
-              widget.onHasTripsChanged?.call(hasTrips);
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildFestivalsSection(),
-                const SizedBox(height: 20),
-                _buildExploreSection(),
-                const SizedBox(height: 20),
-                FuntaSmartTipCard(
-                  tip: _activeTip.tip,
-                  routeLabel: _activeTip.routeLabel,
-                  actionLabel:
-                      _isPreviewingRoute ? 'Loading Route...' : 'Preview Route',
-                  onLearnMore: _previewSmartCityRoute,
+      child: ClipRRect(
+        borderRadius: sheetRadius,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: RefreshIndicator(
+                color: FuntaColors.primaryContainer,
+                edgeOffset: 8,
+                onRefresh: () => _loadCityDestinations(forceRefresh: true),
+                child: SingleChildScrollView(
+                  controller: sheetScrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(0, 24, 0, 120 + bottomInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_searchQuery.trim().isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _buildSearchResultsPanel(),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: ListenableBuilder(
+                          listenable: ActiveTripProgressService.instance,
+                          builder: (context, _) {
+                            final activeTrip = widget.isGuest
+                                ? null
+                                : ActiveTripProgressService
+                                    .instance.latestInProgressTrip;
+                            if (activeTrip != null) {
+                              return _buildInProgressBanner(activeTrip);
+                            }
+                            return _buildSmartPlannerBanner();
+                          },
+                        ),
+                      ),
+                      MyTripsSection(
+                        isGuest: widget.isGuest,
+                        authToken: widget.authToken,
+                        refreshTick: widget.tripsRefreshTick,
+                        onLoginTap: _openLogin,
+                        onCreateTrip: () =>
+                            _openPlanFirstTrip(isFirstTrip: true),
+                        onAddTrip: _openAddTrip,
+                        onViewItinerary: (_) => _openMyTrips(),
+                        onSeeAll: _openMyTrips,
+                        topSpacing: 16,
+                        showTopDivider: true,
+                        bottomSpacing: 20,
+                        horizontalPadding: 20,
+                        onHasTripsChanged: (hasTrips) {
+                          if (_hasUserTrips != hasTrips) {
+                            setState(() => _hasUserTrips = hasTrips);
+                          }
+                          widget.onHasTripsChanged?.call(hasTrips);
+                        },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildFestivalsSection(),
+                            const SizedBox(height: 20),
+                            _buildExploreSection(),
+                            const SizedBox(height: 20),
+                            FuntaSmartTipCard(
+                              tip: _activeTip.tip,
+                              routeLabel: _activeTip.routeLabel,
+                              actionLabel: _isPreviewingRoute
+                                  ? 'Loading Route...'
+                                  : 'Preview Route',
+                              onLearnMore: _previewSmartCityRoute,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+            // Subtle top fade & drag handle so scrolled content melts cleanly under the rounded edge
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 24,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        FuntaColors.surfaceContainerLowest,
+                        FuntaColors.surfaceContainerLowest
+                            .withValues(alpha: 0.85),
+                        FuntaColors.surfaceContainerLowest
+                            .withValues(alpha: 0.0),
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
+                  ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color:
+                              FuntaColors.outlineVariant.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1555,8 +1721,7 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, index) {
               final city = funtaFestivalCityFilters[index];
               final active = _selectedFestivalCity == city;
-              final label =
-                  city == 'All' ? 'All (${_festivals.length})' : city;
+              final label = city == 'All' ? 'All (${_festivals.length})' : city;
               return Material(
                 color: active
                     ? FuntaColors.primaryContainer

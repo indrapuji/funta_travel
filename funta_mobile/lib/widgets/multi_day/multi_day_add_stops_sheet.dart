@@ -4,6 +4,7 @@ import '../../models/multi_day_models.dart';
 import '../../services/multi_day_api_loader.dart';
 import '../../services/smart_loop_service.dart';
 import '../../theme/funta_theme.dart';
+import '../common/funta_bottom_sheet.dart';
 import 'multi_day_shared_widgets.dart';
 
 const Color _kSheetBarrierFallback = Color(0xFF2F2F42);
@@ -171,7 +172,6 @@ class _MultiDayAddStopsSheetState extends State<MultiDayAddStopsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.of(context).size.height * 0.84;
     final items = _filteredCatalog;
 
     return SafeArea(
@@ -179,199 +179,158 @@ class _MultiDayAddStopsSheetState extends State<MultiDayAddStopsSheet> {
       child: Center(
         heightFactor: 1.0,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 448, maxHeight: maxHeight),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLowest,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border(
-                top: BorderSide(
-                  color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+          constraints: const BoxConstraints(maxWidth: 448),
+          child: FuntaBottomSheetScaffold(
+            title: 'Day ${widget.dayNumber} Destinations',
+            subtitle: '${widget.city} catalog (${_catalog.length})',
+            maxHeightFactor: 0.84,
+            topBanner: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search destinations in ${widget.city}...',
+                  hintStyle: const TextStyle(
+                    fontSize: 13,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 18,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                  filled: true,
+                  fillColor: FuntaColors.surfaceContainerLow,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Day ${widget.dayNumber} Destinations',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: FuntaColors.onSurface,
-                            ),
-                          ),
-                          Text(
-                            '${widget.city} catalog (${_catalog.length})',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: FuntaColors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
+            footer: SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: _applySelection,
+                style: FilledButton.styleFrom(
+                  backgroundColor: FuntaColors.primary,
+                  foregroundColor: FuntaColors.onPrimary,
+                  shape: const StadiumBorder(),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _searchController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Search destinations in ${widget.city}...',
-                    hintStyle: const TextStyle(
-                      fontSize: 13,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      size: 18,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                    filled: true,
-                    fillColor: FuntaColors.surfaceContainerLow,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
+                child: Text(
+                  'Update Day ${widget.dayNumber} (${_selectedIds.length})',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 10),
-                if (_isLoading && _catalog.isEmpty)
-                  const Padding(
+              ),
+            ),
+            child: _isLoading && _catalog.isEmpty
+                ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 32),
                     child: Center(child: CircularProgressIndicator()),
                   )
-                else if (items.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Text(
-                      'No matching destinations found.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final item = items[i];
-                        final selected = _selectedIds.contains(item.id);
-                        final otherDay = widget.scheduledElsewhere[item.id];
-                        return Material(
-                          color: selected
-                              ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
-                              : FuntaColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            onTap: () => _toggle(item.id),
+                : items.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 28,
+                        ),
+                        child: Text(
+                          'No matching destinations found.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: FuntaColors.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final item = items[i];
+                          final selected = _selectedIds.contains(item.id);
+                          final otherDay = widget.scheduledElsewhere[item.id];
+                          return Material(
+                            color: selected
+                                ? FuntaColors.primaryFixed
+                                    .withValues(alpha: 0.45)
+                                : FuntaColors.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                children: [
-                                  MultiDayStopThumb(
-                                    imageAsset: item.imageAsset,
-                                    size: 44,
-                                    borderRadius: 10,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          item.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: FuntaColors.onSurface,
-                                          ),
-                                        ),
-                                        Text(
-                                          otherDay != null
-                                              ? 'Also on Day $otherDay · Open ${item.hours}'
-                                              : '${item.area} · Open ${item.hours}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w500,
-                                            color: FuntaColors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
+                            child: InkWell(
+                              onTap: () => _toggle(item.id),
+                              borderRadius: BorderRadius.circular(16),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    MultiDayStopThumb(
+                                      imageAsset: item.imageAsset,
+                                      size: 44,
+                                      borderRadius: 10,
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Icon(
-                                    selected
-                                        ? Icons.check_circle_rounded
-                                        : Icons.add_circle_outline_rounded,
-                                    color: selected
-                                        ? FuntaColors.primary
-                                        : FuntaColors.onSurfaceVariant,
-                                    size: 22,
-                                  ),
-                                ],
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: FuntaColors.onSurface,
+                                            ),
+                                          ),
+                                          Text(
+                                            otherDay != null
+                                                ? 'Also on Day $otherDay · Open ${item.hours}'
+                                                : '${item.area} · Open ${item.hours}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color:
+                                                  FuntaColors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      selected
+                                          ? Icons.check_circle_rounded
+                                          : Icons.add_circle_outline_rounded,
+                                      color: selected
+                                          ? FuntaColors.primary
+                                          : FuntaColors.onSurfaceVariant,
+                                      size: 22,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _applySelection,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: FuntaColors.primary,
-                      foregroundColor: FuntaColors.onPrimary,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      'Update Day ${widget.dayNumber} (${_selectedIds.length})',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                          );
+                        },
                       ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

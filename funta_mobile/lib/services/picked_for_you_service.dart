@@ -4,6 +4,7 @@ import '../data/picked_for_you_data.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';
+import '../utils/funta_formatters.dart';
 import 'smart_loop_service.dart';
 
 typedef CityStopMeta = ({
@@ -131,19 +132,8 @@ class PickedForYouService {
     return digits.isEmpty ? 0 : (int.tryParse(digits) ?? 0);
   }
 
-  static String formatRupiah(int amount) {
-    if (amount <= 0) return 'Free';
-    final s = amount.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      final posFromRight = s.length - i;
-      buf.write(s[i]);
-      if (posFromRight > 1 && posFromRight % 3 == 1) {
-        buf.write('.');
-      }
-    }
-    return 'Rp $buf';
-  }
+  static String formatRupiah(int amount) =>
+      FuntaFormatters.formatRupiah(amount);
 
   static int parseDurationMinutes(String text) {
     final hoursMatch = RegExp(r'(\d+)\s*h').firstMatch(text);

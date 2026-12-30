@@ -5,6 +5,7 @@ import '../../models/multi_day_models.dart';
 import '../../services/smart_loop_service.dart';
 import '../../theme/funta_theme.dart';
 import '../../utils/multi_day_formatters.dart';
+import '../common/funta_card.dart';
 import '../funta_smart_image.dart';
 
 /// Modal bottom sheet showing entry fee, open hours, duration, highlights, and
@@ -238,16 +239,11 @@ class MultiDayStopDetailSheet extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Container(
+                      FuntaCard(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: FuntaColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.25),
-                          ),
-                        ),
+                        borderRadius: 16,
+                        color: FuntaColors.surfaceContainerLow,
+                        boxShadow: null,
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -372,15 +368,11 @@ class MultiDayStopDetailSheet extends StatelessWidget {
   }
 
   Widget _metricTile(String label, String value) {
-    return Container(
+    return FuntaCard(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
+      borderRadius: 16,
+      color: FuntaColors.surfaceContainerLow,
+      boxShadow: null,
       child: Column(
         children: [
           Text(

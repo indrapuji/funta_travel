@@ -9,6 +9,7 @@ import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
+import '../widgets/common/funta_bottom_sheet.dart';
 import '../widgets/multi_day/multi_day_add_stops_sheet.dart';
 
 export '../models/multi_day_models.dart' show EditMultiDayTripResult;
@@ -285,57 +286,35 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                 heightFactor: 1.0,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 448),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-                    decoration: BoxDecoration(
-                      color: FuntaColors.surfaceContainerLowest,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      border: Border(
-                        top: BorderSide(
-                          color:
-                              FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                  child: FuntaBottomSheetScaffold(
+                    title: 'Trip Settings',
+                    maxHeightFactor: 0.86,
+                    onClose: () => Navigator.of(sheetContext).pop(),
+                    footer: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: FuntaColors.primary,
+                          foregroundColor: FuntaColors.onPrimary,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const Text(
+                          'Done',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
                     child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Center(
-                            child: Container(
-                              width: 36,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: FuntaColors.outlineVariant
-                                    .withValues(alpha: 0.50),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              const Expanded(
-                                child: Text(
-                                  'Trip Settings',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: FuntaColors.onSurface,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () =>
-                                    Navigator.of(sheetContext).pop(),
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
                           const Text(
                             'Daily Departure',
                             style: TextStyle(
@@ -514,25 +493,6 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                             ),
                             if (i < _days.length - 1) const SizedBox(height: 8),
                           ],
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            height: 48,
-                            child: FilledButton(
-                              onPressed: () => Navigator.of(sheetContext).pop(),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: FuntaColors.primary,
-                                foregroundColor: FuntaColors.onPrimary,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Text(
-                                'Done',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -632,6 +592,7 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     final stop = _days[dayIdx].stops[stopIdx];
     final targetDayIdx = await showModalBottomSheet<int>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: _kInverseSurface.withValues(alpha: 0.45),
       builder: (sheetContext) {
@@ -641,69 +602,58 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
             heightFactor: 1.0,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 448),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                decoration: const BoxDecoration(
-                  color: FuntaColors.surfaceContainerLowest,
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Move "${stop.name}"',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    for (int d = 0; d < _days.length; d++)
-                      if (d != dayIdx) ...[
-                        Material(
-                          color: FuntaColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            onTap: () => Navigator.of(sheetContext).pop(d),
+              child: FuntaBottomSheetScaffold(
+                title: 'Move "${stop.name}"',
+                maxHeightFactor: 0.72,
+                onClose: () => Navigator.of(sheetContext).pop(),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int d = 0; d < _days.length; d++)
+                        if (d != dayIdx) ...[
+                          Material(
+                            color: FuntaColors.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(14),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.drive_file_move_outlined,
-                                    size: 18,
-                                    color: FuntaColors.primary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Move to Day ${_days[d].day} · ${_days[d].theme}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: FuntaColors.onSurface,
+                            child: InkWell(
+                              onTap: () => Navigator.of(sheetContext).pop(d),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.drive_file_move_outlined,
+                                      size: 18,
+                                      color: FuntaColors.primary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'Move to Day ${_days[d].day} · ${_days[d].theme}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: FuntaColors.onSurface,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                  ],
+                          const SizedBox(height: 8),
+                        ],
+                    ],
+                  ),
                 ),
               ),
             ),

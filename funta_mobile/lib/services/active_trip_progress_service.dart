@@ -2,441 +2,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../data/active_single_day_trip_data.dart';
 import '../models/multi_day_models.dart';
+import '../models/trip_progress_models.dart';
+import '../models/trip_tools_models.dart';
 import '../models/user_trip_models.dart';
 import '../repositories/auth_trip_repository.dart';
 import '../repositories/funta_api_repository.dart';
-import '../screens/single_day_choose_destinations_screen.dart';
-import '../screens/single_day_create_trip_screen.dart';
 import 'local_cache_service.dart';
 
-class MultiDayProgressSnapshot {
-  final String tripName;
-  final String hotel;
-  final String transport;
-  final String departureTime;
-  final List<ActiveTripDayPlan> dayPlans;
-  final bool isCustomTrip;
-  final int activeDayIdx;
-  final Map<String, bool> visitedMap;
-  final bool isCompleted;
-  final int savedAtMs;
-
-  const MultiDayProgressSnapshot({
-    required this.tripName,
-    required this.hotel,
-    required this.transport,
-    required this.departureTime,
-    required this.dayPlans,
-    required this.isCustomTrip,
-    required this.activeDayIdx,
-    required this.visitedMap,
-    this.isCompleted = false,
-    required this.savedAtMs,
-  });
-
-  int get dayCount => dayPlans.length;
-
-  int get totalStops =>
-      dayPlans.fold<int>(0, (sum, plan) => sum + plan.stops.length);
-
-  int get doneStops {
-    int count = 0;
-    for (int d = 0; d < dayPlans.length; d++) {
-      for (final stop in dayPlans[d].stops) {
-        if (visitedMap['$d-${stop.id}'] == true) {
-          count++;
-        }
-      }
-    }
-    return count;
-  }
-
-  double get progressRatio {
-    final total = totalStops;
-    if (total <= 0) return 0.0;
-    return (doneStops / total).clamp(0.0, 1.0);
-  }
-
-  int get progressPct => (progressRatio * 100).round();
-
-  int get safeActiveDayNumber {
-    if (dayPlans.isEmpty) return 1;
-    return activeDayIdx.clamp(0, dayPlans.length - 1) + 1;
-  }
-
-  String get typeLabel => '${dayPlans.length}-Day Trip';
-
-  String get metaLabel =>
-      'Day $safeActiveDayNumber of ${dayPlans.length} · $doneStops of $totalStops stops visited';
-
-  MultiDayProgressSnapshot copyWith({
-    String? tripName,
-    String? hotel,
-    String? transport,
-    String? departureTime,
-    List<ActiveTripDayPlan>? dayPlans,
-    bool? isCustomTrip,
-    int? activeDayIdx,
-    Map<String, bool>? visitedMap,
-    bool? isCompleted,
-    int? savedAtMs,
-  }) {
-    return MultiDayProgressSnapshot(
-      tripName: tripName ?? this.tripName,
-      hotel: hotel ?? this.hotel,
-      transport: transport ?? this.transport,
-      departureTime: departureTime ?? this.departureTime,
-      dayPlans: dayPlans ?? this.dayPlans,
-      isCustomTrip: isCustomTrip ?? this.isCustomTrip,
-      activeDayIdx: activeDayIdx ?? this.activeDayIdx,
-      visitedMap: visitedMap ?? this.visitedMap,
-      isCompleted: isCompleted ?? this.isCompleted,
-      savedAtMs: savedAtMs ?? this.savedAtMs,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'trip_name': tripName,
-        'hotel': hotel,
-        'transport': transport,
-        'departure_time': departureTime,
-        'day_plans': dayPlans.map((d) => d.toJson()).toList(),
-        'is_custom_trip': isCustomTrip,
-        'active_day_idx': activeDayIdx,
-        'visited_map': visitedMap,
-        'is_completed': isCompleted,
-        'saved_at_ms': savedAtMs,
-      };
-
-  factory MultiDayProgressSnapshot.fromJson(Map<String, dynamic> json) {
-    final rawPlans = json['day_plans'];
-    final plans = rawPlans is List
-        ? rawPlans
-            .whereType<Map<String, dynamic>>()
-            .map(ActiveTripDayPlan.fromJson)
-            .toList()
-        : <ActiveTripDayPlan>[];
-    final rawVisited = json['visited_map'];
-    final visited = <String, bool>{};
-    if (rawVisited is Map) {
-      rawVisited.forEach((key, value) {
-        if (value is bool) {
-          visited[key.toString()] = value;
-        }
-      });
-    }
-    return MultiDayProgressSnapshot(
-      tripName: (json['trip_name'] as String?) ?? '',
-      hotel: (json['hotel'] as String?) ?? '',
-      transport: (json['transport'] as String?) ?? 'Public Transportation',
-      departureTime: (json['departure_time'] as String?) ?? '08:00',
-      dayPlans: plans,
-      isCustomTrip: json['is_custom_trip'] == true,
-      activeDayIdx: (json['active_day_idx'] as num?)?.toInt() ?? 0,
-      visitedMap: visited,
-      isCompleted: json['is_completed'] == true,
-      savedAtMs: (json['saved_at_ms'] as num?)?.toInt() ??
-          DateTime.now().millisecondsSinceEpoch,
-    );
-  }
-}
-
-class SingleDayProgressSnapshot {
-  final String tripName;
-  final String hotel;
-  final String transport;
-  final String departureTime;
-  final String returnTime;
-  final String distLabel;
-  final bool isCustom;
-  final List<SingleDayStopItem> stops;
-  final Set<String> visitedIds;
-  final bool isCompleted;
-  final int savedAtMs;
-
-  const SingleDayProgressSnapshot({
-    required this.tripName,
-    required this.hotel,
-    required this.transport,
-    required this.departureTime,
-    required this.returnTime,
-    required this.distLabel,
-    required this.isCustom,
-    required this.stops,
-    required this.visitedIds,
-    this.isCompleted = false,
-    required this.savedAtMs,
-  });
-
-  int get totalStops => stops.length;
-
-  int get doneStops => stops.where((s) => visitedIds.contains(s.id)).length;
-
-  double get progressRatio {
-    final total = totalStops;
-    if (total <= 0) return 0.0;
-    return (doneStops / total).clamp(0.0, 1.0);
-  }
-
-  int get progressPct => (progressRatio * 100).round();
-
-  String get typeLabel => '1-Day Trip';
-
-  String get metaLabel => '$doneStops of $totalStops stops visited';
-
-  SingleDayProgressSnapshot copyWith({
-    String? tripName,
-    String? hotel,
-    String? transport,
-    String? departureTime,
-    String? returnTime,
-    String? distLabel,
-    bool? isCustom,
-    List<SingleDayStopItem>? stops,
-    Set<String>? visitedIds,
-    bool? isCompleted,
-    int? savedAtMs,
-  }) {
-    return SingleDayProgressSnapshot(
-      tripName: tripName ?? this.tripName,
-      hotel: hotel ?? this.hotel,
-      transport: transport ?? this.transport,
-      departureTime: departureTime ?? this.departureTime,
-      returnTime: returnTime ?? this.returnTime,
-      distLabel: distLabel ?? this.distLabel,
-      isCustom: isCustom ?? this.isCustom,
-      stops: stops ?? this.stops,
-      visitedIds: visitedIds ?? this.visitedIds,
-      isCompleted: isCompleted ?? this.isCompleted,
-      savedAtMs: savedAtMs ?? this.savedAtMs,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'trip_name': tripName,
-        'hotel': hotel,
-        'transport': transport,
-        'departure_time': departureTime,
-        'return_time': returnTime,
-        'dist_label': distLabel,
-        'is_custom': isCustom,
-        'stops': stops.map((s) => s.toJson()).toList(),
-        'visited_ids': visitedIds.toList(),
-        'is_completed': isCompleted,
-        'saved_at_ms': savedAtMs,
-      };
-
-  factory SingleDayProgressSnapshot.fromJson(Map<String, dynamic> json) {
-    final rawStops = json['stops'];
-    final stops = rawStops is List
-        ? rawStops
-            .whereType<Map<String, dynamic>>()
-            .map(SingleDayStopItem.fromJson)
-            .toList()
-        : <SingleDayStopItem>[];
-    final rawVisited = json['visited_ids'];
-    final visited = rawVisited is List
-        ? rawVisited.map((e) => e.toString()).toSet()
-        : <String>{};
-    return SingleDayProgressSnapshot(
-      tripName: (json['trip_name'] as String?) ?? '',
-      hotel: (json['hotel'] as String?) ?? '',
-      transport: (json['transport'] as String?) ?? 'Public Transportation',
-      departureTime: (json['departure_time'] as String?) ?? '08:00',
-      returnTime: (json['return_time'] as String?) ?? '20:00',
-      distLabel: (json['dist_label'] as String?) ?? '0 km',
-      isCustom: json['is_custom'] == true,
-      stops: stops,
-      visitedIds: visited,
-      isCompleted: json['is_completed'] == true,
-      savedAtMs: (json['saved_at_ms'] as num?)?.toInt() ??
-          DateTime.now().millisecondsSinceEpoch,
-    );
-  }
-}
-
-class ActiveInProgressTrip {
-  final MultiDayProgressSnapshot? multiDay;
-  final SingleDayProgressSnapshot? singleDay;
-
-  const ActiveInProgressTrip._({
-    this.multiDay,
-    this.singleDay,
-  });
-
-  factory ActiveInProgressTrip.multi(MultiDayProgressSnapshot snapshot) =>
-      ActiveInProgressTrip._(multiDay: snapshot);
-
-  factory ActiveInProgressTrip.single(SingleDayProgressSnapshot snapshot) =>
-      ActiveInProgressTrip._(singleDay: snapshot);
-
-  bool get isMultiDay => multiDay != null;
-
-  String get title => isMultiDay ? multiDay!.tripName : singleDay!.tripName;
-
-  String get typeLabel =>
-      isMultiDay ? multiDay!.typeLabel : singleDay!.typeLabel;
-
-  String get metaLabel =>
-      isMultiDay ? multiDay!.metaLabel : singleDay!.metaLabel;
-
-  int get progressPct =>
-      isMultiDay ? multiDay!.progressPct : singleDay!.progressPct;
-
-  double get progressRatio =>
-      isMultiDay ? multiDay!.progressRatio : singleDay!.progressRatio;
-}
-
-class SavedTripSnapshot {
-  final String id;
-  final String tripName;
-  final String destination;
-  final String hotel;
-  final String transport;
-  final String departureTime;
-  final String returnTime;
-  final bool isMulti;
-  final int totalDays;
-  final bool isCustom;
-  final int stopsCount;
-  final String distanceLabel;
-  final String costLabel;
-  final String imageAsset;
-  final int savedAtMs;
-  final int? estimatedCostIdr;
-  final MultiDayTripDraft? multiDraft;
-  final List<ActiveTripDayPlan>? dayPlans;
-  final SingleDayTripDraft? singleDraft;
-  final List<SingleDayDestinationItem>? singleDayStops;
-
-  const SavedTripSnapshot({
-    required this.id,
-    required this.tripName,
-    required this.destination,
-    required this.hotel,
-    required this.transport,
-    required this.departureTime,
-    required this.returnTime,
-    required this.isMulti,
-    required this.totalDays,
-    required this.isCustom,
-    required this.stopsCount,
-    required this.distanceLabel,
-    required this.costLabel,
-    required this.imageAsset,
-    required this.savedAtMs,
-    this.estimatedCostIdr,
-    this.multiDraft,
-    this.dayPlans,
-    this.singleDraft,
-    this.singleDayStops,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'trip_name': tripName,
-        'destination': destination,
-        'hotel': hotel,
-        'transport': transport,
-        'departure_time': departureTime,
-        'return_time': returnTime,
-        'is_multi': isMulti,
-        'total_days': totalDays,
-        'is_custom': isCustom,
-        'stops_count': stopsCount,
-        'distance_label': distanceLabel,
-        'cost_label': costLabel,
-        'image_asset': imageAsset,
-        'saved_at_ms': savedAtMs,
-        if (estimatedCostIdr != null) 'estimated_cost_idr': estimatedCostIdr,
-        if (multiDraft != null) 'multi_draft': multiDraft!.toJson(),
-        if (dayPlans != null)
-          'day_plans': dayPlans!.map((d) => d.toJson()).toList(),
-        if (singleDraft != null) 'single_draft': singleDraft!.toJson(),
-        if (singleDayStops != null)
-          'single_day_stops': singleDayStops!.map((s) => s.toJson()).toList(),
-      };
-
-  factory SavedTripSnapshot.fromJson(Map<String, dynamic> json) {
-    final rawMultiDraft = json['multi_draft'];
-    final rawDayPlans = json['day_plans'];
-    final rawSingleDraft = json['single_draft'];
-    final rawSingleStops = json['single_day_stops'];
-    return SavedTripSnapshot(
-      id: (json['id'] as String?) ?? '',
-      tripName: (json['trip_name'] as String?) ?? '',
-      destination: (json['destination'] as String?) ?? '',
-      hotel: (json['hotel'] as String?) ?? '',
-      transport: (json['transport'] as String?) ?? 'Public Transportation',
-      departureTime: (json['departure_time'] as String?) ?? '08:00',
-      returnTime: (json['return_time'] as String?) ?? '20:00',
-      isMulti: json['is_multi'] == true,
-      totalDays: (json['total_days'] as num?)?.toInt() ?? 1,
-      isCustom: json['is_custom'] == true,
-      stopsCount: (json['stops_count'] as num?)?.toInt() ?? 0,
-      distanceLabel: (json['distance_label'] as String?) ?? '0 km',
-      costLabel: (json['cost_label'] as String?) ?? 'Free',
-      imageAsset: (json['image_asset'] as String?) ?? '',
-      savedAtMs: (json['saved_at_ms'] as num?)?.toInt() ??
-          DateTime.now().millisecondsSinceEpoch,
-      estimatedCostIdr: (json['estimated_cost_idr'] as num?)?.toInt(),
-      multiDraft: rawMultiDraft is Map<String, dynamic>
-          ? MultiDayTripDraft.fromJson(rawMultiDraft)
-          : null,
-      dayPlans: rawDayPlans is List
-          ? rawDayPlans
-              .whereType<Map<String, dynamic>>()
-              .map(ActiveTripDayPlan.fromJson)
-              .toList()
-          : null,
-      singleDraft: rawSingleDraft is Map<String, dynamic>
-          ? SingleDayTripDraft.fromJson(rawSingleDraft)
-          : null,
-      singleDayStops: rawSingleStops is List
-          ? rawSingleStops
-              .whereType<Map<String, dynamic>>()
-              .map(SingleDayDestinationItem.fromJson)
-              .toList()
-          : null,
-    );
-  }
-}
-
-class OfflineSyncOperation {
-  final String type; // 'trip_progress' | 'trip_itinerary' | 'create_trip'
-  final String targetId;
-  final String? token;
-  final Map<String, dynamic> payload;
-  final int queuedAtMs;
-
-  const OfflineSyncOperation({
-    required this.type,
-    required this.targetId,
-    this.token,
-    required this.payload,
-    required this.queuedAtMs,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'type': type,
-        'target_id': targetId,
-        if (token != null && token!.isNotEmpty) 'token': token,
-        'payload': payload,
-        'queued_at_ms': queuedAtMs,
-      };
-
-  factory OfflineSyncOperation.fromJson(Map<String, dynamic> json) {
-    final rawPayload = json['payload'];
-    return OfflineSyncOperation(
-      type: (json['type'] as String?) ?? 'trip_progress',
-      targetId: (json['target_id'] as String?) ?? '',
-      token: json['token'] as String?,
-      payload: rawPayload is Map<String, dynamic> ? rawPayload : const {},
-      queuedAtMs: (json['queued_at_ms'] as num?)?.toInt() ??
-          DateTime.now().millisecondsSinceEpoch,
-    );
-  }
-}
+export '../models/trip_progress_models.dart';
+export '../models/trip_tools_models.dart';
 
 class ActiveTripProgressService extends ChangeNotifier {
   ActiveTripProgressService._();
@@ -449,11 +23,17 @@ class ActiveTripProgressService extends ChangeNotifier {
   static const String _savedTripsKey = 'saved_trips_snapshots';
   static const String _syncSessionKey = 'active_sync_session';
   static const String _syncQueueKey = 'offline_sync_queue_v1';
+  static const String _expensesKey = 'trip_expenses_v1';
+  static const String _checklistsKey = 'trip_checklists_v1';
+  static const String _journalsKey = 'trip_journals_v1';
 
   MultiDayProgressSnapshot? _multiDay;
   SingleDayProgressSnapshot? _singleDay;
   final List<SavedTripSnapshot> _savedTrips = [];
   final List<OfflineSyncOperation> _pendingSyncQueue = [];
+  final Map<String, List<TripExpenseEntry>> _expensesByTripKey = {};
+  final Map<String, List<TripChecklistItem>> _checklistsByTripKey = {};
+  final Map<String, Map<String, StopJournalEntry>> _journalsByTripKey = {};
   String? _authToken;
   String? _syncedTripId;
   bool _isRestored = false;
@@ -517,6 +97,62 @@ class ActiveTripProgressService extends ChangeNotifier {
       _pendingSyncQueue
         ..clear()
         ..addAll(queueList.map(OfflineSyncOperation.fromJson));
+    }
+
+    final expensesMap = await cache.readJsonMap(_expensesKey);
+    if (expensesMap != null) {
+      _expensesByTripKey.clear();
+      expensesMap.forEach((key, value) {
+        if (value is List) {
+          final entries = value
+              .whereType<Map>()
+              .map((m) => TripExpenseEntry.fromJson(
+                    Map<String, dynamic>.from(m),
+                  ))
+              .toList();
+          if (entries.isNotEmpty) {
+            _expensesByTripKey[key] = entries;
+          }
+        }
+      });
+    }
+
+    final checklistsMap = await cache.readJsonMap(_checklistsKey);
+    if (checklistsMap != null) {
+      _checklistsByTripKey.clear();
+      checklistsMap.forEach((key, value) {
+        if (value is List) {
+          final items = value
+              .whereType<Map>()
+              .map((m) => TripChecklistItem.fromJson(
+                    Map<String, dynamic>.from(m),
+                  ))
+              .toList();
+          if (items.isNotEmpty) {
+            _checklistsByTripKey[key] = items;
+          }
+        }
+      });
+    }
+
+    final journalsMap = await cache.readJsonMap(_journalsKey);
+    if (journalsMap != null) {
+      _journalsByTripKey.clear();
+      journalsMap.forEach((tripKey, value) {
+        if (value is Map) {
+          final bucket = <String, StopJournalEntry>{};
+          value.forEach((stopKey, rawEntry) {
+            if (rawEntry is Map) {
+              bucket[stopKey.toString()] = StopJournalEntry.fromJson(
+                Map<String, dynamic>.from(rawEntry),
+              );
+            }
+          });
+          if (bucket.isNotEmpty) {
+            _journalsByTripKey[tripKey] = bucket;
+          }
+        }
+      });
     }
 
     notifyListeners();
@@ -670,7 +306,6 @@ class ActiveTripProgressService extends ChangeNotifier {
           ),
         );
       }
-      return null;
     });
   }
 
@@ -1015,5 +650,231 @@ class ActiveTripProgressService extends ChangeNotifier {
     unawaited(_persistSingleDay());
     notifyListeners();
     _syncProgressToApi(isCompleted: true);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Actual Trip Expenses & Mode-Aware Prep Checklist
+  // ---------------------------------------------------------------------------
+
+  static String tripToolKey({
+    required String tripName,
+    required bool isMulti,
+  }) {
+    final normalized = tripName
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return '${isMulti ? 'multi' : 'single'}_${normalized.isEmpty ? 'trip' : normalized}';
+  }
+
+  List<TripExpenseEntry> expensesForTrip(String tripKey) {
+    final list = _expensesByTripKey[tripKey];
+    if (list == null || list.isEmpty) return const [];
+    final sorted = List<TripExpenseEntry>.from(list)
+      ..sort((a, b) => b.createdAtMs.compareTo(a.createdAtMs));
+    return List.unmodifiable(sorted);
+  }
+
+  int totalActualExpenseIdr(String tripKey) {
+    final list = _expensesByTripKey[tripKey];
+    if (list == null || list.isEmpty) return 0;
+    return list.fold<int>(0, (sum, entry) => sum + entry.amountIdr);
+  }
+
+  Map<TripExpenseCategory, int> actualExpenseByCategory(String tripKey) {
+    final totals = <TripExpenseCategory, int>{
+      for (final category in TripExpenseCategory.values) category: 0,
+    };
+    final list = _expensesByTripKey[tripKey];
+    if (list != null) {
+      for (final entry in list) {
+        totals[entry.category] =
+            (totals[entry.category] ?? 0) + entry.amountIdr;
+      }
+    }
+    return totals;
+  }
+
+  void addTripExpense(String tripKey, TripExpenseEntry entry) {
+    final bucket = _expensesByTripKey.putIfAbsent(tripKey, () => []);
+    bucket.add(entry);
+    unawaited(_persistExpenses());
+    notifyListeners();
+  }
+
+  void removeTripExpense(String tripKey, String expenseId) {
+    final bucket = _expensesByTripKey[tripKey];
+    if (bucket == null) return;
+    final before = bucket.length;
+    bucket.removeWhere((e) => e.id == expenseId);
+    if (bucket.length != before) {
+      if (bucket.isEmpty) {
+        _expensesByTripKey.remove(tripKey);
+      }
+      unawaited(_persistExpenses());
+      notifyListeners();
+    }
+  }
+
+  List<TripChecklistItem> checklistForTrip(
+    String tripKey, {
+    required String transport,
+  }) {
+    final existing = _checklistsByTripKey[tripKey];
+    if (existing != null && existing.isNotEmpty) {
+      return List.unmodifiable(existing);
+    }
+    return List.unmodifiable(defaultChecklistForTransport(transport));
+  }
+
+  List<TripChecklistItem> _ensureChecklistBucket(
+    String tripKey, {
+    required String transport,
+  }) {
+    return _checklistsByTripKey.putIfAbsent(
+      tripKey,
+      () => defaultChecklistForTransport(transport),
+    );
+  }
+
+  void toggleChecklistItem(
+    String tripKey,
+    String itemId, {
+    required String transport,
+  }) {
+    final bucket = _ensureChecklistBucket(tripKey, transport: transport);
+    final idx = bucket.indexWhere((item) => item.id == itemId);
+    if (idx < 0) return;
+    bucket[idx] = bucket[idx].copyWith(isChecked: !bucket[idx].isChecked);
+    unawaited(_persistChecklists());
+    notifyListeners();
+  }
+
+  void addChecklistItem(
+    String tripKey,
+    String label, {
+    required String transport,
+  }) {
+    final trimmed = label.trim();
+    if (trimmed.isEmpty) return;
+    final bucket = _ensureChecklistBucket(tripKey, transport: transport);
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    bucket.add(
+      TripChecklistItem(
+        id: 'custom_$nowMs',
+        label: trimmed,
+        isChecked: false,
+        isCustom: true,
+      ),
+    );
+    unawaited(_persistChecklists());
+    notifyListeners();
+  }
+
+  void removeChecklistItem(
+    String tripKey,
+    String itemId, {
+    required String transport,
+  }) {
+    final bucket = _ensureChecklistBucket(tripKey, transport: transport);
+    final before = bucket.length;
+    bucket.removeWhere((item) => item.id == itemId);
+    if (bucket.length != before) {
+      unawaited(_persistChecklists());
+      notifyListeners();
+    }
+  }
+
+  void resetChecklistChecks(
+    String tripKey, {
+    required String transport,
+  }) {
+    final bucket = _ensureChecklistBucket(tripKey, transport: transport);
+    for (int i = 0; i < bucket.length; i++) {
+      bucket[i] = bucket[i].copyWith(isChecked: false);
+    }
+    unawaited(_persistChecklists());
+    notifyListeners();
+  }
+
+  Future<void> _persistExpenses() async {
+    final payload = <String, dynamic>{};
+    _expensesByTripKey.forEach((key, list) {
+      payload[key] = list.map((e) => e.toJson()).toList();
+    });
+    await FuntaLocalCacheService.instance.writeJsonMap(_expensesKey, payload);
+  }
+
+  Future<void> _persistChecklists() async {
+    final payload = <String, dynamic>{};
+    _checklistsByTripKey.forEach((key, list) {
+      payload[key] = list.map((item) => item.toJson()).toList();
+    });
+    await FuntaLocalCacheService.instance.writeJsonMap(_checklistsKey, payload);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Stop Journal (Notes, Rating & Memory Photo per Stop)
+  // ---------------------------------------------------------------------------
+
+  static String stopJournalKey({
+    required String stopId,
+    int? dayIndex,
+  }) {
+    final cleanId = stopId.trim().isEmpty ? 'stop' : stopId.trim();
+    return dayIndex != null ? 'd${dayIndex}_$cleanId' : cleanId;
+  }
+
+  List<StopJournalEntry> journalsForTrip(String tripKey) {
+    final bucket = _journalsByTripKey[tripKey];
+    if (bucket == null || bucket.isEmpty) return const [];
+    final entries = bucket.values.where((e) => e.hasContent).toList()
+      ..sort((a, b) {
+        final dayCompare = (a.dayNumber ?? 0).compareTo(b.dayNumber ?? 0);
+        if (dayCompare != 0) return dayCompare;
+        return b.updatedAtMs.compareTo(a.updatedAtMs);
+      });
+    return List.unmodifiable(entries);
+  }
+
+  StopJournalEntry? journalForStop(String tripKey, String stopKey) {
+    final entry = _journalsByTripKey[tripKey]?[stopKey];
+    if (entry == null || !entry.hasContent) return null;
+    return entry;
+  }
+
+  void saveStopJournal(String tripKey, StopJournalEntry entry) {
+    if (!entry.hasContent) {
+      removeStopJournal(tripKey, entry.stopKey);
+      return;
+    }
+    final bucket = _journalsByTripKey.putIfAbsent(tripKey, () => {});
+    bucket[entry.stopKey] = entry;
+    unawaited(_persistJournals());
+    notifyListeners();
+  }
+
+  void removeStopJournal(String tripKey, String stopKey) {
+    final bucket = _journalsByTripKey[tripKey];
+    if (bucket == null) return;
+    final removed = bucket.remove(stopKey);
+    if (removed != null) {
+      if (bucket.isEmpty) {
+        _journalsByTripKey.remove(tripKey);
+      }
+      unawaited(_persistJournals());
+      notifyListeners();
+    }
+  }
+
+  Future<void> _persistJournals() async {
+    final payload = <String, dynamic>{};
+    _journalsByTripKey.forEach((tripKey, bucket) {
+      payload[tripKey] = {
+        for (final entry in bucket.entries) entry.key: entry.value.toJson(),
+      };
+    });
+    await FuntaLocalCacheService.instance.writeJsonMap(_journalsKey, payload);
   }
 }

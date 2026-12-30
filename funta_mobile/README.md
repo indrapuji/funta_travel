@@ -16,14 +16,14 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
-##First time
+## First time
 flutter create --platforms=android,ios,web .
 flutter pub get
 dart run flutter_launcher_icons
 flutter devices
 flutter run
 
-##Endpoint `POST /api/v1/auth/login`
+## Endpoint `POST /api/v1/auth/login`
 
 - Menerima JSON body `{"email": "...", "password": "..."}`.
 - Sediakan 2 akun uji coba yang membedakan kondisi data user di balik layar:

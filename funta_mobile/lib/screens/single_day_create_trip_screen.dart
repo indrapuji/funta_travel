@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_bottom_sheet.dart';
 import '../widgets/funta_smart_image.dart';
 import 'single_day_choose_destinations_screen.dart';
 
@@ -365,120 +366,93 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (sheetContext) {
-        return Center(
-          heightFactor: 1.0,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 448),
-            child: Container(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              decoration: BoxDecoration(
-                color: FuntaColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.14),
-                    blurRadius: 28,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color:
-                              FuntaColors.outlineVariant.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    const Text(
-                      'Select Destination City',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    for (int i = 0;
-                        i < SmartLoopService.supportedCities.length;
-                        i++) ...[
-                      if (i > 0) const SizedBox(height: 8),
-                      Material(
-                        color: currentCity ==
-                                SmartLoopService.supportedCities[i].city
-                                    .toLowerCase()
-                            ? FuntaColors.primaryFixed
-                            : FuntaColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
+        return SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1.0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: FuntaBottomSheetScaffold(
+                title: 'Select Destination City',
+                maxHeightFactor: 0.78,
+                showCloseButton: false,
+                onClose: () => Navigator.of(sheetContext).pop(),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0;
+                          i < SmartLoopService.supportedCities.length;
+                          i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        Material(
+                          color: currentCity ==
+                                  SmartLoopService.supportedCities[i].city
+                                      .toLowerCase()
+                              ? FuntaColors.primaryFixed
+                              : FuntaColors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () => Navigator.of(sheetContext).pop(
-                            SmartLoopService.supportedCities[i].city,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => Navigator.of(sheetContext).pop(
+                              SmartLoopService.supportedCities[i].city,
                             ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.location_city_rounded,
-                                  size: 18,
-                                  color: FuntaColors.primary,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        SmartLoopService
-                                            .supportedCities[i].label,
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: FuntaColors.onSurface,
-                                        ),
-                                      ),
-                                      Text(
-                                        SmartLoopService
-                                            .supportedCities[i].subtitle,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: FuntaColors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (currentCity ==
-                                    SmartLoopService.supportedCities[i].city
-                                        .toLowerCase())
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                children: [
                                   const Icon(
-                                    Icons.check_circle_rounded,
+                                    Icons.location_city_rounded,
                                     size: 18,
                                     color: FuntaColors.primary,
                                   ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          SmartLoopService
+                                              .supportedCities[i].label,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: FuntaColors.onSurface,
+                                          ),
+                                        ),
+                                        Text(
+                                          SmartLoopService
+                                              .supportedCities[i].subtitle,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: FuntaColors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (currentCity ==
+                                      SmartLoopService.supportedCities[i].city
+                                          .toLowerCase())
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 18,
+                                      color: FuntaColors.primary,
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -528,95 +502,47 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (sheetContext) {
-        return Center(
-          heightFactor: 1.0,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 448),
-            child: Container(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              decoration: BoxDecoration(
-                color: FuntaColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.14),
-                    blurRadius: 28,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color:
-                              FuntaColors.outlineVariant.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
+        return SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1.0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: FuntaBottomSheetScaffold(
+                title: 'Select $_cityShort Stay',
+                maxHeightFactor: 0.78,
+                onClose: () => Navigator.of(sheetContext).pop(),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (stayOptions.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
                           child: Text(
-                            'Select $_cityShort Stay',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: FuntaColors.onSurface,
+                            'No stay suggestions found for this city.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: FuntaColors.onSurfaceVariant,
                             ),
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          style: IconButton.styleFrom(
-                            backgroundColor: FuntaColors.surfaceContainerLow,
-                            minimumSize: const Size(36, 36),
-                            padding: EdgeInsets.zero,
+                        )
+                      else
+                        for (int i = 0; i < stayOptions.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          _buildStayOptionTile(
+                            option: stayOptions[i],
+                            isSelected: currentHotel ==
+                                stayOptions[i].name.toLowerCase(),
+                            onTap: () => Navigator.of(sheetContext)
+                                .pop(stayOptions[i].name),
                           ),
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                          tooltip: 'Close stay picker',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (stayOptions.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                        child: Text(
-                          'No stay suggestions found for this city.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    else
-                      for (int i = 0; i < stayOptions.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 8),
-                        _buildStayOptionTile(
-                          option: stayOptions[i],
-                          isSelected: currentHotel ==
-                              stayOptions[i].name.toLowerCase(),
-                          onTap: () => Navigator.of(sheetContext)
-                              .pop(stayOptions[i].name),
-                        ),
-                      ],
-                  ],
+                        ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -9,7 +9,11 @@ import 'plan_first_trip_screen.dart';
 import 'single_day_live_navigation_screen.dart';
 import 'single_day_trip_completed_screen.dart';
 
+import '../widgets/active_trip_tools_section.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/trip/active_trip_header.dart';
+import '../widgets/trip/active_trip_stop_actions.dart';
+import '../widgets/trip/trip_cost_summary_card.dart';
 export '../data/active_single_day_trip_data.dart' show SingleDayStopItem;
 
 class ActiveSingleDayTripScreen extends StatefulWidget {
@@ -224,7 +228,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                 if (replaceIdx >= 0) {
                   _activeStops[replaceIdx] = oldStop;
                 } else {
-                  _activeStops.insert(idx.clamp(0, _activeStops.length), oldStop);
+                  _activeStops.insert(
+                      idx.clamp(0, _activeStops.length), oldStop);
                 }
                 _visitedIds.remove(alt.id);
                 if (wasVisited) {
@@ -265,7 +270,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
   int get _progressPct => (_progressRatio * 100).round();
 
-  ActiveTransportKey get _modeKey => ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
+  ActiveTransportKey get _modeKey =>
+      ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
 
   ActiveTransportMeta get _modeMeta => kActiveTransportMeta[_modeKey]!;
 
@@ -485,84 +491,11 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         children: [
           Column(
             children: [
-              // Sticky Header
-              Container(
-                decoration: BoxDecoration(
-                  color: FuntaColors.surface.withValues(alpha: 0.95),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-                    ),
-                  ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: widget.onBack ??
-                              () => Navigator.of(context).maybePop(),
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            size: 22,
-                            color: FuntaColors.onSurface,
-                          ),
-                          tooltip: 'Back to Itinerary',
-                        ),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                modeMeta.headerTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                              Text(
-                                '${widget.tripName} · Live',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: FuntaColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: FuntaColors.primaryFixed,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'Live',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: FuntaColors.onPrimaryFixedVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              ActiveTripHeader(
+                title: modeMeta.headerTitle,
+                subtitle: '${widget.tripName} · Live',
+                onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
+                backTooltip: 'Back to Itinerary',
               ),
 
               // Main Scrollable Body
@@ -575,6 +508,15 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                       _buildHeroCard(modeMeta),
                       const SizedBox(height: 16),
                       _buildCostSummaryCard(cost, modeMeta),
+                      const SizedBox(height: 12),
+                      ActiveTripToolsSection(
+                        tripName: widget.tripName,
+                        transport: widget.transport,
+                        isMulti: false,
+                        estimatedTotalIdr: cost.total,
+                        estimatedTicketsIdr: cost.tickets,
+                        estimatedTransportIdr: cost.transport,
+                      ),
                       const SizedBox(height: 16),
                       _buildStartAnchor(liveSchedule),
                       const SizedBox(height: 12),
@@ -982,155 +924,14 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
     ({int tickets, int transport, int total}) cost,
     ActiveTransportMeta modeMeta,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F202033),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: FuntaColors.primaryFixed,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  size: 19,
-                  color: FuntaColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Estimated Trip Cost',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      modeMeta.costSubtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    ActiveSingleDayTripService.formatIdr(cost.total),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: FuntaColors.primary,
-                    ),
-                  ),
-                  const Text(
-                    'TRIP EST.',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: FuntaColors.onSurfaceVariant,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildCostMiniTile(
-                  icon: Icons.confirmation_number_outlined,
-                  label: 'Tickets',
-                  amount: ActiveSingleDayTripService.formatIdr(cost.tickets),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildCostMiniTile(
-                  icon: modeMeta.costTileIcon,
-                  label: modeMeta.costTileLabel,
-                  amount: ActiveSingleDayTripService.formatIdr(cost.transport),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCostMiniTile({
-    required IconData icon,
-    required String label,
-    required String amount,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: FuntaColors.primary),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            amount,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onSurface,
-            ),
-          ),
-        ],
-      ),
+    return TripCostSummaryCard(
+      subtitle: modeMeta.costSubtitle,
+      totalIdr: cost.total,
+      totalCaption: 'TRIP EST.',
+      ticketsIdr: cost.tickets,
+      transportIdr: cost.transport,
+      transportLabel: modeMeta.costTileLabel,
+      transportIcon: modeMeta.costTileIcon,
     );
   }
 
@@ -2035,118 +1836,31 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Material(
-                          color: isDone
-                              ? FuntaColors.primary
-                              : FuntaColors.primaryFixed,
-                          borderRadius: BorderRadius.circular(999),
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (isDone) {
-                                  _visitedIds.remove(stop.id);
-                                } else {
-                                  _visitedIds.add(stop.id);
-                                }
-                                _justSaved = true;
-                              });
-                              _persistProgress();
-                            },
-                            borderRadius: BorderRadius.circular(999),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isDone
-                                        ? Icons.check_circle_rounded
-                                        : Icons.radio_button_unchecked_rounded,
-                                    size: 14,
-                                    color: isDone
-                                        ? FuntaColors.onPrimary
-                                        : FuntaColors.onPrimaryFixedVariant,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    isDone ? 'Visited' : 'Check In',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDone
-                                          ? FuntaColors.onPrimary
-                                          : FuntaColors.onPrimaryFixedVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Material(
-                          color: FuntaColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(999),
-                          child: InkWell(
-                            onTap: () => _openGoogleMapsLeg(idx),
-                            borderRadius: BorderRadius.circular(999),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.directions_rounded,
-                                    size: 14,
-                                    color: FuntaColors.primary,
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Directions',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.onSurface,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (!isDone)
-                          Material(
-                            color: FuntaColors.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(999),
-                            child: InkWell(
-                              onTap: () => _skipStopAt(idx),
-                              borderRadius: BorderRadius.circular(999),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                child: Text(
-                                  'Skip',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: FuntaColors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                    ActiveTripStopActions(
+                      isDone: isDone,
+                      onToggleDone: () {
+                        setState(() {
+                          if (isDone) {
+                            _visitedIds.remove(stop.id);
+                          } else {
+                            _visitedIds.add(stop.id);
+                          }
+                          _justSaved = true;
+                        });
+                        _persistProgress();
+                      },
+                      onDirections: () => _openGoogleMapsLeg(idx),
+                      onSkip: () => _skipStopAt(idx),
+                      tripKey: ActiveTripProgressService.tripToolKey(
+                        tripName: widget.tripName,
+                        isMulti: false,
+                      ),
+                      stopKey: ActiveTripProgressService.stopJournalKey(
+                        stopId: stop.id,
+                      ),
+                      stopName: stop.name,
+                      area: stop.area,
+                      imageAsset: stop.imageAsset,
                     ),
                   ],
                 ),

@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import 'common/funta_bottom_sheet.dart';
 
 class FuntaLocationPickerPill extends StatelessWidget {
   final String selectedLocation;
@@ -25,111 +26,97 @@ class FuntaLocationPickerPill extends StatelessWidget {
   void _openPicker(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: FuntaColors.surfaceContainerLowest,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: FuntaColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Choose Location',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-                if (onUseCurrentLocation != null) ...[
-                  const SizedBox(height: 10),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: Color(0xFFEBE8FF)),
-                    ),
-                    tileColor: const Color(0xFFF5F3FF),
-                    leading: const Icon(
-                      Icons.my_location_rounded,
-                      size: 19,
-                      color: FuntaColors.primaryContainer,
-                    ),
-                    title: const Text(
-                      'Use Current Location',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+          top: false,
+          child: FuntaBottomSheetScaffold(
+            title: 'Choose Location',
+            maxHeightFactor: 0.78,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (onUseCurrentLocation != null) ...[
+                    ListTile(
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: Color(0xFFEBE8FF)),
+                      ),
+                      tileColor: const Color(0xFFF5F3FF),
+                      leading: const Icon(
+                        Icons.my_location_rounded,
+                        size: 19,
                         color: FuntaColors.primaryContainer,
                       ),
-                    ),
-                    subtitle: const Text(
-                      'Detect your nearest city automatically',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: FuntaColors.onSurfaceVariant,
+                      title: const Text(
+                        'Use Current Location',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: FuntaColors.primaryContainer,
+                        ),
                       ),
+                      subtitle: const Text(
+                        'Detect your nearest city automatically',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: FuntaColors.onSurfaceVariant,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        onUseCurrentLocation?.call();
+                      },
                     ),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      onUseCurrentLocation?.call();
-                    },
-                  ),
+                    const SizedBox(height: 10),
+                  ],
+                  ...locations.map((loc) {
+                    final active = loc == selectedLocation;
+                    return ListTile(
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      tileColor:
+                          active ? const Color(0xFFF5F3FF) : Colors.transparent,
+                      leading: const Icon(
+                        Icons.location_on_rounded,
+                        size: 19,
+                        color: FuntaColors.primaryContainer,
+                      ),
+                      title: Text(
+                        loc,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w500,
+                          color: active
+                              ? FuntaColors.primaryContainer
+                              : FuntaColors.onSurface,
+                        ),
+                      ),
+                      trailing: active
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: FuntaColors.primaryContainer,
+                            )
+                          : null,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        onSelectLocation(loc);
+                      },
+                    );
+                  }),
                 ],
-                const SizedBox(height: 10),
-                ...locations.map((loc) {
-                  final active = loc == selectedLocation;
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    tileColor:
-                        active ? const Color(0xFFF5F3FF) : Colors.transparent,
-                    leading: const Icon(
-                      Icons.location_on_rounded,
-                      size: 19,
-                      color: FuntaColors.primaryContainer,
-                    ),
-                    title: Text(
-                      loc,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                        color: active
-                            ? FuntaColors.primaryContainer
-                            : FuntaColors.onSurface,
-                      ),
-                    ),
-                    trailing: active
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 18,
-                            color: FuntaColors.primaryContainer,
-                          )
-                        : null,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      onSelectLocation(loc);
-                    },
-                  );
-                }),
-              ],
+              ),
             ),
           ),
         );

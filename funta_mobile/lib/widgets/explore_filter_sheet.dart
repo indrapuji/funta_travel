@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import 'common/funta_bottom_sheet.dart';
 
 enum FuntaExploreSortMode { trending, popularity, nearest, duration }
 
@@ -184,83 +185,61 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
-    final maxHeight = MediaQuery.of(context).size.height * 0.86;
-
     final countLabel = _loadingCount
         ? 'Updating Places...'
         : _previewCount != null
             ? 'Show $_previewCount ${_previewCount == 1 ? 'Place' : 'Places'}'
             : 'Apply Filters';
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x2E1A1A2C),
-              blurRadius: 32,
-              offset: Offset(0, -10),
+    return FuntaBottomSheetScaffold(
+      title: 'Filter & Sort',
+      maxHeightFactor: 0.86,
+      showCloseButton: false,
+      headerActions: [
+        TextButton(
+          onPressed: () => _updateDraft(const FuntaExploreFilter()),
+          child: const Text(
+            'Reset',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: FuntaColors.primaryContainer,
             ),
-          ],
+          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Drag Handle & Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-              child: Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDAD6EC),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Filter & Sort',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          color: FuntaColors.onSurface,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => _updateDraft(const FuntaExploreFilter()),
-                        child: const Text(
-                          'Reset',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.primaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+      ],
+      topBanner: const Divider(height: 1, color: Color(0xFFF0EDFF)),
+      footer: SafeArea(
+        top: false,
+        child: SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pop(_draft),
+            style: FilledButton.styleFrom(
+              backgroundColor: FuntaColors.primaryContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              elevation: 2,
+              shadowColor: FuntaColors.primaryContainer.withValues(alpha: 0.35),
+            ),
+            child: Text(
+              countLabel,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFF0EDFF)),
-
-            // Scrollable Options
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          ),
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
                     // Sort By
                     const _SectionTitle('Sort By'),
                     const SizedBox(height: 10),
@@ -483,43 +462,6 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
                     ),
                   ],
                 ),
-              ),
-            ),
-
-            // Bottom Apply CTA
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomInset),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFF0EDFF))),
-              ),
-              child: SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(_draft),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: FuntaColors.primaryContainer,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    elevation: 2,
-                    shadowColor:
-                        FuntaColors.primaryContainer.withValues(alpha: 0.35),
-                  ),
-                  child: Text(
-                    countLabel,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

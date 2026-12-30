@@ -12,6 +12,8 @@ import 'edit_single_day_trip_screen.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/itinerary_share_sheet.dart';
+import '../widgets/trip/trip_cost_summary_card.dart';
 import 'single_day_route_map_screen.dart';
 
 const Color _kOnPrimaryFixed = Color(0xFF0E006A);
@@ -837,6 +839,55 @@ class _SingleDayItineraryResultScreenState
                                   height: 40,
                                   child: IconButton(
                                     padding: EdgeInsets.zero,
+                                    onPressed: () {
+                                      showItineraryShareSheet(
+                                        context,
+                                        tripName: _draft.tripName,
+                                        hotel: _draft.hotel,
+                                        transport: _draft.transport,
+                                        isMulti: false,
+                                        totalDistanceLabel:
+                                            '${_totalDistKm.toStringAsFixed(1)} km',
+                                        estimatedTicketsIdr: cost.tickets,
+                                        estimatedTransportIdr: cost.transit,
+                                        departureTime: effectiveDepartStr,
+                                        returnTime: returnTimeStr,
+                                        days: [
+                                          ShareItineraryDay(
+                                            dayNumber: 1,
+                                            distLabel:
+                                                '${_totalDistKm.toStringAsFixed(1)} km',
+                                            stops: [
+                                              for (int i = 0;
+                                                  i < _stops.length;
+                                                  i++)
+                                                ShareItineraryStop(
+                                                  name: _stops[i].name,
+                                                  area: _stops[i].area,
+                                                  timeRange: i <
+                                                          stopWindows.length
+                                                      ? stopWindows[i]
+                                                      : '',
+                                                  costLabel: _stops[i].fee,
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      Icons.share_rounded,
+                                      color: FuntaColors.primary,
+                                      size: 20,
+                                    ),
+                                    tooltip: 'Bagikan Itinerary',
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
                                     onPressed: _handleEditTrip,
                                     icon: const Icon(
                                       Icons.edit_rounded,
@@ -1179,167 +1230,14 @@ class _SingleDayItineraryResultScreenState
   }
 
   Widget _buildCostSummaryCard(({int tickets, int transit}) cost) {
-    final subtitle = _modeMeta.costSubtitle;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: FuntaColors.primaryFixed,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  size: 19,
-                  color: FuntaColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Estimated Trip Cost',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    SingleDayItineraryService.formatIdrAmount(cost.tickets + cost.transit),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: FuntaColors.primary,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const Text(
-                    'TRIP EST.',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _costMiniTile(
-                  icon: Icons.confirmation_number_rounded,
-                  label: 'Tickets',
-                  amount: SingleDayItineraryService.formatIdrAmount(cost.tickets),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _costMiniTile(
-                  icon: _modeMeta.costTileIcon,
-                  label: _modeMeta.costTileLabel,
-                  amount: SingleDayItineraryService.formatIdrAmount(cost.transit),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _costMiniTile({
-    required IconData icon,
-    required String label,
-    required String amount,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: FuntaColors.primary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            amount,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onSurface,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
+    return TripCostSummaryCard(
+      subtitle: _modeMeta.costSubtitle,
+      totalIdr: cost.tickets + cost.transit,
+      totalCaption: 'TRIP EST.',
+      ticketsIdr: cost.tickets,
+      transportIdr: cost.transit,
+      transportLabel: _modeMeta.costTileLabel,
+      transportIcon: _modeMeta.costTileIcon,
     );
   }
 

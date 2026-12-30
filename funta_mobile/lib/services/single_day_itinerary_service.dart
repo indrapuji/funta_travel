@@ -6,6 +6,7 @@ import '../screens/active_single_day_trip_screen.dart';
 import '../screens/single_day_choose_destinations_screen.dart';
 import '../screens/single_day_create_trip_screen.dart';
 import '../screens/single_day_route_map_screen.dart';
+import '../utils/funta_formatters.dart';
 import 'location_service.dart';
 import 'smart_loop_service.dart';
 
@@ -48,25 +49,10 @@ class SingleDayItineraryService {
     return m > 0 ? '${h}h ${m}m' : '${h}h';
   }
 
-  static int parseIdrAmount(String? raw) {
-    if (raw == null || raw.toLowerCase().contains('free')) return 0;
-    final digits = raw.replaceAll(RegExp(r'[^\d]'), '');
-    return digits.isEmpty ? 0 : (int.tryParse(digits) ?? 0);
-  }
+  static int parseIdrAmount(String? raw) => FuntaFormatters.parseRupiah(raw);
 
-  static String formatIdrAmount(int amount) {
-    if (amount <= 0) return 'Free';
-    final digits = amount.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < digits.length; i++) {
-      final fromEnd = digits.length - i;
-      buf.write(digits[i]);
-      if (fromEnd > 1 && fromEnd % 3 == 1) {
-        buf.write('.');
-      }
-    }
-    return 'Rp $buf';
-  }
+  static String formatIdrAmount(int amount) =>
+      FuntaFormatters.formatRupiah(amount);
 
   static ItineraryTransportKey resolveItineraryTransport(String mode) {
     final m = mode.trim().toLowerCase();

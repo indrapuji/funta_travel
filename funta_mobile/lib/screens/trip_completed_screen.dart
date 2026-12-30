@@ -6,8 +6,11 @@ import '../services/active_trip_progress_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
+import '../widgets/common/funta_sticky_header.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/itinerary_share_sheet.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
+import '../widgets/stop_journal_sheet.dart';
 
 class _CompletedTransportMeta {
   final FuntaTransportKey key;
@@ -222,77 +225,67 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
         children: [
           Column(
             children: [
-              // Sticky Header
-              Container(
-                decoration: BoxDecoration(
-                  color: FuntaColors.surface.withValues(alpha: 0.95),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+              FuntaStickyHeader(
+                title: 'Trip Completed',
+                subtitle: '${widget.tripName} · ${modeMeta.recapLabel}',
+                onBack: _handleBack,
+                backTooltip: 'Back to Active Trip',
+                actions: [
+                  IconButton(
+                    onPressed: () {
+                      showItineraryShareSheet(
+                        context,
+                        tripName: widget.tripName,
+                        hotel: widget.hotel,
+                        transport: widget.transport,
+                        isMulti: true,
+                        totalDistanceLabel:
+                            '${_totalDistance.toStringAsFixed(1)} km',
+                        estimatedTicketsIdr: 0,
+                        estimatedTransportIdr: 0,
+                        days: [
+                          for (final p in _plans)
+                            ShareItineraryDay(
+                              dayNumber: p.day,
+                              theme: p.theme,
+                              distLabel: '${p.distKm.toStringAsFixed(1)} km',
+                              stops: [
+                                for (final s in p.stops)
+                                  ShareItineraryStop(
+                                    name: s.name,
+                                    area: s.area,
+                                  ),
+                              ],
+                            ),
+                        ],
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.share_rounded,
+                      size: 20,
+                      color: FuntaColors.primary,
+                    ),
+                    tooltip: 'Bagikan Ringkasan Trip',
+                    style: IconButton.styleFrom(
+                      backgroundColor: FuntaColors.surfaceContainerLow,
+                      minimumSize: const Size(40, 40),
                     ),
                   ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                  const SizedBox(width: 6),
+                  IconButton(
+                    onPressed: widget.onMyTrips ?? _handleBack,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: FuntaColors.onSurface,
                     ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: _handleBack,
-                          icon: const Icon(
-                            Icons.arrow_back_rounded,
-                            size: 22,
-                            color: FuntaColors.onSurface,
-                          ),
-                          tooltip: 'Back to Active Trip',
-                        ),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              const Text(
-                                'Trip Completed',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                              Text(
-                                '${widget.tripName} · ${modeMeta.recapLabel}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: FuntaColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: widget.onMyTrips ?? _handleBack,
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            size: 20,
-                            color: FuntaColors.onSurface,
-                          ),
-                          tooltip: 'Close trip recap',
-                          style: IconButton.styleFrom(
-                            backgroundColor: FuntaColors.surfaceContainerLow,
-                            minimumSize: const Size(40, 40),
-                          ),
-                        ),
-                      ],
+                    tooltip: 'Close trip recap',
+                    style: IconButton.styleFrom(
+                      backgroundColor: FuntaColors.surfaceContainerLow,
+                      minimumSize: const Size(40, 40),
                     ),
                   ),
-                ),
+                ],
               ),
 
               // Main Content
@@ -614,6 +607,11 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 16),
+                      TripJournalRecapSection(
+                        tripName: widget.tripName,
+                        isMulti: true,
                       ),
                     ],
                   ),

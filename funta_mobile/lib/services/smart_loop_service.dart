@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../services/location_service.dart';
+import '../utils/funta_formatters.dart';
 import 'destination_coordinate_registry.dart';
 
 /// Parsed opening hours window represented in minutes since midnight.
@@ -543,19 +544,8 @@ class SmartLoopService {
   }
 
   /// Formats an integer Rupiah amount as `'Free'` or `'Rp 15.000'`.
-  static String formatRupiah(int amount) {
-    if (amount <= 0) return 'Free';
-    final s = amount.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      final posFromEnd = s.length - i;
-      buf.write(s[i]);
-      if (posFromEnd > 1 && posFromEnd % 3 == 1) {
-        buf.write('.');
-      }
-    }
-    return 'Rp $buf';
-  }
+  static String formatRupiah(int amount) =>
+      FuntaFormatters.formatRupiah(amount);
 
   /// Resolves entry ticket fee in IDR for a destination stop ID.
   static int ticketPriceIdrForStop(

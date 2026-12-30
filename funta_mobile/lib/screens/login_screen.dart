@@ -548,10 +548,8 @@ class _LoginScreenState extends State<LoginScreen>
                                                 ),
                                               ),
                                             );
-                                            if (!mounted) {
-                                              return;
-                                            }
-                                            if (resetEmail == null ||
+                                            if (!mounted ||
+                                                resetEmail == null ||
                                                 resetEmail.isEmpty) {
                                               return;
                                             }

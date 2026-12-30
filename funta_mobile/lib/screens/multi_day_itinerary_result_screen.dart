@@ -7,8 +7,10 @@ import '../services/active_trip_progress_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
+import '../widgets/itinerary_share_sheet.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import '../widgets/multi_day/multi_day_stop_detail_sheet.dart';
+import '../widgets/trip/trip_cost_summary_card.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'edit_multi_day_trip_screen.dart';
 import 'multi_day_map_view_screen.dart';
@@ -752,6 +754,65 @@ class _MultiDayItineraryResultScreenState
                           height: 40,
                           child: IconButton(
                             padding: EdgeInsets.zero,
+                            onPressed: () {
+                              int totalTickets = 0;
+                              int totalTransit = 0;
+                              double totalDist = 0.0;
+                              final shareDays = <ShareItineraryDay>[];
+                              for (int d = 0; d < _dayPlans.length; d++) {
+                                final p = _dayPlans[d];
+                                final c = _calcDayCost(p);
+                                totalTickets += c.tickets;
+                                totalTransit += c.transit;
+                                totalDist += p.distKm;
+                                final sched =
+                                    _computeDaySchedule(p, dayIdx: d);
+                                shareDays.add(
+                                  ShareItineraryDay(
+                                    dayNumber: p.day,
+                                    theme: p.theme,
+                                    distLabel:
+                                        '${p.distKm.toStringAsFixed(1)} km',
+                                    stops: [
+                                      for (int i = 0; i < p.stops.length; i++)
+                                        ShareItineraryStop(
+                                          name: p.stops[i].name,
+                                          area: p.stops[i].area,
+                                          timeRange: i < sched.stops.length
+                                              ? sched.stops[i].timeRange
+                                              : '',
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              }
+                              showItineraryShareSheet(
+                                context,
+                                tripName: _draft.tripName,
+                                hotel: _draft.hotel,
+                                transport: _draft.transport,
+                                isMulti: true,
+                                totalDistanceLabel:
+                                    '${totalDist.toStringAsFixed(1)} km',
+                                estimatedTicketsIdr: totalTickets,
+                                estimatedTransportIdr: totalTransit,
+                                departureTime: _draft.departureTime,
+                                days: shareDays,
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.share_rounded,
+                              color: FuntaColors.primary,
+                              size: 20,
+                            ),
+                            tooltip: 'Bagikan Itinerary',
+                          ),
+                        ),
+                        SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
                             onPressed: _handleEditTrip,
                             icon: const Icon(
                               Icons.edit_rounded,
@@ -1156,209 +1217,27 @@ class _MultiDayItineraryResultScreenState
     required int grandTotal,
   }) {
     final modeMeta = _resolveResultModeMeta(_draft.transport);
-    final subtitle = modeMeta.costSubtitle;
-    final transportTileLabel = modeMeta.costTileLabel;
     final transportTileIcon = modeMeta.useParkingMonogram
         ? Icons.local_parking_rounded
         : modeMeta.icon;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: FuntaColors.primaryFixed,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  size: 19,
-                  color: FuntaColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Estimated Trip Cost',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    MultiDayFormatters.formatRupiah(dayCost.total),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: FuntaColors.primary,
-                    ),
-                  ),
-                  Text(
-                    'DAY ${dayPlan.day} EST.',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _costMiniTile(
-                  icon: Icons.confirmation_number_rounded,
-                  label: 'Tickets',
-                  amount: MultiDayFormatters.formatRupiah(dayCost.tickets),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _costMiniTile(
-                  icon: transportTileIcon,
-                  label: transportTileLabel,
-                  amount: MultiDayFormatters.formatRupiah(dayCost.transit),
-                  useParkingMonogram: modeMeta.useParkingMonogram,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: FuntaColors.primaryFixed.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: FuntaColors.primary.withValues(alpha: 0.15),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Total (${_dayPlans.length} Day${_dayPlans.length == 1 ? '' : 's'} Estimate)',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onPrimaryFixedVariant,
-                  ),
-                ),
-                Text(
-                  MultiDayFormatters.formatRupiah(grandTotal),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: FuntaColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _costMiniTile({
-    required IconData icon,
-    required String label,
-    required String amount,
-    bool useParkingMonogram = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (useParkingMonogram)
-                  const MultiDayParkingMonogram(
-                    size: 13,
-                    color: FuntaColors.primary,
-                  )
-                else
-                  Icon(icon, size: 14, color: FuntaColors.primary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: FuntaColors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            amount,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onSurface,
-            ),
-          ),
-        ],
-      ),
+    return TripCostSummaryCard(
+      subtitle: modeMeta.costSubtitle,
+      totalIdr: dayCost.total,
+      totalCaption: 'DAY ${dayPlan.day} EST.',
+      ticketsIdr: dayCost.tickets,
+      transportIdr: dayCost.transit,
+      transportLabel: modeMeta.costTileLabel,
+      transportIcon: transportTileIcon,
+      customTransportIcon: modeMeta.useParkingMonogram
+          ? const MultiDayParkingMonogram(
+              size: 13,
+              color: FuntaColors.primary,
+            )
+          : null,
+      grandTotalIdr: grandTotal,
+      grandTotalLabel:
+          'Total (${_dayPlans.length} Day${_dayPlans.length == 1 ? '' : 's'} Estimate)',
     );
   }
 

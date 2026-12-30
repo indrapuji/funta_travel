@@ -34,6 +34,8 @@ class DestinationDetailsScreen extends StatefulWidget {
 }
 
 class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _heroParallax = ValueNotifier<double>(0.0);
   late bool _isFavorite;
   late bool _isBookmarked;
   late bool _isAddedToTrip;
@@ -45,8 +47,25 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
     _isFavorite = widget.initialIsFavorite;
     _isBookmarked = widget.initialIsBookmarked;
     _isAddedToTrip = widget.initialIsAddedToTrip;
+    _scrollController.addListener(_onHeroScroll);
     _loadNearbyPlaces();
     _loadApiReviews();
+  }
+
+  void _onHeroScroll() {
+    if (!_scrollController.hasClients) return;
+    final next = (_scrollController.offset / 260.0).clamp(0.0, 1.0);
+    if ((next - _heroParallax.value).abs() > 0.001) {
+      _heroParallax.value = next;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onHeroScroll);
+    _scrollController.dispose();
+    _heroParallax.dispose();
+    super.dispose();
   }
 
   Future<void> _loadApiReviews() async {
@@ -221,11 +240,12 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
+            controller: _scrollController,
             padding: EdgeInsets.only(bottom: 108 + bottomInset),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Hero Image Banner
+                // Hero Image Banner with scroll-driven parallax
                 Container(
                   height: 300 + topInset,
                   width: double.infinity,
@@ -239,10 +259,33 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (dest.imageAsset != null)
-                        FuntaSmartImage(dest.imageAsset, fit: BoxFit.cover)
-                      else
-                        _buildHeroFallback(),
+                      ValueListenableBuilder<double>(
+                        valueListenable: _heroParallax,
+                        builder: (context, progress, heroChild) {
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Transform.translate(
+                                offset: Offset(0, 64 * progress),
+                                child: Transform.scale(
+                                  scale: 1.0 + (0.08 * progress),
+                                  alignment: Alignment.center,
+                                  child: heroChild,
+                                ),
+                              ),
+                              if (progress > 0)
+                                ColoredBox(
+                                  color: Colors.black
+                                      .withValues(alpha: 0.22 * progress),
+                                ),
+                            ],
+                          );
+                        },
+                        child: dest.imageAsset != null
+                            ? FuntaSmartImage(dest.imageAsset,
+                                fit: BoxFit.cover)
+                            : _buildHeroFallback(),
+                      ),
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
