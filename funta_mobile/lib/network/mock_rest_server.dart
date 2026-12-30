@@ -170,6 +170,24 @@ class MockRestServer {
       MockSeedData.createPlacesAutocompleteSeed();
   static final Map<String, Map<String, dynamic>> _itinerariesByTripId =
       MockSeedData.createTripItinerariesSeed();
+  static final Map<String, Map<String, dynamic>> _accountsByEmail = {
+    'indra@funta.id': {
+      'id': 'usr_001',
+      'name': 'Indra Puji',
+      'email': 'indra@funta.id',
+      'password': '123456',
+      'token': tokenWithTrips,
+    },
+    'baru@funta.id': {
+      'id': 'usr_002',
+      'name': 'Explorer Baru',
+      'email': 'baru@funta.id',
+      'password': '123456',
+      'token': tokenEmptyTrips,
+    },
+  };
+  static final Map<String, Map<String, dynamic>> _resetCodesByEmail = {};
+  static int _resetTokenCounter = 1;
   static int _reviewIdCounter = 100;
 
   static MockClient createClient({AssetBundle? assetBundle}) {
@@ -183,6 +201,18 @@ class MockRestServer {
 
       if (method == 'POST' && path == '/api/v1/auth/login') {
         return _handleLogin(request);
+      }
+
+      if (method == 'POST' && path == '/api/v1/auth/forgot-password') {
+        return _handleForgotPassword(request);
+      }
+
+      if (method == 'POST' && path == '/api/v1/auth/verify-reset-otp') {
+        return _handleVerifyResetOtp(request);
+      }
+
+      if (method == 'POST' && path == '/api/v1/auth/reset-password') {
+        return _handleResetPassword(request);
       }
 
       if (method == 'GET' && path == '/api/v1/trips') {
@@ -552,7 +582,8 @@ class MockRestServer {
     final email = (payload['email'] as String? ?? '').trim().toLowerCase();
     final password = payload['password'] as String? ?? '';
 
-    if (email == 'indra@funta.id' && password == '123456') {
+    final account = _accountsByEmail[email];
+    if (account != null && account['password'] == password) {
       return _jsonResponse(
         200,
         {
@@ -560,30 +591,11 @@ class MockRestServer {
           'code': 200,
           'message': 'Login berhasil',
           'data': {
-            'token': tokenWithTrips,
+            'token': account['token'],
             'user': {
-              'id': 'usr_001',
-              'name': 'Indra Puji',
-              'email': 'indra@funta.id',
-            },
-          },
-        },
-      );
-    }
-
-    if (email == 'baru@funta.id' && password == '123456') {
-      return _jsonResponse(
-        200,
-        {
-          'status': 'success',
-          'code': 200,
-          'message': 'Login berhasil',
-          'data': {
-            'token': tokenEmptyTrips,
-            'user': {
-              'id': 'usr_002',
-              'name': 'Explorer Baru',
-              'email': 'baru@funta.id',
+              'id': account['id'],
+              'name': account['name'],
+              'email': account['email'],
             },
           },
         },
@@ -598,6 +610,250 @@ class MockRestServer {
         'message': 'Email atau password salah',
       },
     );
+  }
+
+  static http.Response _handleForgotPassword(http.Request request) {
+    final payload = _decodeBodyMap(request);
+    if (payload == null) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Format JSON tidak valid',
+        },
+      );
+    }
+
+    final email = (payload['email'] as String? ?? '').trim().toLowerCase();
+    if (email.isEmpty || !email.contains('@')) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Masukkan alamat email yang valid',
+        },
+      );
+    }
+
+    if (!_accountsByEmail.containsKey(email)) {
+      return _jsonResponse(
+        404,
+        {
+          'status': 'error',
+          'code': 404,
+          'message':
+              'Email tidak terdaftar. Coba indra@funta.id atau baru@funta.id.',
+        },
+      );
+    }
+
+    final random = math.Random();
+    final otp = (100000 + random.nextInt(900000)).toString();
+    final expiresAtMs =
+        DateTime.now().add(const Duration(minutes: 10)).millisecondsSinceEpoch;
+    _resetCodesByEmail[email] = {
+      'otp': otp,
+      'expires_at_ms': expiresAtMs,
+      'verified': false,
+      'reset_token': null,
+    };
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Kode OTP verifikasi telah dikirim ke $email.',
+        'data': {
+          'email': email,
+          'expires_in_seconds': 600,
+          'demo_otp': otp,
+        },
+      },
+    );
+  }
+
+  static http.Response _handleVerifyResetOtp(http.Request request) {
+    final payload = _decodeBodyMap(request);
+    if (payload == null) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Format JSON tidak valid',
+        },
+      );
+    }
+
+    final email = (payload['email'] as String? ?? '').trim().toLowerCase();
+    final otp = (payload['otp'] as String? ?? '').trim();
+    if (email.isEmpty || otp.length != 6) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Masukkan kode OTP 6 digit yang valid',
+        },
+      );
+    }
+
+    final entry = _resetCodesByEmail[email];
+    if (entry == null) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Permintaan reset password tidak ditemukan. Kirim ulang kode.',
+        },
+      );
+    }
+
+    final expiresAtMs = (entry['expires_at_ms'] as num?)?.toInt() ?? 0;
+    if (DateTime.now().millisecondsSinceEpoch > expiresAtMs) {
+      _resetCodesByEmail.remove(email);
+      return _jsonResponse(
+        410,
+        {
+          'status': 'error',
+          'code': 410,
+          'message': 'Kode OTP sudah kedaluwarsa. Silakan minta kode baru.',
+        },
+      );
+    }
+
+    if (entry['otp'] != otp) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Kode OTP tidak sesuai. Periksa kembali kode Anda.',
+        },
+      );
+    }
+
+    final resetToken =
+        'rst_${DateTime.now().millisecondsSinceEpoch}_${_resetTokenCounter++}';
+    entry['verified'] = true;
+    entry['reset_token'] = resetToken;
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Kode OTP berhasil diverifikasi.',
+        'data': {
+          'email': email,
+          'reset_token': resetToken,
+          'verified': true,
+        },
+      },
+    );
+  }
+
+  static http.Response _handleResetPassword(http.Request request) {
+    final payload = _decodeBodyMap(request);
+    if (payload == null) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Format JSON tidak valid',
+        },
+      );
+    }
+
+    final email = (payload['email'] as String? ?? '').trim().toLowerCase();
+    final resetToken = (payload['reset_token'] as String? ?? '').trim();
+    final otp = (payload['otp'] as String? ?? '').trim();
+    final newPassword = payload['new_password'] as String? ?? '';
+
+    if (newPassword.length < 6) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Password baru minimal 6 karakter',
+        },
+      );
+    }
+
+    final account = _accountsByEmail[email];
+    final entry = _resetCodesByEmail[email];
+    if (account == null || entry == null) {
+      return _jsonResponse(
+        400,
+        {
+          'status': 'error',
+          'code': 400,
+          'message': 'Sesi reset password tidak valid atau sudah digunakan.',
+        },
+      );
+    }
+
+    final expiresAtMs = (entry['expires_at_ms'] as num?)?.toInt() ?? 0;
+    if (DateTime.now().millisecondsSinceEpoch > expiresAtMs) {
+      _resetCodesByEmail.remove(email);
+      return _jsonResponse(
+        410,
+        {
+          'status': 'error',
+          'code': 410,
+          'message': 'Sesi reset password sudah kedaluwarsa. Ulangi proses.',
+        },
+      );
+    }
+
+    final tokenValid = resetToken.isNotEmpty &&
+        entry['verified'] == true &&
+        entry['reset_token'] == resetToken;
+    final otpValid = otp.isNotEmpty && entry['otp'] == otp;
+    if (!tokenValid && !otpValid) {
+      return _jsonResponse(
+        403,
+        {
+          'status': 'error',
+          'code': 403,
+          'message': 'Verifikasi OTP tidak valid untuk mengubah password.',
+        },
+      );
+    }
+
+    account['password'] = newPassword;
+    _resetCodesByEmail.remove(email);
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Password berhasil diperbarui. Silakan login kembali.',
+        'data': {
+          'email': email,
+          'updated': true,
+        },
+      },
+    );
+  }
+
+  static Map<String, dynamic>? _decodeBodyMap(http.Request request) {
+    try {
+      final decoded = jsonDecode(request.body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+    } catch (_) {
+      // Fall through to null.
+    }
+    return null;
   }
 
   static http.Response _handleGetTrips(http.Request request) {
@@ -1805,12 +2061,33 @@ class MockRestServer {
         ) ??
         (9 * 60);
     final tripWeekday = (payload['trip_weekday'] as num?)?.toInt();
+    final pinnedStartId = (payload['pinned_start_id'] as String?)?.trim();
+    final pinnedEndId = (payload['pinned_end_id'] as String?)?.trim();
+    int? pinnedStartIndex = (payload['pinned_start_index'] as num?)?.toInt();
+    int? pinnedEndIndex = (payload['pinned_end_index'] as num?)?.toInt();
+    if (pinnedStartIndex == null &&
+        pinnedStartId != null &&
+        pinnedStartId.isNotEmpty) {
+      final found = validWaypoints.indexWhere(
+        (wp) => (wp['id'] as String) == pinnedStartId,
+      );
+      if (found >= 0) pinnedStartIndex = found;
+    }
+    if (pinnedEndIndex == null &&
+        pinnedEndId != null &&
+        pinnedEndId.isNotEmpty) {
+      final found = validWaypoints.indexWhere(
+        (wp) => (wp['id'] as String) == pinnedEndId,
+      );
+      if (found >= 0) pinnedEndIndex = found;
+    }
 
     final shouldOptimize = payload['optimize_waypoint_order'] == true;
     final orderedWaypoints = <Map<String, dynamic>>[];
     if (shouldOptimize && validWaypoints.length > 1) {
       final order = SmartLoopService.optimizeLoopIndices(
         origin: origin,
+        endOrigin: destination,
         coords: validWaypoints
             .map(
               (wp) => (
@@ -1831,6 +2108,8 @@ class MockRestServer {
         tripWeekday: tripWeekday,
         travelMode: travelMode,
         departureMin: departureMin,
+        pinnedStartIndex: pinnedStartIndex,
+        pinnedEndIndex: pinnedEndIndex,
       );
       for (final idx in order) {
         orderedWaypoints.add(validWaypoints[idx]);
@@ -1841,6 +2120,7 @@ class MockRestServer {
 
     final schedule = SmartLoopService.buildOpeningAwareSchedule(
       origin: origin,
+      endOrigin: destination,
       orderedStops: orderedWaypoints
           .map(
             (wp) => (
@@ -1954,6 +2234,48 @@ class MockRestServer {
       weekday: tripWeekday,
     );
 
+    final inferredCity = (payload['city'] as String?)?.trim().isNotEmpty == true
+        ? (payload['city'] as String).trim()
+        : SmartLoopService.inferCityFromContext(
+            stopIds: orderedWaypoints.map((wp) => wp['id'] as String).toList(),
+          );
+    final usedStopIds = orderedWaypoints
+        .map((wp) => wp['id'] as String)
+        .toSet();
+    final replacementSuggestions = <Map<String, dynamic>>[];
+    for (int i = 0; i < schedule.stops.length; i++) {
+      final sched = schedule.stops[i];
+      if (!sched.closedOnDate && !sched.arrivedClosed) continue;
+      final wp = orderedWaypoints[i];
+      final alt = SmartLoopService.suggestOpenAlternative(
+        stopId: sched.id,
+        city: inferredCity,
+        preferredCategory: wp['category'] as String?,
+        nearCoord: (
+          lat: (wp['latitude'] as num).toDouble(),
+          lng: (wp['longitude'] as num).toDouble(),
+        ),
+        tripWeekday: tripWeekday,
+        arrivalMin: sched.arriveMin,
+        excludeIds: usedStopIds,
+      );
+      if (alt == null) continue;
+      usedStopIds.add(alt.id);
+      replacementSuggestions.add({
+        'stop_id': sched.id,
+        'stop_name': sched.name,
+        'reason': sched.closedOnDate ? 'closed_on_day' : 'arrives_near_closing',
+        'suggested': {
+          'id': alt.id,
+          'name': alt.name,
+          'area': alt.area,
+          'hours': alt.hours,
+          'duration_min': alt.durationMin,
+          'image_asset': alt.imageAsset,
+        },
+      });
+    }
+
     final totalVisitMin = schedule.stops.fold<int>(
       0,
       (sum, s) => sum + s.visitDurationMin,
@@ -1999,6 +2321,8 @@ class MockRestServer {
               .where((w) => !w.contains('typically closed on'))
               .toList(),
           'closed_day_warnings': closedDayWarnings,
+          if (replacementSuggestions.isNotEmpty)
+            'replacement_suggestions': replacementSuggestions,
           if (lunchBreakNote != null) 'lunch_break_note': lunchBreakNote,
           if (schedule.lunchAfterStopIndex != null)
             'lunch_after_stop_index': schedule.lunchAfterStopIndex,

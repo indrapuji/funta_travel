@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config/api_config.dart';
 import '../models/destination_model.dart';
 import '../models/user_profile_models.dart';
-import '../network/mock_rest_server.dart';
+import '../services/local_cache_service.dart';
 
 class ProfileApiException implements Exception {
   final int statusCode;
@@ -30,34 +31,63 @@ class FavoritesResponse {
 }
 
 class ProfileFavoriteRepository {
-  static const String baseUrl = 'https://api.funta.id';
+  static String get baseUrl => FuntaApiConfig.userBaseUrl;
 
   final http.Client _client;
 
   ProfileFavoriteRepository({http.Client? client})
-      : _client = client ?? MockRestServer.createClient();
+      : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final ProfileFavoriteRepository instance = ProfileFavoriteRepository();
 
   Future<UserProfileData> fetchProfile({required String token}) async {
     final uri = Uri.parse('$baseUrl/api/v1/profile');
-    final response = await _client.get(
-      uri,
-      headers: _authHeaders(token),
-    );
+    final cache = FuntaLocalCacheService.instance;
+    const cacheKey = 'user_profile_v1';
 
-    final decoded = _decodeJsonMap(response.body);
-    _throwIfError(response.statusCode, decoded, 'Gagal memuat profil pengguna');
-
-    final data = decoded['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const ProfileApiException(
-        statusCode: 500,
-        message: 'Format data profil dari server tidak valid',
+    try {
+      final response = await _client.get(
+        uri,
+        headers: _authHeaders(token),
       );
-    }
 
-    return UserProfileData.fromJson(data);
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = ProfileApiException(
+          statusCode: response.statusCode,
+          message:
+              (decoded['message'] as String?) ?? 'Gagal memuat profil pengguna',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cached = await cache.readCachedPayload(cacheKey);
+        if (cached is Map<String, dynamic>) {
+          return UserProfileData.fromJson(cached);
+        }
+        throw apiError;
+      }
+
+      final data = decoded['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const ProfileApiException(
+          statusCode: 500,
+          message: 'Format data profil dari server tidak valid',
+        );
+      }
+
+      await cache.writeCachedPayload(cacheKey, data);
+      cache.notifyNetworkActivitySucceeded();
+      return UserProfileData.fromJson(data);
+    } on ProfileApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await cache.readCachedPayload(cacheKey);
+      if (cached is Map<String, dynamic>) {
+        return UserProfileData.fromJson(cached);
+      }
+      rethrow;
+    }
   }
 
   Future<UserProfileData> updateProfile({
@@ -89,28 +119,60 @@ class ProfileFavoriteRepository {
       );
     }
 
+    await FuntaLocalCacheService.instance
+        .writeCachedPayload('user_profile_v1', data);
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
     return UserProfileData.fromJson(data);
   }
 
   Future<TravelPreferencesData> fetchPreferences({required String token}) async {
     final uri = Uri.parse('$baseUrl/api/v1/profile/preferences');
-    final response = await _client.get(
-      uri,
-      headers: _authHeaders(token),
-    );
+    final cache = FuntaLocalCacheService.instance;
+    const cacheKey = 'user_preferences_v1';
 
-    final decoded = _decodeJsonMap(response.body);
-    _throwIfError(response.statusCode, decoded, 'Gagal memuat preferensi perjalanan');
-
-    final data = decoded['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const ProfileApiException(
-        statusCode: 500,
-        message: 'Format data preferensi dari server tidak valid',
+    try {
+      final response = await _client.get(
+        uri,
+        headers: _authHeaders(token),
       );
-    }
 
-    return TravelPreferencesData.fromJson(data);
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = ProfileApiException(
+          statusCode: response.statusCode,
+          message: (decoded['message'] as String?) ??
+              'Gagal memuat preferensi perjalanan',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cached = await cache.readCachedPayload(cacheKey);
+        if (cached is Map<String, dynamic>) {
+          return TravelPreferencesData.fromJson(cached);
+        }
+        throw apiError;
+      }
+
+      final data = decoded['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const ProfileApiException(
+          statusCode: 500,
+          message: 'Format data preferensi dari server tidak valid',
+        );
+      }
+
+      await cache.writeCachedPayload(cacheKey, data);
+      cache.notifyNetworkActivitySucceeded();
+      return TravelPreferencesData.fromJson(data);
+    } on ProfileApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await cache.readCachedPayload(cacheKey);
+      if (cached is Map<String, dynamic>) {
+        return TravelPreferencesData.fromJson(cached);
+      }
+      rethrow;
+    }
   }
 
   Future<TravelPreferencesData> updatePreferences({
@@ -135,6 +197,9 @@ class ProfileFavoriteRepository {
       );
     }
 
+    await FuntaLocalCacheService.instance
+        .writeCachedPayload('user_preferences_v1', data);
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
     return TravelPreferencesData.fromJson(data);
   }
 
@@ -148,32 +213,87 @@ class ProfileFavoriteRepository {
           'category': category.trim(),
       },
     );
-    final response = await _client.get(
-      uri,
-      headers: _authHeaders(token),
-    );
+    final cache = FuntaLocalCacheService.instance;
+    final cacheKey =
+        'user_favorites_${FuntaLocalCacheService.safeCacheSegment(category)}';
 
-    final decoded = _decodeJsonMap(response.body);
-    _throwIfError(response.statusCode, decoded, 'Gagal memuat daftar favorit');
+    try {
+      final response = await _client.get(
+        uri,
+        headers: _authHeaders(token),
+      );
 
-    final rawList = decoded['data'];
-    final destinations = rawList is List
-        ? rawList
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = ProfileApiException(
+          statusCode: response.statusCode,
+          message:
+              (decoded['message'] as String?) ?? 'Gagal memuat daftar favorit',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cached = await _readFavoritesFallback(cache, cacheKey);
+        if (cached != null) return cached;
+        throw apiError;
+      }
+
+      final rawList = decoded['data'];
+      final destinationMaps = rawList is List
+          ? rawList.whereType<Map<String, dynamic>>().toList()
+          : <Map<String, dynamic>>[];
+      final destinations =
+          destinationMaps.map(DestinationModel.fromJson).toList();
+
+      final rawIds = decoded['favorite_ids'];
+      final favoriteIds = rawIds is List
+          ? rawIds.whereType<String>().toList()
+          : destinations.map((d) => d.id).toList();
+
+      final meta = decoded['meta'];
+      final total = meta is Map<String, dynamic>
+          ? (meta['total'] as num?)?.toInt() ?? favoriteIds.length
+          : favoriteIds.length;
+
+      await cache.writeCachedPayload(cacheKey, {
+        'destinations': destinationMaps,
+        'favorite_ids': favoriteIds,
+        'total': total,
+      });
+      cache.notifyNetworkActivitySucceeded();
+
+      return FavoritesResponse(
+        destinations: destinations,
+        favoriteIds: favoriteIds,
+        total: total,
+      );
+    } on ProfileApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await _readFavoritesFallback(cache, cacheKey);
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
+
+  Future<FavoritesResponse?> _readFavoritesFallback(
+    FuntaLocalCacheService cache,
+    String cacheKey,
+  ) async {
+    final cached = await cache.readCachedPayload(cacheKey);
+    if (cached is! Map<String, dynamic>) return null;
+    final rawDests = cached['destinations'];
+    final destinations = rawDests is List
+        ? rawDests
             .whereType<Map<String, dynamic>>()
             .map(DestinationModel.fromJson)
             .toList()
         : <DestinationModel>[];
-
-    final rawIds = decoded['favorite_ids'];
+    final rawIds = cached['favorite_ids'];
     final favoriteIds = rawIds is List
-        ? rawIds.whereType<String>().toList()
+        ? rawIds.map((e) => e.toString()).toList()
         : destinations.map((d) => d.id).toList();
-
-    final meta = decoded['meta'];
-    final total = meta is Map<String, dynamic>
-        ? (meta['total'] as num?)?.toInt() ?? favoriteIds.length
-        : favoriteIds.length;
-
+    final total = (cached['total'] as num?)?.toInt() ?? favoriteIds.length;
     return FavoritesResponse(
       destinations: destinations,
       favoriteIds: favoriteIds,
@@ -197,6 +317,7 @@ class ProfileFavoriteRepository {
 
     final data = decoded['data'];
     final rawIds = data is Map<String, dynamic> ? data['favorite_ids'] : null;
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
     return rawIds is List ? rawIds.whereType<String>().toList() : const [];
   }
 
@@ -215,6 +336,7 @@ class ProfileFavoriteRepository {
 
     final data = decoded['data'];
     final rawIds = data is Map<String, dynamic> ? data['favorite_ids'] : null;
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
     return rawIds is List ? rawIds.whereType<String>().toList() : const [];
   }
 

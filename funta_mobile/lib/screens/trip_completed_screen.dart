@@ -6,6 +6,7 @@ import '../services/active_trip_progress_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
+import '../widgets/funta_smart_image.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
 
 class _CompletedTransportMeta {
@@ -853,7 +854,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.asset(
+                        child: FuntaSmartImage(
                           stops[i].imageAsset,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const Icon(

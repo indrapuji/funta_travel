@@ -4,6 +4,7 @@ import '../repositories/profile_favorite_repository.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_skeleton.dart';
 import 'destination_details_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'login_screen.dart';
 
 class FavoritePlacesScreen extends StatefulWidget {
@@ -530,7 +531,7 @@ class _FavoritePlaceCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
+                  FuntaSmartImage(
                     destination.imageUrl,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(

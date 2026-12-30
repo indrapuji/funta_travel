@@ -134,8 +134,7 @@ String resolveMultiDayStopFee(String id, {bool isCustomTrip = false}) {
   if (isCustomTrip && kMultiDayCustomStopFees.containsKey(id)) {
     return kMultiDayCustomStopFees[id]!;
   }
-  return kMultiDayStopFees[id] ??
-      SmartLoopService.formattedTicketFeeForStop(id);
+  return kMultiDayStopFees[id] ?? SmartLoopService.formattedTicketFeeForStop(id);
 }
 
 /// Canonical per-stop Driving parking fee (IDR) shared across Multi-Day

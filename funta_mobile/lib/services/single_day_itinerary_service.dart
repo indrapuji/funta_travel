@@ -134,6 +134,14 @@ class SingleDayItineraryService {
       draft.hotel,
       draft.city,
     );
+    final endCoord = SmartLoopService.resolveEndpointCoords(
+      endLocation: draft.endLocation,
+      hotel: draft.hotel,
+      city: draft.city,
+    );
+    final endLabel = (draft.endLocation ?? '').trim().isNotEmpty
+        ? draft.endLocation!.trim()
+        : draft.hotel.split(',').first.trim();
     final travelMode = SmartLoopService.normalizeTravelMode(draft.transport);
     final departStr = fmtTimeMin(departStartMin);
     try {
@@ -144,9 +152,9 @@ class SingleDayItineraryService {
           'longitude': origin.lng,
         },
         destination: {
-          'name': draft.hotel.split(',').first.trim(),
-          'latitude': origin.lat,
-          'longitude': origin.lng,
+          'name': endLabel,
+          'latitude': endCoord.lat,
+          'longitude': endCoord.lng,
         },
         waypoints: stops.map((s) {
           final c = SmartLoopService.resolveStopCoords(
@@ -169,6 +177,7 @@ class SingleDayItineraryService {
         departureTime: departStr,
         tripWeekday: draft.tripDate.weekday,
         pace: draft.pace,
+        city: draft.city,
       );
 
       final legMins = <int>[];
@@ -270,6 +279,7 @@ class SingleDayItineraryService {
     required List<SingleDayDestinationItem> stops,
     required String city,
     required String hotel,
+    String? endLocation,
     required String transport,
     required ItineraryTransportKey modeKey,
     List<int>? apiLegMins,
@@ -277,15 +287,22 @@ class SingleDayItineraryService {
     if (apiLegMins != null && apiLegMins.length > stops.length) {
       return apiLegMins.last;
     }
+    final hasCustomEnd = (endLocation ?? '').trim().isNotEmpty;
     if (stops.isNotEmpty &&
-        !SmartLoopService.isJakartaContext(stopId: stops.last.id, city: city)) {
+        (hasCustomEnd ||
+            !SmartLoopService.isJakartaContext(
+                stopId: stops.last.id, city: city))) {
       final last = stops.last;
       final fromCoord = SmartLoopService.resolveStopCoords(
         last.id,
         area: last.area,
         city: city,
       );
-      final toCoord = SmartLoopService.resolveOriginCoords(hotel, city);
+      final toCoord = SmartLoopService.resolveEndpointCoords(
+        endLocation: endLocation,
+        hotel: hotel,
+        city: city,
+      );
       final km = FuntaLocationService.haversineDistanceKm(
             fromCoord.lat,
             fromCoord.lng,
@@ -316,6 +333,11 @@ class SingleDayItineraryService {
     List<int>? apiLegMins,
   }) {
     final origin = SmartLoopService.resolveOriginCoords(draft.hotel, city);
+    final endOrigin = SmartLoopService.resolveEndpointCoords(
+      endLocation: draft.endLocation,
+      hotel: draft.hotel,
+      city: city,
+    );
     final legOverrides = <int>[
       for (int i = 0; i < stops.length; i++)
         legMinutesForIndex(
@@ -331,6 +353,7 @@ class SingleDayItineraryService {
         stops: stops,
         city: city,
         hotel: draft.hotel,
+        endLocation: draft.endLocation,
         transport: draft.transport,
         modeKey: modeKey,
         apiLegMins: apiLegMins,
@@ -338,6 +361,7 @@ class SingleDayItineraryService {
     ];
     return SmartLoopService.buildOpeningAwareSchedule(
       origin: origin,
+      endOrigin: endOrigin,
       orderedStops: stops
           .map(
             (s) => (

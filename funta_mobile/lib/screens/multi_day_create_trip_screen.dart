@@ -6,6 +6,7 @@ import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
 import 'multi_day_choose_destinations_screen.dart';
 
+import '../widgets/funta_smart_image.dart';
 export '../models/multi_day_models.dart' show MultiDayTripDraft;
 
 class _StayOption {
@@ -107,8 +108,9 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
   void initState() {
     super.initState();
     final d = widget.initialDraft;
-    final initialCity =
-        (d != null && d.city.trim().isNotEmpty) ? d.city.trim() : _defaultCity;
+    final initialCity = (d != null && d.city.trim().isNotEmpty)
+        ? d.city.trim()
+        : _defaultCity;
     final initialCityShort = initialCity.split(',').first.trim();
     final safeInitialCityShort =
         initialCityShort.isNotEmpty ? initialCityShort : 'Jakarta';
@@ -240,8 +242,8 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
         : SmartLoopService.defaultStayForCity(_cityShort);
   }
 
-  String get _hotelShort => MultiDayFormatters.shortHotelName(_resolvedHotel,
-      fallback: _resolvedHotel);
+  String get _hotelShort =>
+      MultiDayFormatters.shortHotelName(_resolvedHotel, fallback: _resolvedHotel);
 
   String get _cityShort => MultiDayFormatters.shortCityName(_resolvedCity);
 
@@ -793,7 +795,7 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
+          FuntaSmartImage(
             SmartLoopService.heroImageForCity(_cityShort),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => Container(
@@ -1341,7 +1343,8 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: active
-                      ? FuntaColors.onPrimaryFixedVariant.withValues(alpha: 0.8)
+                      ? FuntaColors.onPrimaryFixedVariant
+                          .withValues(alpha: 0.8)
                       : FuntaColors.onSurfaceVariant,
                 ),
               ),

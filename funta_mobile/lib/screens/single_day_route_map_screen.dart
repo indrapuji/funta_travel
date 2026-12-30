@@ -9,6 +9,7 @@ import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 import 'edit_single_day_trip_screen.dart';
 import 'single_day_choose_destinations_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_create_trip_screen.dart';
 
 class SingleDayMapCoordMeta {
@@ -237,6 +238,17 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
     return LatLng(c.lat, c.lng);
   }
 
+  LatLng? get _endPoint {
+    final raw = (_draft.endLocation ?? '').trim();
+    if (raw.isEmpty) return null;
+    final c = SmartLoopService.resolveEndpointCoords(
+      endLocation: raw,
+      hotel: _draft.hotel,
+      city: _inferredCity,
+    );
+    return LatLng(c.lat, c.lng);
+  }
+
   List<_MappedSingleStop> get _mappedStops {
     final list = <_MappedSingleStop>[];
     final city = _inferredCity;
@@ -278,16 +290,19 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
   void _fitLoop([List<_MappedSingleStop>? stopsOverride]) {
     if (!_mapReady) return;
     final stops = stopsOverride ?? _mappedStops;
-    final points = <LatLng>[_hotelPoint, ...stops.map((s) => s.geoPoint)];
+    final points = <LatLng>[
+      _hotelPoint,
+      if (_endPoint != null) _endPoint!,
+      ...stops.map((s) => s.geoPoint),
+    ];
     try {
       if (points.length <= 1) {
         _mapController.move(points.first, 14.0);
         return;
       }
       final bounds = LatLngBounds.fromPoints(points);
-      final samePoint =
-          bounds.southWest.latitude == bounds.northEast.latitude &&
-              bounds.southWest.longitude == bounds.northEast.longitude;
+      final samePoint = bounds.southWest.latitude == bounds.northEast.latitude &&
+          bounds.southWest.longitude == bounds.northEast.longitude;
       if (samePoint) {
         _mapController.move(points.first, 14.0);
         return;
@@ -380,10 +395,12 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
     final selectedStop = stops.isEmpty ? null : stops[safeIdx];
     final hotelPt = _hotelPoint;
 
+    final endPt = _endPoint;
+
     final loopPoints = <LatLng>[
       hotelPt,
       ...stops.map((s) => s.geoPoint),
-      if (stops.isNotEmpty) hotelPt,
+      if (stops.isNotEmpty) endPt ?? hotelPt,
     ];
 
     return Scaffold(
@@ -409,8 +426,8 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
                             minZoom: _kMinZoom,
                             maxZoom: _kMaxZoom,
                             interactionOptions: const InteractionOptions(
-                              flags:
-                                  InteractiveFlag.all & ~InteractiveFlag.rotate,
+                              flags: InteractiveFlag.all &
+                                  ~InteractiveFlag.rotate,
                             ),
                             onMapReady: () {
                               _mapReady = true;
@@ -447,6 +464,28 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
                             MarkerLayer(
                               markers: [
                                 _buildGeoHotelMarker(hotelPt),
+                                if (endPt != null)
+                                  Marker(
+                                    point: endPt,
+                                    width: 32,
+                                    height: 32,
+                                    alignment: Alignment.center,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: const Color(0xFFB45309),
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 2.2,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.flag_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
                                 ..._buildGeoStopMarkers(stops, safeIdx),
                               ],
                             ),
@@ -892,7 +931,7 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
             child: SizedBox(
               width: 64,
               height: 64,
-              child: Image.asset(
+              child: FuntaSmartImage(
                 imageAsset,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(

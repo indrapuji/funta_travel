@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config/api_config.dart';
 import '../models/user_trip_models.dart';
-import '../network/mock_rest_server.dart';
+import '../services/local_cache_service.dart';
 
 class AuthTripApiException implements Exception {
   final int statusCode;
@@ -16,13 +17,41 @@ class AuthTripApiException implements Exception {
   String toString() => 'AuthTripApiException($statusCode): $message';
 }
 
+class PasswordResetRequestResult {
+  final String email;
+  final int expiresInSeconds;
+  final String? demoOtp;
+  final String message;
+
+  const PasswordResetRequestResult({
+    required this.email,
+    required this.expiresInSeconds,
+    this.demoOtp,
+    required this.message,
+  });
+}
+
+class OtpVerificationResult {
+  final String email;
+  final String resetToken;
+  final bool verified;
+  final String message;
+
+  const OtpVerificationResult({
+    required this.email,
+    required this.resetToken,
+    required this.verified,
+    required this.message,
+  });
+}
+
 class AuthTripRepository {
-  static const String baseUrl = 'https://api.funta.id';
+  static String get baseUrl => FuntaApiConfig.authBaseUrl;
 
   final http.Client _client;
 
   AuthTripRepository({http.Client? client})
-      : _client = client ?? MockRestServer.createClient();
+      : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final AuthTripRepository instance = AuthTripRepository();
 
@@ -60,7 +89,114 @@ class AuthTripRepository {
       );
     }
 
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
     return AuthSession.fromJson(data);
+  }
+
+  Future<PasswordResetRequestResult> requestPasswordReset({
+    required String email,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/auth/forgot-password');
+    final response = await _client.post(
+      uri,
+      headers: const {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+      },
+      body: jsonEncode({'email': email.trim().toLowerCase()}),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message: (decoded['message'] as String?) ??
+            'Failed to send password reset code.',
+      );
+    }
+
+    final data = decoded['data'];
+    final dataMap =
+        data is Map<String, dynamic> ? data : const <String, dynamic>{};
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+    return PasswordResetRequestResult(
+      email: (dataMap['email'] as String?) ?? email.trim().toLowerCase(),
+      expiresInSeconds: (dataMap['expires_in_seconds'] as num?)?.toInt() ?? 600,
+      demoOtp: (dataMap['demo_otp'] as String?)?.trim(),
+      message: (decoded['message'] as String?) ??
+          'Verification code has been sent to your email.',
+    );
+  }
+
+  Future<OtpVerificationResult> verifyResetOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/auth/verify-reset-otp');
+    final response = await _client.post(
+      uri,
+      headers: const {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+      },
+      body: jsonEncode({
+        'email': email.trim().toLowerCase(),
+        'otp': otp.trim(),
+      }),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message:
+            (decoded['message'] as String?) ?? 'Invalid or expired OTP code.',
+      );
+    }
+
+    final data = decoded['data'];
+    final dataMap =
+        data is Map<String, dynamic> ? data : const <String, dynamic>{};
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+    return OtpVerificationResult(
+      email: (dataMap['email'] as String?) ?? email.trim().toLowerCase(),
+      resetToken: (dataMap['reset_token'] as String?) ?? '',
+      verified: dataMap['verified'] == true,
+      message: (decoded['message'] as String?) ?? 'OTP verified.',
+    );
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String newPassword,
+    String? resetToken,
+    String? otp,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/auth/reset-password');
+    final response = await _client.post(
+      uri,
+      headers: const {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+      },
+      body: jsonEncode({
+        'email': email.trim().toLowerCase(),
+        'new_password': newPassword,
+        if (resetToken != null && resetToken.trim().isNotEmpty)
+          'reset_token': resetToken.trim(),
+        if (otp != null && otp.trim().isNotEmpty) 'otp': otp.trim(),
+      }),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message:
+            (decoded['message'] as String?) ?? 'Failed to update password.',
+      );
+    }
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
   }
 
   Future<List<TripModel>> fetchMyTrips({
@@ -79,65 +215,123 @@ class AuthTripRepository {
     final uri = Uri.parse('$baseUrl/api/v1/trips').replace(
       queryParameters: queryParams.isEmpty ? null : queryParams,
     );
-    final response = await _client.get(
-      uri,
-      headers: {
-        'accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
+    const s = FuntaLocalCacheService.safeCacheSegment;
+    final cacheKey =
+        'my_trips_${s(status ?? 'all')}_${s(tripType ?? 'all')}_${s(planMode ?? 'all')}';
+    final cache = FuntaLocalCacheService.instance;
 
-    final decoded = _decodeJsonMap(response.body);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AuthTripApiException(
-        statusCode: response.statusCode,
-        message:
-            (decoded['message'] as String?) ?? 'Gagal memuat daftar perjalanan',
+    try {
+      final response = await _client.get(
+        uri,
+        headers: {
+          'accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
       );
-    }
 
-    final rawList = decoded['data'];
-    if (rawList is! List) {
-      return const [];
-    }
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = AuthTripApiException(
+          statusCode: response.statusCode,
+          message: (decoded['message'] as String?) ??
+              'Gagal memuat daftar perjalanan',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cached = await _readOfflineTripsFallback(
+          cache: cache,
+          cacheKey: cacheKey,
+          status: status,
+          tripType: tripType,
+          planMode: planMode,
+        );
+        if (cached != null) return cached;
+        throw apiError;
+      }
 
-    return rawList
-        .whereType<Map<String, dynamic>>()
-        .map(TripModel.fromJson)
-        .toList();
+      final rawList = decoded['data'];
+      final tripMaps = rawList is List
+          ? rawList.whereType<Map<String, dynamic>>().toList()
+          : <Map<String, dynamic>>[];
+      await cache.writeCachedPayload(cacheKey, tripMaps);
+      cache.notifyNetworkActivitySucceeded();
+
+      final serverTrips = tripMaps.map(TripModel.fromJson).toList();
+      return await _mergeWithOfflineTrips(
+        serverTrips,
+        cache: cache,
+        status: status,
+        tripType: tripType,
+        planMode: planMode,
+      );
+    } on AuthTripApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await _readOfflineTripsFallback(
+        cache: cache,
+        cacheKey: cacheKey,
+        status: status,
+        tripType: tripType,
+        planMode: planMode,
+      );
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   Future<TripModel> fetchTripById({
     required String token,
     required String tripId,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}');
-    final response = await _client.get(
-      uri,
-      headers: {
-        'accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
+    final uri =
+        Uri.parse('$baseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}');
+    final cache = FuntaLocalCacheService.instance;
+    final cacheKey =
+        'trip_detail_${FuntaLocalCacheService.safeCacheSegment(tripId)}';
 
-    final decoded = _decodeJsonMap(response.body);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AuthTripApiException(
-        statusCode: response.statusCode,
-        message:
-            (decoded['message'] as String?) ?? 'Gagal memuat detail perjalanan',
+    try {
+      final response = await _client.get(
+        uri,
+        headers: {
+          'accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
       );
-    }
 
-    final data = decoded['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const AuthTripApiException(
-        statusCode: 500,
-        message: 'Format data perjalanan dari server tidak valid',
-      );
-    }
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = AuthTripApiException(
+          statusCode: response.statusCode,
+          message: (decoded['message'] as String?) ??
+              'Gagal memuat detail perjalanan',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cached = await _readCachedTripById(cache, cacheKey, tripId);
+        if (cached != null) return cached;
+        throw apiError;
+      }
 
-    return TripModel.fromJson(data);
+      final data = decoded['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const AuthTripApiException(
+          statusCode: 500,
+          message: 'Format data perjalanan dari server tidak valid',
+        );
+      }
+
+      await cache.writeCachedPayload(cacheKey, data);
+      cache.notifyNetworkActivitySucceeded();
+      return TripModel.fromJson(data);
+    } on AuthTripApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await _readCachedTripById(cache, cacheKey, tripId);
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   Future<TripModel> createTrip({
@@ -189,7 +383,125 @@ class AuthTripRepository {
       );
     }
 
-    return TripModel.fromJson(data);
+    final created = TripModel.fromJson(data);
+    final cache = FuntaLocalCacheService.instance;
+    await cache.writeCachedPayload(
+      'trip_detail_${FuntaLocalCacheService.safeCacheSegment(created.id)}',
+      data,
+    );
+    cache.notifyNetworkActivitySucceeded();
+    return created;
+  }
+
+  Future<List<TripModel>?> _readOfflineTripsFallback({
+    required FuntaLocalCacheService cache,
+    required String cacheKey,
+    String? status,
+    String? tripType,
+    String? planMode,
+  }) async {
+    final exact = await cache.readCachedPayload(cacheKey);
+    List<TripModel>? baseTrips;
+    if (exact is List) {
+      baseTrips = exact
+          .whereType<Map<String, dynamic>>()
+          .map(TripModel.fromJson)
+          .toList();
+    } else if (cacheKey != 'my_trips_all_all_all') {
+      final allCached = await cache.readCachedPayload('my_trips_all_all_all');
+      if (allCached is List) {
+        baseTrips = allCached
+            .whereType<Map<String, dynamic>>()
+            .map(TripModel.fromJson)
+            .where((t) => _matchesFilters(
+                  t,
+                  status: status,
+                  tripType: tripType,
+                  planMode: planMode,
+                ))
+            .toList();
+      }
+    }
+
+    final offlineMaps = await cache.readOfflineCreatedTrips();
+    if (baseTrips == null && offlineMaps.isEmpty) {
+      return null;
+    }
+
+    return _mergeWithOfflineTrips(
+      baseTrips ?? const [],
+      cache: cache,
+      status: status,
+      tripType: tripType,
+      planMode: planMode,
+    );
+  }
+
+  Future<List<TripModel>> _mergeWithOfflineTrips(
+    List<TripModel> baseTrips, {
+    required FuntaLocalCacheService cache,
+    String? status,
+    String? tripType,
+    String? planMode,
+  }) async {
+    final offlineMaps = await cache.readOfflineCreatedTrips();
+    if (offlineMaps.isEmpty) return baseTrips;
+
+    final existingIds = baseTrips.map((t) => t.id).toSet();
+    final extras = offlineMaps
+        .map(TripModel.fromJson)
+        .where((t) => !existingIds.contains(t.id))
+        .where((t) => _matchesFilters(
+              t,
+              status: status,
+              tripType: tripType,
+              planMode: planMode,
+            ))
+        .toList();
+    if (extras.isEmpty) return baseTrips;
+    return [...extras, ...baseTrips];
+  }
+
+  Future<TripModel?> _readCachedTripById(
+    FuntaLocalCacheService cache,
+    String cacheKey,
+    String tripId,
+  ) async {
+    final cached = await cache.readCachedPayload(cacheKey);
+    if (cached is Map<String, dynamic>) {
+      return TripModel.fromJson(cached);
+    }
+    final offlineMaps = await cache.readOfflineCreatedTrips();
+    for (final m in offlineMaps) {
+      if (m['id'] == tripId) {
+        return TripModel.fromJson(m);
+      }
+    }
+    return null;
+  }
+
+  bool _matchesFilters(
+    TripModel trip, {
+    String? status,
+    String? tripType,
+    String? planMode,
+  }) {
+    if (status != null &&
+        status.trim().isNotEmpty &&
+        trip.status.toLowerCase() != status.trim().toLowerCase()) {
+      return false;
+    }
+    if (tripType != null &&
+        tripType.trim().isNotEmpty &&
+        trip.tripType.toLowerCase() != tripType.trim().toLowerCase()) {
+      return false;
+    }
+    if (planMode != null &&
+        planMode.trim().isNotEmpty &&
+        trip.planMode.toLowerCase() != planMode.trim().toLowerCase()) {
+      return false;
+    }
+    return true;
   }
 
   Map<String, dynamic> _decodeJsonMap(String body) {

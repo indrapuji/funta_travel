@@ -6,6 +6,7 @@ import '../repositories/destination_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'single_day_choose_destinations_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_create_trip_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
@@ -65,10 +66,8 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
 
   String get _shortHotelName {
     final raw = widget.draft.hotel.trim();
-    final fallback = SmartLoopService.defaultStayForCity(_inferredCity)
-        .split(',')
-        .first
-        .trim();
+    final fallback =
+        SmartLoopService.defaultStayForCity(_inferredCity).split(',').first.trim();
     if (raw.isEmpty) return fallback;
     final first = raw.split(',').first.trim();
     return first.isEmpty ? fallback : first;
@@ -990,7 +989,7 @@ class _AddSingleDayStopsSheetState extends State<_AddSingleDayStopsSheet> {
                                 children: [
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
-                                    child: Image.asset(
+                                    child: FuntaSmartImage(
                                       item.img,
                                       width: 44,
                                       height: 44,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/destination_model.dart';
 import '../theme/funta_theme.dart';
+import 'funta_smart_image.dart';
 
 Widget _buildCategoryFallback(List<String> categories,
     {required double height, required double iconSize}) {
@@ -109,7 +110,7 @@ class FuntaExploreTrendingCard extends StatelessWidget {
                 child: Stack(
                   children: [
                     if (destination.imageAsset != null)
-                      Image.asset(
+                      FuntaSmartImage(
                         destination.imageAsset!,
                         width: double.infinity,
                         height: 184,
@@ -346,7 +347,7 @@ class FuntaExploreDestinationCard extends StatelessWidget {
                 child: Stack(
                   children: [
                     if (destination.imageAsset != null)
-                      Image.asset(
+                      FuntaSmartImage(
                         destination.imageAsset!,
                         width: double.infinity,
                         height: 122,

@@ -2,6 +2,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import '../models/multi_day_models.dart';
 import '../repositories/funta_api_repository.dart';
+import '../services/destination_coordinate_registry.dart';
 import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
@@ -187,57 +188,84 @@ class MultiDayOptimizeRoutesScreen extends StatefulWidget {
 
 class _MultiDayOptimizeRoutesScreenState
     extends State<MultiDayOptimizeRoutesScreen> {
+  late MultiDayTripDraft _draft;
   List<ActiveTripDayPlan> _dayPlans = const [];
   List<bool> _optimizedDays = const [];
   List<String?> _dayNotes = const [];
   List<String?> _dayAdjustments = const [];
   List<String?> _dayWarnings = const [];
   List<String?> _dayReturnTimes = const [];
+  List<List<Map<String, dynamic>>> _dayReplacements = const [];
+  final Map<int, String?> _pinnedStartByDay = {};
+  final Map<int, String?> _pinnedEndByDay = {};
   bool _allOptimizedPressed = false;
   bool _isOptimizing = false;
   bool _isLoadingPlans = false;
   int _selectedPreviewDayIndex = 0;
 
   String get _hotelShort =>
-      MultiDayFormatters.shortHotelName(widget.draft.hotel);
+      MultiDayFormatters.shortHotelName(_draft.hotel);
 
-  String get _cityShort => MultiDayFormatters.shortCityName(widget.draft.city);
+  bool get _hasCustomEnd => (_draft.endLocation ?? '').trim().isNotEmpty;
+
+  String get _endShort {
+    final raw = (_draft.endLocation ?? '').trim();
+    if (raw.isEmpty) return _hotelShort;
+    final first = raw.split(',').first.trim();
+    return first.isNotEmpty ? first : _hotelShort;
+  }
+
+  GeoCoord get _lastDayEndCoord => SmartLoopService.resolveEndpointCoords(
+        endLocation: _draft.endLocation,
+        hotel: _draft.hotel,
+        city: _cityShort,
+      );
+
+  bool _isCustomEndDay(int idx) =>
+      _hasCustomEnd && _dayPlans.isNotEmpty && idx == _dayPlans.length - 1;
+
+  String get _cityShort => MultiDayFormatters.shortCityName(_draft.city);
 
   bool get _isJakarta => SmartLoopService.isJakartaContext(city: _cityShort);
 
   _MultiTransportOptimizeConfig get _modeConfig =>
-      _kMultiModeConfigs[resolveMultiDayTransportKey(widget.draft.transport)]!;
+      _kMultiModeConfigs[resolveMultiDayTransportKey(_draft.transport)]!;
 
   @override
   void initState() {
     super.initState();
+    _draft = widget.draft;
     if (widget.dayPlans != null && widget.dayPlans!.isNotEmpty) {
       _dayPlans = List<ActiveTripDayPlan>.from(widget.dayPlans!);
-      _optimizedDays = List<bool>.filled(_dayPlans.length, false);
-      _dayNotes = List<String?>.filled(_dayPlans.length, null);
-      _dayAdjustments = List<String?>.filled(_dayPlans.length, null);
-      _dayWarnings = List<String?>.filled(_dayPlans.length, null);
-      _dayReturnTimes = List<String?>.filled(_dayPlans.length, null);
+      _resetDayMetaArrays(_dayPlans.length);
       _runOptimizeAll(fromButton: false);
     } else {
       _loadPlansFromApi();
     }
   }
 
+  void _resetDayMetaArrays(int count) {
+    _optimizedDays = List<bool>.filled(count, false);
+    _dayNotes = List<String?>.filled(count, null);
+    _dayAdjustments = List<String?>.filled(count, null);
+    _dayWarnings = List<String?>.filled(count, null);
+    _dayReturnTimes = List<String?>.filled(count, null);
+    _dayReplacements = List<List<Map<String, dynamic>>>.generate(
+      count,
+      (_) => const [],
+    );
+  }
+
   Future<void> _loadPlansFromApi() async {
     setState(() => _isLoadingPlans = true);
     try {
       final fetched = await MultiDayApiLoader.fetchDefaultDayPlans(
-        draft: widget.draft,
+        draft: _draft,
       );
       if (!mounted) return;
       setState(() {
         _dayPlans = fetched;
-        _optimizedDays = List<bool>.filled(fetched.length, false);
-        _dayNotes = List<String?>.filled(fetched.length, null);
-        _dayAdjustments = List<String?>.filled(fetched.length, null);
-        _dayWarnings = List<String?>.filled(fetched.length, null);
-        _dayReturnTimes = List<String?>.filled(fetched.length, null);
+        _resetDayMetaArrays(fetched.length);
         _isLoadingPlans = false;
       });
       if (fetched.isNotEmpty) {
@@ -255,11 +283,14 @@ class _MultiDayOptimizeRoutesScreenState
     if (dp.stops.isEmpty) return;
 
     final origin = SmartLoopService.resolveOriginCoords(
-      widget.draft.hotel,
-      widget.draft.city,
+      _draft.hotel,
+      _draft.city,
     );
+    final isLastCustom = _isCustomEndDay(idx);
+    final destCoord = isLastCustom ? _lastDayEndCoord : origin;
+    final destName = isLastCustom ? _endShort : _hotelShort;
     final travelMode = SmartLoopService.normalizeTravelMode(
-      widget.draft.transport,
+      _draft.transport,
     );
 
     try {
@@ -270,15 +301,15 @@ class _MultiDayOptimizeRoutesScreenState
           'longitude': origin.lng,
         },
         destination: {
-          'name': _hotelShort,
-          'latitude': origin.lat,
-          'longitude': origin.lng,
+          'name': destName,
+          'latitude': destCoord.lat,
+          'longitude': destCoord.lng,
         },
         waypoints: dp.stops.map((s) {
           final c = SmartLoopService.resolveStopCoords(
             s.id,
             area: s.area,
-            city: widget.draft.city,
+            city: _draft.city,
           );
           return {
             'id': s.id,
@@ -291,9 +322,12 @@ class _MultiDayOptimizeRoutesScreenState
         }).toList(),
         travelMode: travelMode,
         optimizeWaypointOrder: true,
-        departureTime: widget.draft.departureTime,
-        tripWeekday: widget.draft.checkin.add(Duration(days: idx)).weekday,
-        pace: widget.draft.pace,
+        departureTime: _draft.departureTime,
+        tripWeekday: _draft.checkin.add(Duration(days: idx)).weekday,
+        pace: _draft.pace,
+        pinnedStartId: _pinnedStartByDay[idx],
+        pinnedEndId: _pinnedEndByDay[idx],
+        city: _cityShort,
       );
       if (!mounted) return;
 
@@ -345,6 +379,10 @@ class _MultiDayOptimizeRoutesScreenState
           ? rawAdjustments.first as String
           : null;
       final apiReturn = result['return_time'] as String?;
+      final rawRepl = result['replacement_suggestions'];
+      final replacements = rawRepl is List
+          ? rawRepl.whereType<Map<String, dynamic>>().toList()
+          : const <Map<String, dynamic>>[];
 
       setState(() {
         _dayPlans[idx] = ActiveTripDayPlan(
@@ -359,6 +397,9 @@ class _MultiDayOptimizeRoutesScreenState
         _dayAdjustments[idx] = firstAdj;
         _dayWarnings[idx] = firstWarning;
         _dayReturnTimes[idx] = apiReturn;
+        if (idx < _dayReplacements.length) {
+          _dayReplacements[idx] = replacements;
+        }
       });
     } catch (_) {
       if (!mounted) return;
@@ -366,6 +407,243 @@ class _MultiDayOptimizeRoutesScreenState
         _optimizedDays[idx] = true;
       });
     }
+  }
+
+  void _applyDayStopReplacement(int dayIdx, Map<String, dynamic> suggestion) {
+    if (dayIdx < 0 || dayIdx >= _dayPlans.length) return;
+    final targetId = (suggestion['stop_id'] as String?)?.trim();
+    final suggested = suggestion['suggested'];
+    if (targetId == null || suggested is! Map<String, dynamic>) return;
+
+    final dp = _dayPlans[dayIdx];
+    final stops = List<ActiveTripStop>.from(dp.stops);
+    final stopIdx = stops.indexWhere((s) => s.id == targetId);
+    if (stopIdx < 0) return;
+
+    final newId = (suggested['id'] as String?)?.trim() ?? '';
+    final newName = (suggested['name'] as String?)?.trim() ?? '';
+    if (newId.isEmpty || newName.isEmpty) return;
+
+    final old = stops[stopIdx];
+    final catMatch = DestinationCoordinateRegistry.lookupCityItems(_cityShort)
+        .where((item) => item.id.toLowerCase() == newId.toLowerCase())
+        .toList();
+    final catItem = catMatch.isNotEmpty ? catMatch.first : null;
+
+    stops[stopIdx] = ActiveTripStop(
+      id: newId,
+      name: newName,
+      area: (suggested['area'] as String?) ?? catItem?.district ?? old.area,
+      durationMin: (suggested['duration_min'] as num?)?.toInt() ??
+          catItem?.estimatedVisitMins ??
+          old.durationMin,
+      hours: (suggested['hours'] as String?) ?? catItem?.openHours ?? old.hours,
+      imageAsset: ((suggested['image_asset'] as String?) ?? '').isNotEmpty
+          ? suggested['image_asset'] as String
+          : (catItem?.imageUrl ?? old.imageAsset),
+      mapCoord: old.mapCoord,
+    );
+
+    setState(() {
+      _dayPlans[dayIdx] = ActiveTripDayPlan(
+        day: dp.day,
+        theme: dp.theme,
+        distKm: dp.distKm,
+        transitMin: dp.transitMin,
+        stops: stops,
+      );
+      if (_pinnedStartByDay[dayIdx] == targetId) {
+        _pinnedStartByDay[dayIdx] = newId;
+      }
+      if (_pinnedEndByDay[dayIdx] == targetId) {
+        _pinnedEndByDay[dayIdx] = newId;
+      }
+    });
+    _runOptimizeDay(dayIdx);
+  }
+
+  void _openFinalDayEndpointPicker() {
+    final presets = SmartLoopService.cityEndpointPresets(_cityShort);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: FuntaColors.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Final Day Drop-off Point',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: FuntaColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'End your last day back at your hotel or directly at a station/airport.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.hotel_rounded, color: FuntaColors.primary),
+                  title: Text(
+                    'Same Hotel ($_hotelShort)',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: const Text('Circular daily loops', style: TextStyle(fontSize: 12)),
+                  trailing: !_hasCustomEnd
+                      ? const Icon(Icons.check_circle_rounded, color: FuntaColors.primary)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    setState(() {
+                      _draft = _draft.copyWith(clearEndLocation: true);
+                    });
+                    if (_dayPlans.isNotEmpty) {
+                      _runOptimizeDay(_dayPlans.length - 1);
+                    }
+                  },
+                ),
+                const Divider(height: 8),
+                for (final preset in presets)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.flag_rounded, color: Color(0xFFB45309)),
+                    title: Text(
+                      preset.label,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    subtitle: Text(
+                      'End Day ${_dayPlans.length} near departure hub',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: _draft.endLocation == preset.label
+                        ? const Icon(Icons.check_circle_rounded, color: FuntaColors.primary)
+                        : null,
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      setState(() {
+                        _draft = _draft.copyWith(endLocation: preset.label);
+                        if (_dayPlans.isNotEmpty) {
+                          _selectedPreviewDayIndex = _dayPlans.length - 1;
+                        }
+                      });
+                      if (_dayPlans.isNotEmpty) {
+                        _runOptimizeDay(_dayPlans.length - 1);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openDayPinStopSheet(int dayIdx, ActiveTripStop stop) {
+    final isStart = _pinnedStartByDay[dayIdx] == stop.id;
+    final isEnd = _pinnedEndByDay[dayIdx] == stop.id;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: FuntaColors.surfaceContainerLowest,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Day ${_dayPlans[dayIdx].day} · ${stop.name}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: FuntaColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Lock first or last/sunset stop while other stops optimize around it.',
+                  style: TextStyle(fontSize: 12, color: FuntaColors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.wb_sunny_rounded, color: FuntaColors.primary),
+                  title: const Text('Pin as First Stop', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  trailing: isStart
+                      ? const Icon(Icons.check_circle_rounded, color: FuntaColors.primary)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    setState(() {
+                      _pinnedStartByDay[dayIdx] = isStart ? null : stop.id;
+                      if (_pinnedEndByDay[dayIdx] == stop.id) {
+                        _pinnedEndByDay[dayIdx] = null;
+                      }
+                    });
+                    _runOptimizeDay(dayIdx);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.nights_stay_rounded, color: Color(0xFFB45309)),
+                  title: const Text('Pin as Last / Sunset Stop', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  trailing: isEnd
+                      ? const Icon(Icons.check_circle_rounded, color: FuntaColors.primary)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    setState(() {
+                      _pinnedEndByDay[dayIdx] = isEnd ? null : stop.id;
+                      if (_pinnedStartByDay[dayIdx] == stop.id) {
+                        _pinnedStartByDay[dayIdx] = null;
+                      }
+                    });
+                    _runOptimizeDay(dayIdx);
+                  },
+                ),
+                if (isStart || isEnd)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.auto_fix_high_rounded, color: FuntaColors.onSurfaceVariant),
+                    title: const Text('Auto Order (Unpin)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      setState(() {
+                        if (_pinnedStartByDay[dayIdx] == stop.id) {
+                          _pinnedStartByDay[dayIdx] = null;
+                        }
+                        if (_pinnedEndByDay[dayIdx] == stop.id) {
+                          _pinnedEndByDay[dayIdx] = null;
+                        }
+                      });
+                      _runOptimizeDay(dayIdx);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _runOptimizeAll({required bool fromButton}) async {
@@ -393,7 +671,7 @@ class _MultiDayOptimizeRoutesScreenState
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MultiDayItineraryResultScreen(
-          draft: widget.draft,
+          draft: _draft,
           dayPlans: _dayPlans,
         ),
       ),
@@ -692,7 +970,7 @@ class _MultiDayOptimizeRoutesScreenState
                                     ),
                                   ),
                           )
-                        : _buildOsmPreviewMap(activeDay),
+                        : _buildOsmPreviewMap(activeDay, safeIdx),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -703,7 +981,9 @@ class _MultiDayOptimizeRoutesScreenState
                     children: [
                       Expanded(
                         child: Text(
-                          'Start: $_hotelShort',
+                          _isCustomEndDay(safeIdx)
+                              ? 'Start: $_hotelShort → End: $_endShort'
+                              : 'Start: $_hotelShort',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -730,6 +1010,56 @@ class _MultiDayOptimizeRoutesScreenState
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: _openFinalDayEndpointPicker,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: FuntaColors.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _hasCustomEnd
+                            ? FuntaColors.primary.withValues(alpha: 0.45)
+                            : FuntaColors.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _hasCustomEnd ? Icons.flag_rounded : Icons.loop_rounded,
+                          size: 15,
+                          color: _hasCustomEnd ? const Color(0xFFB45309) : FuntaColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _hasCustomEnd
+                                ? 'Final day drop-off: $_endShort'
+                                : 'Final day drop-off: Same Hotel (Round-Trip)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Change',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -837,12 +1167,15 @@ class _MultiDayOptimizeRoutesScreenState
     final isPreviewSelected = _selectedPreviewDayIndex == idx;
     final visitMin =
         dp.stops.fold<int>(0, (sum, stop) => sum + stop.durationMin);
+    final isCustomEnd = _isCustomEndDay(idx);
+    final originCoord = SmartLoopService.resolveOriginCoords(
+      _draft.hotel,
+      _cityShort,
+    );
     final returnTime = _dayReturnTimes[idx] ??
         SmartLoopService.buildOpeningAwareSchedule(
-          origin: SmartLoopService.resolveOriginCoords(
-            widget.draft.hotel,
-            _cityShort,
-          ),
+          origin: originCoord,
+          endOrigin: isCustomEnd ? _lastDayEndCoord : originCoord,
           orderedStops: dp.stops
               .map(
                 (s) => (
@@ -858,10 +1191,10 @@ class _MultiDayOptimizeRoutesScreenState
                 ),
               )
               .toList(),
-          travelMode: widget.draft.transport,
+          travelMode: _draft.transport,
           departureMin:
-              MultiDayFormatters.parseTimeMinutes(widget.draft.departureTime),
-          tripWeekday: widget.draft.checkin.add(Duration(days: idx)).weekday,
+              MultiDayFormatters.parseTimeMinutes(_draft.departureTime),
+          tripWeekday: _draft.checkin.add(Duration(days: idx)).weekday,
         ).returnTime;
 
     return Container(
@@ -961,7 +1294,7 @@ class _MultiDayOptimizeRoutesScreenState
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '$_hotelShort → ${dp.stops.length} stop${dp.stops.length == 1 ? '' : 's'} → Hotel',
+                      '$_hotelShort → ${dp.stops.length} stop${dp.stops.length == 1 ? '' : 's'} → ${isCustomEnd ? _endShort : 'Hotel'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1034,7 +1367,11 @@ class _MultiDayOptimizeRoutesScreenState
                       : FuntaColors.outlineVariant.withValues(alpha: 0.16),
                 ),
               ),
-              child: _buildCompactLoopStrip(dp, isPreviewSelected),
+              child: _buildCompactLoopStrip(
+                dp,
+                isPreviewSelected,
+                endNodeLabel: isCustomEnd ? 'E' : 'H',
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1066,13 +1403,27 @@ class _MultiDayOptimizeRoutesScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _metricTile(
-                  label: 'Return',
+                  label: isCustomEnd ? 'Arrive' : 'Return',
                   value: returnTime,
                   valueColor: FuntaColors.primary,
                 ),
               ),
             ],
           ),
+          if (dp.stops.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (int sIdx = 0; sIdx < dp.stops.length; sIdx++) ...[
+                    if (sIdx > 0) const SizedBox(width: 6),
+                    _buildDayStopPinChip(idx, sIdx, dp.stops[sIdx]),
+                  ],
+                ],
+              ),
+            ),
+          ],
           if (_dayNotes[idx] != null ||
               _dayAdjustments[idx] != null ||
               _dayWarnings[idx] != null) ...[
@@ -1125,6 +1476,139 @@ class _MultiDayOptimizeRoutesScreenState
               ),
             ),
           ],
+          if (idx < _dayReplacements.length && _dayReplacements[idx].isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _buildDayAutoReplaceCard(idx, _dayReplacements[idx]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDayStopPinChip(int dayIdx, int stopIdx, ActiveTripStop stop) {
+    final isStart = _pinnedStartByDay[dayIdx] == stop.id;
+    final isEnd = _pinnedEndByDay[dayIdx] == stop.id;
+    final isPinned = isStart || isEnd;
+    final shortName = stop.name.split('(').first.trim();
+    return InkWell(
+      onTap: () => _openDayPinStopSheet(dayIdx, stop),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: isStart
+              ? FuntaColors.primaryFixed
+              : (isEnd
+                  ? const Color(0xFFFEF3C7)
+                  : FuntaColors.surfaceContainerLow),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isStart
+                ? FuntaColors.primary
+                : (isEnd
+                    ? const Color(0xFFB45309)
+                    : FuntaColors.outlineVariant.withValues(alpha: 0.25)),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${stopIdx + 1}. $shortName',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: isPinned ? FuntaColors.onSurface : FuntaColors.onSurfaceVariant,
+              ),
+            ),
+            if (isPinned) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.push_pin_rounded,
+                size: 11,
+                color: isStart ? FuntaColors.primary : const Color(0xFFB45309),
+              ),
+              const SizedBox(width: 2),
+              Text(
+                isStart ? 'Start' : 'End',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  color: isStart ? FuntaColors.primary : const Color(0xFFB45309),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDayAutoReplaceCard(
+    int dayIdx,
+    List<Map<String, dynamic>> suggestions,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_fix_high_rounded, size: 15, color: Color(0xFFB45309)),
+              SizedBox(width: 6),
+              Text(
+                'Smart Alternative Available',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF92400E),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final item in suggestions)
+            if (item['suggested'] is Map<String, dynamic>)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${item['stop_name']} → ${(item['suggested'] as Map<String, dynamic>)['name']}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF78350F),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () => _applyDayStopReplacement(dayIdx, item),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFB45309),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text(
+                        '1-Tap Swap',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         ],
       ),
     );
@@ -1168,7 +1652,11 @@ class _MultiDayOptimizeRoutesScreenState
       ),
     );
   }
-  Widget _buildCompactLoopStrip(ActiveTripDayPlan dp, bool highlighted) {
+  Widget _buildCompactLoopStrip(
+    ActiveTripDayPlan dp,
+    bool highlighted, {
+    String endNodeLabel = 'H',
+  }) {
     final nodes = <Widget>[
       _miniNode('H', FuntaColors.onSurface),
       for (int i = 0; i < dp.stops.length; i++) ...[
@@ -1176,7 +1664,10 @@ class _MultiDayOptimizeRoutesScreenState
         _miniNode('${i + 1}', FuntaColors.primary),
       ],
       _miniConnector(highlighted),
-      _miniNode('H', FuntaColors.onSurface),
+      _miniNode(
+        endNodeLabel,
+        endNodeLabel == 'H' ? FuntaColors.onSurface : const Color(0xFFB45309),
+      ),
     ];
 
     return Center(
@@ -1222,17 +1713,20 @@ class _MultiDayOptimizeRoutesScreenState
     );
   }
 
-  Widget _buildOsmPreviewMap(ActiveTripDayPlan dayPlan) {
+  Widget _buildOsmPreviewMap(ActiveTripDayPlan dayPlan, int dayIdx) {
     final hotelCoords = SmartLoopService.resolveOriginCoords(
-      widget.draft.hotel,
-      widget.draft.city,
+      _draft.hotel,
+      _draft.city,
     );
     final hotelPt = LatLng(hotelCoords.lat, hotelCoords.lng);
+    final isCustomEnd = _isCustomEndDay(dayIdx);
+    final destCoord = _lastDayEndCoord;
+    final endPt = isCustomEnd ? LatLng(destCoord.lat, destCoord.lng) : null;
     final stopPts = dayPlan.stops.map((s) {
       final c = SmartLoopService.resolveStopCoords(
         s.id,
         area: s.area,
-        city: widget.draft.city,
+        city: _draft.city,
       );
       return LatLng(c.lat, c.lng);
     }).toList();
@@ -1240,7 +1734,7 @@ class _MultiDayOptimizeRoutesScreenState
     final loopPts = <LatLng>[
       hotelPt,
       ...stopPts,
-      if (stopPts.isNotEmpty) hotelPt,
+      if (stopPts.isNotEmpty) endPt ?? hotelPt,
     ];
     final markers = <FuntaOsmStopMarker>[
       for (int i = 0; i < dayPlan.stops.length; i++)
@@ -1258,10 +1752,13 @@ class _MultiDayOptimizeRoutesScreenState
     return FuntaOsmLoopMap(
       hotelPoint: hotelPt,
       hotelLabel: _hotelShort,
+      endPoint: endPt,
+      endLabel: isCustomEnd ? _endShort : null,
       loops: [FuntaOsmRouteLoop(color: FuntaColors.primary, points: loopPts)],
       stopMarkers: markers,
       fitPadding: const EdgeInsets.all(26),
-      fitKey: 'opt_${dayPlan.day}_${dayPlan.stops.map((s) => s.id).join(',')}',
+      fitKey:
+          'opt_${dayPlan.day}_${dayPlan.stops.map((s) => s.id).join(',')}_${isCustomEnd ? _endShort : ''}',
     );
   }
 }

@@ -27,6 +27,7 @@ import 'my_trips_section.dart';
 import 'notifications_screen.dart';
 import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
+import '../widgets/funta_smart_image.dart';
 
 class _CityTip {
   final String tip;
@@ -136,7 +137,8 @@ class _HomeScreenState extends State<HomeScreen> {
         FuntaApiRepository.instance.fetchTips(),
       ]);
       if (!mounted) return;
-      final festivalItems = results[0].map(FuntaFestivalItem.fromJson).toList();
+      final festivalItems =
+          results[0].map(FuntaFestivalItem.fromJson).toList();
       final tipMap = <String, _CityTip>{};
       for (final raw in results[1]) {
         final city = (raw['city'] as String? ?? '').trim();
@@ -424,9 +426,10 @@ class _HomeScreenState extends State<HomeScreen> {
           (preset?['transport'] as String?)?.trim().isNotEmpty == true
               ? (preset!['transport'] as String).trim()
               : 'Public Transit';
-      final stopIds =
-          (preset?['stop_ids'] as List?)?.whereType<String>().toList() ??
-              const <String>[];
+      final stopIds = (preset?['stop_ids'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[];
 
       final preferredPace = switch (widget.preferences?.dailyPace) {
         TravelDailyPace.relaxed => 'Relaxed',
@@ -578,7 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
+        FuntaSmartImage(
           'assets/images/jakarta_waterfront_loop.jpg',
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const DecoratedBox(
@@ -1552,7 +1555,8 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, index) {
               final city = funtaFestivalCityFilters[index];
               final active = _selectedFestivalCity == city;
-              final label = city == 'All' ? 'All (${_festivals.length})' : city;
+              final label =
+                  city == 'All' ? 'All (${_festivals.length})' : city;
               return Material(
                 color: active
                     ? FuntaColors.primaryContainer
@@ -1619,7 +1623,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
+            FuntaSmartImage(
               festival.imageAsset,
               fit: BoxFit.cover,
             ),
@@ -1746,7 +1750,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
+                child: FuntaSmartImage(
                   festival.imageAsset,
                   width: 56,
                   height: 56,
@@ -2123,7 +2127,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return fallback;
     }
 
-    return Image.asset(
+    return FuntaSmartImage(
       dest.imageAsset!,
       width: double.infinity,
       height: height,

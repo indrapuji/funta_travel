@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
+import 'login_screen.dart';
+import 'main_shell_screen.dart';
 import 'onboarding_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
@@ -39,12 +42,35 @@ class _SplashScreenState extends State<SplashScreen>
     _navTimer = Timer(const Duration(milliseconds: 1900), _goToOnboarding);
   }
 
+  Widget _resolveNextScreen() {
+    final session = FuntaSessionService.instance;
+    if (session.hasAuthenticatedSession) {
+      return MainShellScreen(
+        userName: session.displayName,
+        userEmail: session.userEmail,
+        isGuest: false,
+        authToken: session.authToken,
+      );
+    }
+    if (session.isGuest) {
+      return MainShellScreen(
+        userName: session.displayName,
+        isGuest: true,
+      );
+    }
+    if (session.hasSeenOnboarding) {
+      return const LoginScreen();
+    }
+    return const OnboardingScreen();
+  }
+
   void _goToOnboarding() {
     if (!mounted) return;
+    final nextScreen = _resolveNextScreen();
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 300),
-        pageBuilder: (_, __, ___) => const OnboardingScreen(),
+        pageBuilder: (_, __, ___) => nextScreen,
         transitionsBuilder: (_, animation, __, child) =>
             FadeTransition(opacity: animation, child: child),
       ),

@@ -9,6 +9,7 @@ import '../utils/google_maps_route_launcher.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'active_single_day_trip_screen.dart';
 import 'live_route_navigation_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_live_navigation_screen.dart';
 
 class PickedForYouScreen extends StatefulWidget {
@@ -98,7 +99,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     if (widget.departureTime != oldWidget.departureTime) {
       _departureTimeStr = widget.departureTime;
     }
-    final idsChanged = (widget.initialStopIds ?? const []).join(',') !=
+    final idsChanged =
+        (widget.initialStopIds ?? const []).join(',') !=
         (oldWidget.initialStopIds ?? const []).join(',');
     final cityConfigChanged = widget.destination != oldWidget.destination ||
         widget.hotel != oldWidget.hotel ||
@@ -464,7 +466,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(24),
                           ),
-                          child: Image.asset(
+                          child: FuntaSmartImage(
                             displayImg,
                             height: 176,
                             width: double.infinity,
@@ -905,8 +907,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
             (i) => plans[i % plans.length].stops.length,
           ).fold<int>(0, (a, b) => a + b)
         : _activeDayPlan.stops.length;
-    final activeSchedule =
-        _computeScheduleForDay(_activeDayIdx, _activeDayPlan);
+    final activeSchedule = _computeScheduleForDay(_activeDayIdx, _activeDayPlan);
     final activeMetrics =
         _computeDisplayMetrics(_activeDayIdx, _activeDayPlan, activeSchedule);
     final totalDistKm = widget.isMulti
@@ -1204,207 +1205,190 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                             ),
                           )
                         : SingleChildScrollView(
-                            padding: EdgeInsets.fromLTRB(
-                                20, 16, 20, 130 + bottomInset),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Hero Card
-                                _buildHeroCard(dayPlan, schedule),
-                                const SizedBox(height: 16),
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 130 + bottomInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Hero Card
+                      _buildHeroCard(dayPlan, schedule),
+                      const SizedBox(height: 16),
 
-                                // Estimated Trip Cost Summary Card
-                                _buildCostSummaryCard(
-                                  dayCost: dayCost,
-                                  grandTotal: grandTotal,
-                                  modeMeta: modeMeta,
-                                ),
-                                if (schedule.warnings.isNotEmpty ||
-                                    schedule.wasDepartureAdjusted) ...[
-                                  const SizedBox(height: 12),
-                                  _buildOpeningSyncBanner(schedule),
-                                ],
-                                const SizedBox(height: 20),
+                      // Estimated Trip Cost Summary Card
+                      _buildCostSummaryCard(
+                        dayCost: dayCost,
+                        grandTotal: grandTotal,
+                        modeMeta: modeMeta,
+                      ),
+                      if (schedule.warnings.isNotEmpty ||
+                          schedule.wasDepartureAdjusted) ...[
+                        const SizedBox(height: 12),
+                        _buildOpeningSyncBanner(schedule),
+                      ],
+                      const SizedBox(height: 20),
 
-                                // Multi-Day Tabs & Theme Strip
-                                if (widget.isMulti && _visibleDayCount > 0) ...[
-                                  _buildDayTabsSection(dayPlan),
-                                  const SizedBox(height: 20),
-                                ],
+                      // Multi-Day Tabs & Theme Strip
+                      if (widget.isMulti && _visibleDayCount > 0) ...[
+                        _buildDayTabsSection(dayPlan),
+                        const SizedBox(height: 20),
+                      ],
 
-                                // Section Header
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      widget.isMulti
-                                          ? 'Step-by-Step Route'
-                                          : 'Recommended Stops',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: FuntaColors.onSurface,
-                                      ),
-                                    ),
-                                    if (widget.isMulti)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: FuntaColors.surfaceContainer,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 6,
-                                              height: 6,
-                                              decoration: const BoxDecoration(
-                                                color: FuntaColors.primary,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 5),
-                                            const Text(
-                                              'Circular Flow',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: FuntaColors.primary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    else
-                                      const Text(
-                                        'Tap Swap to customize',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: FuntaColors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-
-                                // Start Anchor
-                                _buildStartAnchor(schedule),
-
-                                // Stops + Transit Connectors + Lunch Break
-                                for (int i = 0;
-                                    i < dayPlan.stops.length;
-                                    i++) ...[
-                                  const SizedBox(height: 10),
-                                  Builder(
-                                    builder: (_) {
-                                      final stop = dayPlan.stops[i];
-                                      final meta = _resolvedStopMeta(
-                                          _activeDayIdx, stop);
-                                      final prevMeta = i > 0
-                                          ? _resolvedStopMeta(
-                                              _activeDayIdx,
-                                              dayPlan.stops[i - 1],
-                                            )
-                                          : null;
-                                      final legMin = i < schedule.stops.length
-                                          ? schedule.stops[i].legMin
-                                          : PickedForYouService
-                                              .legMinutesForPickedMode(
-                                              modeKey: modeKey,
-                                              detailKey: meta.detailKey,
-                                              baseMinutes: PickedForYouService
-                                                  .extractBaseLegMinutes(
-                                                      stop.transit),
-                                            );
-                                      return _buildTransitConnector(
-                                        labelText: i == 0
-                                            ? 'Stay → Stop 1'
-                                            : 'Stop $i → Stop ${i + 1}',
-                                        timeText: '$legMin min',
-                                        guide: _getTransitGuide(
-                                          meta.detailKey,
-                                          fromId:
-                                              prevMeta?.serviceId ?? 'hotel',
-                                          toId: meta.serviceId,
-                                          fromName:
-                                              prevMeta?.name ?? widget.hotel,
-                                          toName: meta.name,
-                                        ),
-                                        drivingGuide:
-                                            _getDrivingGuide(meta.detailKey),
-                                        modeMeta: modeMeta,
-                                        showPublic: showPublic,
-                                      );
-                                    },
-                                  ),
-                                  if (i < schedule.stops.length &&
-                                      schedule.stops[i].adjustmentNote !=
-                                          null) ...[
-                                    const SizedBox(height: 8),
-                                    _buildScheduleBufferNote(
-                                      schedule.stops[i].adjustmentNote!,
-                                      isWarning:
-                                          schedule.stops[i].arrivedClosed ||
-                                              schedule.stops[i].closedOnDate,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 10),
-                                  _buildStopCard(
-                                    i,
-                                    dayPlan.stops[i],
-                                    i < schedule.stops.length
-                                        ? schedule.stops[i]
-                                        : null,
-                                  ),
-                                  if (schedule.lunchAfterStopIndex == i &&
-                                      schedule.lunchStartMin != null) ...[
-                                    const SizedBox(height: 10),
-                                    _buildLunchBreakTimelineCard(schedule),
-                                  ],
-                                ],
-
-                                // Return Connector
-                                const SizedBox(height: 10),
-                                Builder(
-                                  builder: (_) {
-                                    final lastMeta = dayPlan.stops.isNotEmpty
-                                        ? _resolvedStopMeta(
-                                            _activeDayIdx,
-                                            dayPlan.stops.last,
-                                          )
-                                        : null;
-                                    return _buildTransitConnector(
-                                      labelText:
-                                          'Stop ${dayPlan.stops.length} → Return',
-                                      timeText: '${schedule.returnLegMin} min',
-                                      guide: _getTransitGuide(
-                                        'return',
-                                        fromId: lastMeta?.serviceId ?? 'hotel',
-                                        toId: 'hotel',
-                                        fromName:
-                                            lastMeta?.name ?? widget.hotel,
-                                        toName: widget.hotel,
-                                      ),
-                                      drivingGuide: _getDrivingGuide('return'),
-                                      modeMeta: modeMeta,
-                                      showPublic: showPublic,
-                                    );
-                                  },
-                                ),
-                                const SizedBox(height: 10),
-
-                                // Return Anchor
-                                _buildReturnAnchor(schedule),
-                              ],
+                      // Section Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            widget.isMulti
+                                ? 'Step-by-Step Route'
+                                : 'Recommended Stops',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onSurface,
                             ),
                           ),
+                          if (widget.isMulti)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: FuntaColors.surfaceContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: FuntaColors.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  const Text(
+                                    'Circular Flow',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: FuntaColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            const Text(
+                              'Tap Swap to customize',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: FuntaColors.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Start Anchor
+                      _buildStartAnchor(schedule),
+
+                      // Stops + Transit Connectors + Lunch Break
+                      for (int i = 0; i < dayPlan.stops.length; i++) ...[
+                        const SizedBox(height: 10),
+                        Builder(
+                          builder: (_) {
+                            final stop = dayPlan.stops[i];
+                            final meta = _resolvedStopMeta(_activeDayIdx, stop);
+                            final prevMeta = i > 0
+                                ? _resolvedStopMeta(
+                                    _activeDayIdx,
+                                    dayPlan.stops[i - 1],
+                                  )
+                                : null;
+                            final legMin = i < schedule.stops.length
+                                ? schedule.stops[i].legMin
+                                : PickedForYouService.legMinutesForPickedMode(
+                                    modeKey: modeKey,
+                                    detailKey: meta.detailKey,
+                                    baseMinutes:
+                                        PickedForYouService.extractBaseLegMinutes(stop.transit),
+                                  );
+                            return _buildTransitConnector(
+                              labelText: i == 0
+                                  ? 'Stay → Stop 1'
+                                  : 'Stop $i → Stop ${i + 1}',
+                              timeText: '$legMin min',
+                              guide: _getTransitGuide(
+                                meta.detailKey,
+                                fromId: prevMeta?.serviceId ?? 'hotel',
+                                toId: meta.serviceId,
+                                fromName: prevMeta?.name ?? widget.hotel,
+                                toName: meta.name,
+                              ),
+                              drivingGuide: _getDrivingGuide(meta.detailKey),
+                              modeMeta: modeMeta,
+                              showPublic: showPublic,
+                            );
+                          },
+                        ),
+                        if (i < schedule.stops.length &&
+                            schedule.stops[i].adjustmentNote != null) ...[
+                          const SizedBox(height: 8),
+                          _buildScheduleBufferNote(
+                            schedule.stops[i].adjustmentNote!,
+                            isWarning: schedule.stops[i].arrivedClosed ||
+                                schedule.stops[i].closedOnDate,
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        _buildStopCard(
+                          i,
+                          dayPlan.stops[i],
+                          i < schedule.stops.length ? schedule.stops[i] : null,
+                        ),
+                        if (schedule.lunchAfterStopIndex == i &&
+                            schedule.lunchStartMin != null) ...[
+                          const SizedBox(height: 10),
+                          _buildLunchBreakTimelineCard(schedule),
+                        ],
+                      ],
+
+                      // Return Connector
+                      const SizedBox(height: 10),
+                      Builder(
+                        builder: (_) {
+                          final lastMeta = dayPlan.stops.isNotEmpty
+                              ? _resolvedStopMeta(
+                                  _activeDayIdx,
+                                  dayPlan.stops.last,
+                                )
+                              : null;
+                          return _buildTransitConnector(
+                            labelText: 'Stop ${dayPlan.stops.length} → Return',
+                            timeText: '${schedule.returnLegMin} min',
+                            guide: _getTransitGuide(
+                              'return',
+                              fromId: lastMeta?.serviceId ?? 'hotel',
+                              toId: 'hotel',
+                              fromName: lastMeta?.name ?? widget.hotel,
+                              toName: widget.hotel,
+                            ),
+                            drivingGuide: _getDrivingGuide('return'),
+                            modeMeta: modeMeta,
+                            showPublic: showPublic,
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Return Anchor
+                      _buildReturnAnchor(schedule),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -2025,9 +2009,9 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       final tabSchedule = i < plans.length
                           ? _computeScheduleForDay(i, plans[i])
                           : null;
-                      final hasClosed =
-                          tabSchedule?.stops.any((s) => s.closedOnDate) ??
-                              false;
+                      final hasClosed = tabSchedule?.stops
+                              .any((s) => s.closedOnDate) ??
+                          false;
                       final hasAlert =
                           (tabSchedule?.warnings.isNotEmpty ?? false) ||
                               hasClosed;
@@ -2198,8 +2182,9 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     final bg = isWarning
         ? const Color(0xFFFEF3C7)
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
-    final fg =
-        isWarning ? const Color(0xFF92400E) : FuntaColors.onPrimaryFixedVariant;
+    final fg = isWarning
+        ? const Color(0xFF92400E)
+        : FuntaColors.onPrimaryFixedVariant;
     return Padding(
       padding: const EdgeInsets.only(left: 40),
       child: Container(
@@ -3121,7 +3106,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: Image.asset(
+                          child: FuntaSmartImage(
                             displayImg,
                             width: 80,
                             height: 80,

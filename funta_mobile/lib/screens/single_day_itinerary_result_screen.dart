@@ -11,6 +11,7 @@ import 'active_single_day_trip_screen.dart';
 import 'edit_single_day_trip_screen.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_route_map_screen.dart';
 
 const Color _kOnPrimaryFixed = Color(0xFF0E006A);
@@ -112,8 +113,7 @@ class _SingleDayItineraryResultScreenState
     });
   }
 
-  SmartDaySchedule _computeSchedule() =>
-      SingleDayItineraryService.computeSchedule(
+  SmartDaySchedule _computeSchedule() => SingleDayItineraryService.computeSchedule(
         draft: _draft,
         stops: _stops,
         city: _inferredCity,
@@ -150,8 +150,7 @@ class _SingleDayItineraryResultScreenState
   int get _departStartMin =>
       _draft.departureTime.hour * 60 + _draft.departureTime.minute;
 
-  String get _departStr =>
-      SingleDayItineraryService.fmtTimeMin(_departStartMin);
+  String get _departStr => SingleDayItineraryService.fmtTimeMin(_departStartMin);
 
   SingleDayTransitGuide _transitGuideForLeg({
     required String fromId,
@@ -405,7 +404,7 @@ class _SingleDayItineraryResultScreenState
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            Image.asset(
+                            FuntaSmartImage(
                               stop.img,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => _imageFallback(),
@@ -549,8 +548,7 @@ class _SingleDayItineraryResultScreenState
                                 Expanded(
                                   child: _modalMetricTile(
                                     'DURATION',
-                                    SingleDayItineraryService.fmtDurationMin(
-                                        stop.durationMin),
+                                    SingleDayItineraryService.fmtDurationMin(stop.durationMin),
                                   ),
                                 ),
                               ],
@@ -1103,7 +1101,9 @@ class _SingleDayItineraryResultScreenState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Start & end at ${_draft.hotel}',
+                  (_draft.endLocation ?? '').trim().isNotEmpty
+                      ? '${_draft.hotel} → ${_draft.endLocation!.trim()}'
+                      : 'Start & end at ${_draft.hotel}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1248,8 +1248,7 @@ class _SingleDayItineraryResultScreenState
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    SingleDayItineraryService.formatIdrAmount(
-                        cost.tickets + cost.transit),
+                    SingleDayItineraryService.formatIdrAmount(cost.tickets + cost.transit),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -1276,8 +1275,7 @@ class _SingleDayItineraryResultScreenState
                 child: _costMiniTile(
                   icon: Icons.confirmation_number_rounded,
                   label: 'Tickets',
-                  amount:
-                      SingleDayItineraryService.formatIdrAmount(cost.tickets),
+                  amount: SingleDayItineraryService.formatIdrAmount(cost.tickets),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1285,8 +1283,7 @@ class _SingleDayItineraryResultScreenState
                 child: _costMiniTile(
                   icon: _modeMeta.costTileIcon,
                   label: _modeMeta.costTileLabel,
-                  amount:
-                      SingleDayItineraryService.formatIdrAmount(cost.transit),
+                  amount: SingleDayItineraryService.formatIdrAmount(cost.transit),
                 ),
               ),
             ],
@@ -1375,7 +1372,9 @@ class _SingleDayItineraryResultScreenState
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                'Return $returnTimeStr',
+                (_draft.endLocation ?? '').trim().isNotEmpty
+                    ? 'Arrive $returnTimeStr'
+                    : 'Return $returnTimeStr',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1455,13 +1454,17 @@ class _SingleDayItineraryResultScreenState
         // Return Connector & Anchor
         const SizedBox(height: 10),
         _buildTransitConnector(
-          labelText: 'Stop ${_stops.length} → Return',
+          labelText: (_draft.endLocation ?? '').trim().isNotEmpty
+              ? 'Stop ${_stops.length} → Finish'
+              : 'Stop ${_stops.length} → Return',
           timeText: '$returnLegMin min',
           guide: _transitGuideForLeg(
             fromId: _stops.isNotEmpty ? _stops.last.id : 'hotel',
             toId: 'return',
             fromName: _stops.isNotEmpty ? _stops.last.name : _draft.hotel,
-            toName: _draft.hotel,
+            toName: (_draft.endLocation ?? '').trim().isNotEmpty
+                ? _draft.endLocation!.trim()
+                : _draft.hotel,
           ),
           modeGuide: _nonTransitGuideForStop('return'),
         ),
@@ -1469,16 +1472,20 @@ class _SingleDayItineraryResultScreenState
         _buildAnchorCard(
           isStart: false,
           badgeText: 'FINISH · $returnTimeStr',
-          title: 'Back at ${_draft.hotel}',
+          title: (_draft.endLocation ?? '').trim().isNotEmpty
+              ? 'Arrive at ${_draft.endLocation!.trim()}'
+              : 'Back at ${_draft.hotel}',
           trailingWidget: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
               color: FuntaColors.surfaceContainer,
               borderRadius: BorderRadius.circular(999),
             ),
-            child: const Text(
-              'Circular',
-              style: TextStyle(
+            child: Text(
+              (_draft.endLocation ?? '').trim().isNotEmpty
+                  ? 'Point-to-Point'
+                  : 'Circular',
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: FuntaColors.primary,
@@ -2065,8 +2072,9 @@ class _SingleDayItineraryResultScreenState
     final bg = isWarning
         ? const Color(0xFFFEF3C7)
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
-    final fg =
-        isWarning ? const Color(0xFF92400E) : FuntaColors.onPrimaryFixedVariant;
+    final fg = isWarning
+        ? const Color(0xFF92400E)
+        : FuntaColors.onPrimaryFixedVariant;
     return Padding(
       padding: const EdgeInsets.only(left: 40),
       child: Container(
@@ -2079,9 +2087,7 @@ class _SingleDayItineraryResultScreenState
         child: Row(
           children: [
             Icon(
-              isWarning
-                  ? Icons.schedule_rounded
-                  : Icons.access_time_filled_rounded,
+              isWarning ? Icons.schedule_rounded : Icons.access_time_filled_rounded,
               size: 14,
               color: fg,
             ),
@@ -2218,8 +2224,7 @@ class _SingleDayItineraryResultScreenState
                                 ),
                                 const SizedBox(width: 6),
                                 _miniBadge(
-                                  SingleDayItineraryService.fmtDurationMin(
-                                      displayDur),
+                                  SingleDayItineraryService.fmtDurationMin(displayDur),
                                   FuntaColors.surfaceContainer,
                                   FuntaColors.onSurfaceVariant,
                                 ),
@@ -2271,7 +2276,7 @@ class _SingleDayItineraryResultScreenState
                             child: SizedBox(
                               width: 80,
                               height: 80,
-                              child: Image.asset(
+                              child: FuntaSmartImage(
                                 stop.img,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => _imageFallback(),

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../network/mock_rest_server.dart';
 import '../repositories/auth_trip_repository.dart';
+import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
+import 'forgot_password_screen.dart';
 import 'main_shell_screen.dart';
 import 'register_screen.dart';
 
@@ -77,12 +79,24 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  void _enterHome(
+  Future<void> _enterHome(
     String name, {
     String? email,
+    String? userId,
     required bool isGuest,
     String? authToken,
-  }) {
+  }) async {
+    if (isGuest) {
+      await FuntaSessionService.instance.saveGuestSession(userName: name);
+    } else if (authToken != null && authToken.trim().isNotEmpty) {
+      await FuntaSessionService.instance.saveAuthenticatedSession(
+        token: authToken,
+        userName: name,
+        userEmail: email,
+        userId: userId,
+      );
+    }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => MainShellScreen(
@@ -112,9 +126,10 @@ class _LoginScreenState extends State<LoginScreen>
         password: _passwordCtrl.text,
       );
       if (!mounted) return;
-      _enterHome(
+      await _enterHome(
         session.name,
         email: session.email,
+        userId: session.user.id,
         isGuest: false,
         authToken: session.token,
       );
@@ -261,23 +276,26 @@ class _LoginScreenState extends State<LoginScreen>
                             Expanded(
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () => Navigator.of(context).maybePop(),
-                                  child: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0x4D000000),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.chevron_left,
-                                      size: 20,
-                                      color: FuntaColors.onPrimary,
-                                    ),
-                                  ),
-                                ),
+                                child: Navigator.of(context).canPop()
+                                    ? InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () =>
+                                            Navigator.of(context).maybePop(),
+                                        child: Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0x4D000000),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.chevron_left,
+                                            size: 20,
+                                            color: FuntaColors.onPrimary,
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox(height: 36),
                               ),
                             ),
                             const Expanded(
@@ -515,12 +533,39 @@ class _LoginScreenState extends State<LoginScreen>
                                   child: TextButton(
                                     onPressed: _isLoading
                                         ? null
-                                        : () {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
+                                        : () async {
+                                            final scaffoldMessenger =
+                                                ScaffoldMessenger.of(context);
+                                            final resetEmail =
+                                                await Navigator.of(context)
+                                                    .push<String>(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    ForgotPasswordScreen(
+                                                  initialEmail:
+                                                      _emailCtrl.text.trim(),
+                                                  repository: _repository,
+                                                ),
+                                              ),
+                                            );
+                                            if (!mounted) {
+                                              return;
+                                            }
+                                            if (resetEmail == null ||
+                                                resetEmail.isEmpty) {
+                                              return;
+                                            }
+                                            setState(() {
+                                              _emailCtrl.text = resetEmail;
+                                              _passwordCtrl.clear();
+                                              _errorMessage = null;
+                                            });
+                                            scaffoldMessenger.showSnackBar(
                                               const SnackBar(
+                                                behavior:
+                                                    SnackBarBehavior.floating,
                                                 content: Text(
-                                                  'Enter your email above to receive password reset instructions.',
+                                                  'Password updated. Please log in with your new password.',
                                                 ),
                                               ),
                                             );

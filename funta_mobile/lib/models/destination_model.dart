@@ -192,6 +192,13 @@ class DestinationPaginationMeta {
       totalPages: (json['total_pages'] as num?)?.toInt() ?? 1,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'total': total,
+        'page': page,
+        'limit': limit,
+        'total_pages': totalPages,
+      };
 }
 
 class PaginatedDestinationsResponse {

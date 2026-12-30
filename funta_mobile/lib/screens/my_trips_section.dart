@@ -8,6 +8,7 @@ import '../widgets/funta_buttons.dart';
 import '../widgets/funta_skeleton.dart';
 import 'add_trip_screen.dart';
 import 'single_day_trip_completed_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'trip_completed_screen.dart';
 
 class _CompletedCardItem {
@@ -784,7 +785,7 @@ class _CompletedTripCarouselCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(
+              FuntaSmartImage(
                 item.imageAsset,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const DecoratedBox(
@@ -1287,7 +1288,7 @@ class _ApiTripCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset(
+                    FuntaSmartImage(
                       _coverAssetForCity(trip.city),
                       fit: BoxFit.cover,
                     ),

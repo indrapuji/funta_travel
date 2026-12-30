@@ -81,7 +81,7 @@ class _MultiDayOrganizeDaysScreenState
   void initState() {
     super.initState();
     _statusMessage =
-        'Clustered by $_cityShort district & opening hours. Drag stops or tap arrows to adjust days.';
+        'Balanced by $_cityShort district, ${widget.draft.pace} pace & opening hours. Drag stops or tap arrows to adjust.';
     if (widget.catalog != null && widget.catalog!.isNotEmpty) {
       _catalog = List<ActiveTripStop>.from(widget.catalog!);
       _selectedIds =
@@ -134,6 +134,13 @@ class _MultiDayOrganizeDaysScreenState
       widget.draft.hotel,
       widget.draft.city,
     );
+    final lastDayEndOrigin = (widget.draft.endLocation ?? '').trim().isNotEmpty
+        ? SmartLoopService.resolveEndpointCoords(
+            endLocation: widget.draft.endLocation,
+            hotel: widget.draft.hotel,
+            city: widget.draft.city,
+          )
+        : null;
     final departureMin =
         SmartLoopService.parseTimeMinutes(widget.draft.departureTime) ??
             (9 * 60);
@@ -141,6 +148,8 @@ class _MultiDayOrganizeDaysScreenState
       stops: chosen,
       dayCount: _dayCount,
       origin: origin,
+      lastDayEndOrigin: lastDayEndOrigin,
+      pace: widget.draft.pace,
       travelMode: widget.draft.transport,
       idOf: (s) => s.id,
       nameOf: (s) => s.name,
@@ -185,7 +194,7 @@ class _MultiDayOrganizeDaysScreenState
     setState(() {
       _dayPlans = _buildAutoDistributedPlans();
       _statusMessage =
-          'Clustered by GPS proximity & opening hours across ${_dayPlans.length} balanced day${_dayPlans.length == 1 ? '' : 's'}.';
+          'Load-balanced by GPS proximity, ${widget.draft.pace} pace & opening hours across ${_dayPlans.length} day${_dayPlans.length == 1 ? '' : 's'}.';
     });
   }
 

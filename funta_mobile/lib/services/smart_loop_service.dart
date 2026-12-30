@@ -145,10 +145,7 @@ class SmartLoopService {
     'dest_jkt_08': (weekday: DateTime.monday, label: 'Mondays (rest day)'),
     'dest_sby_01': (weekday: DateTime.monday, label: 'Mondays'),
     'dest_dps_04': (weekday: DateTime.monday, label: 'Mondays'),
-    'dest_ygj_03': (
-      weekday: DateTime.monday,
-      label: 'Mondays (heritage cleaning)'
-    ),
+    'dest_ygj_03': (weekday: DateTime.monday, label: 'Mondays (heritage cleaning)'),
   };
 
   /// Extended or adjusted weekend (Saturday & Sunday) opening hours.
@@ -230,6 +227,39 @@ class SmartLoopService {
     'sanur beachfront': (lat: -8.6939, lng: 115.2623),
     'renon': (lat: -8.6716, lng: 115.2335),
     'seminyak': (lat: -8.6815, lng: 115.1740),
+  };
+
+  /// Common non-hotel drop-off hubs (stations, airports, harbours) per city.
+  static const Map<String, List<({String label, GeoCoord coord})>>
+      _cityEndpointPresets = {
+    'jakarta': [
+      (label: 'Gambir Station', coord: (lat: -6.1767, lng: 106.8306)),
+      (label: 'Halim Whoosh HSR', coord: (lat: -6.2456, lng: 106.8891)),
+      (
+        label: 'Soekarno-Hatta Airport (CGK)',
+        coord: (lat: -6.1256, lng: 106.6559),
+      ),
+    ],
+    'yogyakarta': [
+      (label: 'Tugu Yogyakarta Station', coord: (lat: -7.7892, lng: 110.3635)),
+      (label: 'Adisutjipto / Lempuyangan', coord: (lat: -7.7903, lng: 110.3755)),
+      (label: 'YIA Airport (Kulon Progo)', coord: (lat: -7.9007, lng: 110.0544)),
+    ],
+    'bandung': [
+      (label: 'Bandung Station', coord: (lat: -6.9142, lng: 107.6025)),
+      (label: 'Padalarang Whoosh HSR', coord: (lat: -6.8434, lng: 107.4976)),
+      (label: 'Pasteur Toll Gate', coord: (lat: -6.8936, lng: 107.5858)),
+    ],
+    'surabaya': [
+      (label: 'Surabaya Gubeng Station', coord: (lat: -7.2654, lng: 112.7521)),
+      (label: 'Pasar Turi Station', coord: (lat: -7.2484, lng: 112.7314)),
+      (label: 'Juanda Airport (SUB)', coord: (lat: -7.3798, lng: 112.7869)),
+    ],
+    'denpasar': [
+      (label: 'Ngurah Rai Airport (DPS)', coord: (lat: -8.7467, lng: 115.1668)),
+      (label: 'Sanur Harbour', coord: (lat: -8.6738, lng: 115.2633)),
+      (label: 'Ubung / Mengwi Hub', coord: (lat: -8.6345, lng: 115.1973)),
+    ],
   };
 
   /// Geographic bounding boxes per city for proportional GPS-to-canvas projection.
@@ -952,6 +982,56 @@ class SmartLoopService {
     return _cityCoords[cityKey] ?? _cityCoords['jakarta']!;
   }
 
+  /// Returns preset non-hotel endpoint drop-off options for [city].
+  static List<({String label, GeoCoord coord})> cityEndpointPresets(String city) {
+    final cityKey = city.split(',').first.trim().toLowerCase();
+    if (cityKey.contains('yogyakarta') || cityKey.contains('jogja')) {
+      return _cityEndpointPresets['yogyakarta']!;
+    }
+    if (cityKey.contains('bandung')) {
+      return _cityEndpointPresets['bandung']!;
+    }
+    if (cityKey.contains('surabaya')) {
+      return _cityEndpointPresets['surabaya']!;
+    }
+    if (cityKey.contains('denpasar') || cityKey.contains('bali')) {
+      return _cityEndpointPresets['denpasar']!;
+    }
+    return _cityEndpointPresets['jakarta']!;
+  }
+
+  /// Resolves endpoint coordinates when [endLocation] differs from the hotel.
+  /// Returns [fallbackOrigin] (or `resolveOriginCoords(hotel, city)`) when null/empty.
+  static GeoCoord resolveEndpointCoords({
+    required String? endLocation,
+    required String hotel,
+    required String city,
+  }) {
+    final raw = (endLocation ?? '').trim();
+    if (raw.isEmpty) {
+      return resolveOriginCoords(hotel, city);
+    }
+    final lower = raw.toLowerCase();
+    for (final preset in cityEndpointPresets(city)) {
+      if (lower == preset.label.toLowerCase() ||
+          lower.contains(preset.label.toLowerCase()) ||
+          preset.label.toLowerCase().contains(lower)) {
+        return preset.coord;
+      }
+    }
+    for (final entry in _hotelCoords.entries) {
+      if (lower.contains(entry.key)) {
+        return entry.value;
+      }
+    }
+    for (final item in DestinationCoordinateRegistry.lookupCityItems(city)) {
+      if (item.name.toLowerCase().contains(lower)) {
+        return (lat: item.lat, lng: item.lng);
+      }
+    }
+    return resolveOriginCoords(hotel, city);
+  }
+
   /// Resolves coordinates for a destination stop by ID, with area fallback.
   static GeoCoord resolveStopCoords(
     String id, {
@@ -1150,8 +1230,7 @@ class SmartLoopService {
     final direct = _closedWeekdays[key];
     if (direct != null) return direct;
     final lowerName = (name ?? '').trim().toLowerCase();
-    if (lowerName.contains('monas') ||
-        lowerName.contains('national monument')) {
+    if (lowerName.contains('monas') || lowerName.contains('national monument')) {
       return (weekday: DateTime.monday, label: 'Mondays (maintenance)');
     }
     if (lowerName.contains('ragunan')) {
@@ -1285,10 +1364,7 @@ class SmartLoopService {
       if (arriveMin < 15 * 60) return 9;
       return 0;
     }
-    if (cat == 'nature' ||
-        id.contains('monas') ||
-        id.contains('tmii') ||
-        id.contains('taman-mini')) {
+    if (cat == 'nature' || id.contains('monas') || id.contains('tmii') || id.contains('taman-mini')) {
       if (arriveMin >= 15 * 60) return 10;
       if (arriveMin >= 11 * 60 + 30) return 16;
       return 0;
@@ -1330,6 +1406,15 @@ class SmartLoopService {
       return 'Recommended lunch break 12:00–13:00$near';
     }
     return null;
+  }
+
+  static int paceMaxMinutes(String? pace) {
+    final lower = (pace ?? 'balanced').trim().toLowerCase();
+    return switch (lower) {
+      final p when p.contains('relax') => 6 * 60,
+      final p when p.contains('pack') || p.contains('fast') => 10 * 60,
+      _ => 8 * 60,
+    };
   }
 
   /// Compares total active day duration against the chosen trip pace limit.
@@ -1380,6 +1465,7 @@ class SmartLoopService {
     double totalDistKm,
   }) _evaluateLoopOrder({
     required GeoCoord origin,
+    GeoCoord? endOrigin,
     required List<GeoCoord> coords,
     required List<int> order,
     List<String>? hoursList,
@@ -1390,7 +1476,10 @@ class SmartLoopService {
     int? tripWeekday,
     required String travelMode,
     required int departureMin,
+    bool includeLunchBreak = true,
+    int lunchBreakDurationMin = 45,
   }) {
+    final targetEnd = endOrigin ?? origin;
     var curr = origin;
     var clockMin = departureMin;
     var closedCount = 0;
@@ -1400,8 +1489,10 @@ class SmartLoopService {
     var preOpenCount = 0;
     var affinityPenalty = 0;
     var totalDistKm = 0.0;
+    var lunchInserted = false;
 
-    for (final idx in order) {
+    for (int pos = 0; pos < order.length; pos++) {
+      final idx = order[pos];
       final pt = coords[idx];
       final directKm = FuntaLocationService.haversineDistanceKm(
         curr.lat,
@@ -1420,9 +1511,8 @@ class SmartLoopService {
       final stay = (durationsMin != null && idx < durationsMin.length)
           ? durationsMin[idx].clamp(15, 360)
           : 75;
-      final stopId = (stopIds != null && idx < stopIds.length)
-          ? stopIds[idx]
-          : 'stop_$idx';
+      final stopId =
+          (stopIds != null && idx < stopIds.length) ? stopIds[idx] : 'stop_$idx';
       final stopName =
           (names != null && idx < names.length) ? names[idx] : null;
       final stopCat = (categories != null && idx < categories.length)
@@ -1464,7 +1554,46 @@ class SmartLoopService {
         name: stopName,
         category: stopCat,
       );
-      clockMin = arrive + stay;
+      var departClock = arrive + stay;
+
+      // Mirror schedule lunch-break insertion inside loop optimization so
+      // afternoon arrival & closing checks stay synced with final timeline.
+      if (includeLunchBreak &&
+          !lunchInserted &&
+          lunchBreakDurationMin > 0 &&
+          pos < order.length - 1 &&
+          departClock >= 11 * 60 + 30 &&
+          departClock <= 14 * 60 + 15) {
+        final nextIdx = order[pos + 1];
+        final nextId = (stopIds != null && nextIdx < stopIds.length)
+            ? stopIds[nextIdx]
+            : 'stop_$nextIdx';
+        final nextName =
+            (names != null && nextIdx < names.length) ? names[nextIdx] : null;
+        OpeningWindow? nextWin;
+        if (hoursList != null && nextIdx < hoursList.length) {
+          final nextHours = resolveEffectiveHours(
+            nextId,
+            hoursList[nextIdx],
+            weekday: tripWeekday,
+            name: nextName,
+          );
+          nextWin = parseHours(nextHours);
+        }
+        final nextLeg = _estimateLegMinutes(
+          from: pt,
+          to: coords[nextIdx],
+          clockMin: departClock + lunchBreakDurationMin,
+          travelMode: travelMode,
+        );
+        final nextArrive = departClock + lunchBreakDurationMin + nextLeg;
+        if (nextWin == null || nextArrive + 45 <= nextWin.closeMin) {
+          lunchInserted = true;
+          departClock += lunchBreakDurationMin;
+        }
+      }
+
+      clockMin = departClock;
       curr = pt;
     }
 
@@ -1472,8 +1601,8 @@ class SmartLoopService {
       totalDistKm += FuntaLocationService.haversineDistanceKm(
         curr.lat,
         curr.lng,
-        origin.lat,
-        origin.lng,
+        targetEnd.lat,
+        targetEnd.lng,
       );
     }
 
@@ -1488,11 +1617,12 @@ class SmartLoopService {
     );
   }
 
-  /// Runs opening-hours-aware circular loop optimization (greedy seeding +
-  /// 2-opt & relocation refinement preserving opening/closing time windows
-  /// and time-of-day category affinity).
+  /// Runs opening-hours-aware loop optimization (greedy seeding + 2-opt &
+  /// relocation refinement preserving lunch break, pinned start/end stops,
+  /// opening/closing time windows, and time-of-day category affinity).
   static List<int> optimizeLoopIndices({
     required GeoCoord origin,
+    GeoCoord? endOrigin,
     required List<GeoCoord> coords,
     List<String>? hoursList,
     int? departureMin,
@@ -1502,16 +1632,39 @@ class SmartLoopService {
     List<String>? names,
     List<String>? categories,
     int? tripWeekday,
+    bool includeLunchBreak = true,
+    int lunchBreakDurationMin = 45,
+    int? pinnedStartIndex,
+    int? pinnedEndIndex,
   }) {
     final n = coords.length;
     if (n <= 1) return List<int>.generate(n, (i) => i);
 
+    final validPinStart =
+        (pinnedStartIndex != null && pinnedStartIndex >= 0 && pinnedStartIndex < n)
+            ? pinnedStartIndex
+            : null;
+    final validPinEnd = (pinnedEndIndex != null &&
+            pinnedEndIndex >= 0 &&
+            pinnedEndIndex < n &&
+            pinnedEndIndex != validPinStart)
+        ? pinnedEndIndex
+        : null;
+
     final mode = normalizeTravelMode(travelMode);
     final startMin = departureMin ?? (8 * 60);
+    final targetEnd = endOrigin ?? origin;
+
+    bool respectsPins(List<int> order) {
+      if (validPinStart != null && order.first != validPinStart) return false;
+      if (validPinEnd != null && order.last != validPinEnd) return false;
+      return true;
+    }
 
     double orderCost(List<int> order) {
       final m = _evaluateLoopOrder(
         origin: origin,
+        endOrigin: targetEnd,
         coords: coords,
         order: order,
         hoursList: hoursList,
@@ -1522,6 +1675,8 @@ class SmartLoopService {
         tripWeekday: tripWeekday,
         travelMode: mode,
         departureMin: startMin,
+        includeLunchBreak: includeLunchBreak,
+        lunchBreakDurationMin: lunchBreakDurationMin,
       );
       return m.closedCount * 100000.0 +
           m.overrunCount * 10000.0 +
@@ -1532,11 +1687,63 @@ class SmartLoopService {
           m.totalDistKm;
     }
 
-    // 1) Greedy construction considering distance, opening times, closing slack, & time-of-day affinity.
+    // 1) Greedy construction considering pins, lunch break, opening times, & affinity.
     final remaining = List<int>.generate(n, (i) => i);
     final route = <int>[];
     var curr = origin;
     var clockMin = startMin;
+    var greedyLunchDone = false;
+
+    int advanceStop(int chosenIdx, {required bool hasMoreStops}) {
+      final legMin = _estimateLegMinutes(
+        from: curr,
+        to: coords[chosenIdx],
+        clockMin: clockMin,
+        travelMode: mode,
+      );
+      final stay = (durationsMin != null && chosenIdx < durationsMin.length)
+          ? durationsMin[chosenIdx].clamp(15, 360)
+          : 75;
+      var arrive = clockMin + legMin;
+      final chosenId = (stopIds != null && chosenIdx < stopIds.length)
+          ? stopIds[chosenIdx]
+          : 'stop_$chosenIdx';
+      final chosenName =
+          (names != null && chosenIdx < names.length) ? names[chosenIdx] : null;
+      if (hoursList != null && chosenIdx < hoursList.length) {
+        final effectiveHours = resolveEffectiveHours(
+          chosenId,
+          hoursList[chosenIdx],
+          weekday: tripWeekday,
+          name: chosenName,
+        );
+        final win = parseHours(effectiveHours);
+        if (win != null && arrive < win.openMin) {
+          arrive = win.openMin;
+        }
+      }
+      var nextClock = arrive + stay;
+      if (includeLunchBreak &&
+          !greedyLunchDone &&
+          lunchBreakDurationMin > 0 &&
+          hasMoreStops &&
+          nextClock >= 11 * 60 + 30 &&
+          nextClock <= 14 * 60 + 15) {
+        greedyLunchDone = true;
+        nextClock += lunchBreakDurationMin;
+      }
+      curr = coords[chosenIdx];
+      return nextClock;
+    }
+
+    if (validPinStart != null) {
+      remaining.remove(validPinStart);
+      route.add(validPinStart);
+      clockMin = advanceStop(validPinStart, hasMoreStops: remaining.isNotEmpty);
+    }
+    if (validPinEnd != null) {
+      remaining.remove(validPinEnd);
+    }
 
     while (remaining.isNotEmpty) {
       var bestPos = 0;
@@ -1606,7 +1813,17 @@ class SmartLoopService {
               category: stopCat,
             ) *
             0.35;
-        final score = d + penalty;
+        // Favor stops closer to targetEnd when approaching the end of the sequence.
+        final endBias = remaining.length == 1 && validPinEnd == null
+            ? FuntaLocationService.haversineDistanceKm(
+                  coords[idx].lat,
+                  coords[idx].lng,
+                  targetEnd.lat,
+                  targetEnd.lng,
+                ) *
+                0.25
+            : 0.0;
+        final score = d + penalty + endBias;
         if (score < bestScore) {
           bestScore = score;
           bestPos = i;
@@ -1614,53 +1831,55 @@ class SmartLoopService {
       }
       final chosen = remaining.removeAt(bestPos);
       route.add(chosen);
-      final legMin = _estimateLegMinutes(
-        from: curr,
-        to: coords[chosen],
-        clockMin: clockMin,
-        travelMode: mode,
+      clockMin = advanceStop(
+        chosen,
+        hasMoreStops: remaining.isNotEmpty || validPinEnd != null,
       );
-      final stay = (durationsMin != null && chosen < durationsMin.length)
-          ? durationsMin[chosen].clamp(15, 360)
-          : 75;
-      var arrive = clockMin + legMin;
-      final chosenId = (stopIds != null && chosen < stopIds.length)
-          ? stopIds[chosen]
-          : 'stop_$chosen';
-      final chosenName =
-          (names != null && chosen < names.length) ? names[chosen] : null;
-      if (hoursList != null && chosen < hoursList.length) {
-        final effectiveHours = resolveEffectiveHours(
-          chosenId,
-          hoursList[chosen],
-          weekday: tripWeekday,
-          name: chosenName,
-        );
-        final win = parseHours(effectiveHours);
-        if (win != null && arrive < win.openMin) {
-          arrive = win.openMin;
-        }
-      }
-      clockMin = arrive + stay;
-      curr = coords[chosen];
     }
 
-    // 2) Window-preserving 2-opt + relocation refinement.
-    var bestCost = orderCost(route);
-    var improved = true;
-    var passes = 0;
-    while (improved && passes < 8 && route.length >= 2) {
-      improved = false;
-      passes++;
+    if (validPinEnd != null) {
+      route.add(validPinEnd);
+    }
 
-      if (route.length >= 3) {
-        for (int i = 0; i < route.length - 1; i++) {
-          for (int k = i + 1; k < route.length; k++) {
-            final candidate = <int>[
-              ...route.sublist(0, i),
-              ...route.sublist(i, k + 1).reversed,
-              ...route.sublist(k + 1),
-            ];
+    // 2) Pin-preserving, window-preserving 2-opt + relocation refinement.
+    final startEditable = validPinStart != null ? 1 : 0;
+    final endEditable = validPinEnd != null ? route.length - 2 : route.length - 1;
+    if (endEditable - startEditable >= 1) {
+      var bestCost = orderCost(route);
+      var improved = true;
+      var passes = 0;
+      while (improved && passes < 8) {
+        improved = false;
+        passes++;
+
+        if (endEditable - startEditable >= 2) {
+          for (int i = startEditable; i < endEditable; i++) {
+            for (int k = i + 1; k <= endEditable; k++) {
+              final candidate = <int>[
+                ...route.sublist(0, i),
+                ...route.sublist(i, k + 1).reversed,
+                ...route.sublist(k + 1),
+              ];
+              if (!respectsPins(candidate)) continue;
+              final candCost = orderCost(candidate);
+              if (candCost + 0.05 < bestCost) {
+                route
+                  ..clear()
+                  ..addAll(candidate);
+                bestCost = candCost;
+                improved = true;
+              }
+            }
+          }
+        }
+
+        for (int i = startEditable; i <= endEditable; i++) {
+          for (int j = startEditable; j <= endEditable; j++) {
+            if (i == j) continue;
+            final candidate = List<int>.of(route);
+            final item = candidate.removeAt(i);
+            candidate.insert(j, item);
+            if (!respectsPins(candidate)) continue;
             final candCost = orderCost(candidate);
             if (candCost + 0.05 < bestCost) {
               route
@@ -1672,37 +1891,22 @@ class SmartLoopService {
           }
         }
       }
-
-      for (int i = 0; i < route.length; i++) {
-        for (int j = 0; j < route.length; j++) {
-          if (i == j) continue;
-          final candidate = List<int>.of(route);
-          final item = candidate.removeAt(i);
-          candidate.insert(j, item);
-          final candCost = orderCost(candidate);
-          if (candCost + 0.05 < bestCost) {
-            route
-              ..clear()
-              ..addAll(candidate);
-            bestCost = candCost;
-            improved = true;
-          }
-        }
-      }
     }
 
     return route;
   }
 
-  /// Synchronously estimates circular loop distance & travel time with
-  /// road factor and traffic-aware speed.
+  /// Synchronously estimates loop distance & travel time with road factor and
+  /// traffic-aware speed. Supports optional point-to-point [endOrigin].
   static ({double distKm, int transitMin}) estimateLoopMetrics({
     required GeoCoord origin,
+    GeoCoord? endOrigin,
     required List<GeoCoord> coords,
     required String travelMode,
     int departureMin = 9 * 60,
   }) {
     if (coords.isEmpty) return (distKm: 0.0, transitMin: 0);
+    final targetEnd = endOrigin ?? origin;
     var curr = origin;
     var totalKm = 0.0;
     for (final pt in coords) {
@@ -1718,8 +1922,8 @@ class SmartLoopService {
     totalKm += FuntaLocationService.haversineDistanceKm(
           curr.lat,
           curr.lng,
-          origin.lat,
-          origin.lng,
+          targetEnd.lat,
+          targetEnd.lng,
         ) *
         _roadFactor;
 
@@ -1735,6 +1939,7 @@ class SmartLoopService {
 
   static SmartDaySchedule _simulateDaySchedule({
     required GeoCoord origin,
+    GeoCoord? endOrigin,
     required List<
             ({
               String id,
@@ -1895,18 +2100,17 @@ class SmartLoopService {
           name: nextStop.name,
         );
         final nextWin = parseHours(nextHours);
-        final nextLeg =
-            (legMinsOverride != null && i + 1 < legMinsOverride.length)
-                ? legMinsOverride[i + 1].clamp(3, 240)
-                : _estimateLegMinutes(
-                    from: stop.coord,
-                    to: nextStop.coord,
-                    clockMin: depart + lunchBreakDurationMin,
-                    travelMode: mode,
-                  );
+        final nextLeg = (legMinsOverride != null && i + 1 < legMinsOverride.length)
+            ? legMinsOverride[i + 1].clamp(3, 240)
+            : _estimateLegMinutes(
+                from: stop.coord,
+                to: nextStop.coord,
+                clockMin: depart + lunchBreakDurationMin,
+                travelMode: mode,
+              );
         final nextArrive = depart + lunchBreakDurationMin + nextLeg;
-        final fitsNext =
-            nextWin == null || (nextArrive + 45 <= nextWin.closeMin);
+        final fitsNext = nextWin == null ||
+            (nextArrive + 45 <= nextWin.closeMin);
         if (fitsNext) {
           lunchAfterIdx = i;
           lunchStartMin = depart;
@@ -1944,6 +2148,7 @@ class SmartLoopService {
       curr = stop.coord;
     }
 
+    final targetEnd = endOrigin ?? origin;
     final returnIdx = orderedStops.length;
     final returnLegMin =
         (legMinsOverride != null && returnIdx < legMinsOverride.length)
@@ -1952,7 +2157,7 @@ class SmartLoopService {
                 ? 0
                 : _estimateLegMinutes(
                     from: curr,
-                    to: origin,
+                    to: targetEnd,
                     clockMin: clock,
                     travelMode: mode,
                   ));
@@ -1981,6 +2186,7 @@ class SmartLoopService {
   /// 4. Reserves a midday lunch break when spanning lunch without breaking closing times.
   static SmartDaySchedule buildOpeningAwareSchedule({
     required GeoCoord origin,
+    GeoCoord? endOrigin,
     required List<
             ({
               String id,
@@ -2049,6 +2255,7 @@ class SmartLoopService {
 
       final baseSim = _simulateDaySchedule(
         origin: origin,
+        endOrigin: endOrigin,
         orderedStops: orderedStops,
         travelMode: mode,
         requestedDepartureMin: departureMin,
@@ -2059,8 +2266,9 @@ class SmartLoopService {
         lunchBreakDurationMin: lunchBreakDurationMin,
       );
       // Only shift earlier for time-of-day closing conflicts (not closed-day closures).
-      final timeWarnCount =
-          baseSim.stops.where((s) => s.arrivedClosed && !s.closedOnDate).length;
+      final timeWarnCount = baseSim.stops
+          .where((s) => s.arrivedClosed && !s.closedOnDate)
+          .length;
       if (timeWarnCount > 0) {
         final firstLeg = (legMinsOverride != null && legMinsOverride.isNotEmpty)
             ? legMinsOverride.first.clamp(3, 240)
@@ -2077,11 +2285,10 @@ class SmartLoopService {
         if (earliestAllowed < effectiveDep) {
           var bestDep = effectiveDep;
           var bestWarnCount = timeWarnCount;
-          for (int cand = effectiveDep - 15;
-              cand >= earliestAllowed;
-              cand -= 15) {
+          for (int cand = effectiveDep - 15; cand >= earliestAllowed; cand -= 15) {
             final sim = _simulateDaySchedule(
               origin: origin,
+              endOrigin: endOrigin,
               orderedStops: orderedStops,
               travelMode: mode,
               requestedDepartureMin: departureMin,
@@ -2107,6 +2314,7 @@ class SmartLoopService {
 
     return _simulateDaySchedule(
       origin: origin,
+      endOrigin: endOrigin,
       orderedStops: orderedStops,
       travelMode: mode,
       requestedDepartureMin: departureMin,
@@ -2122,6 +2330,7 @@ class SmartLoopService {
   /// hours and returns concise warning strings for unresolvable conflicts.
   static List<String> computeOpeningHoursWarnings({
     required GeoCoord origin,
+    GeoCoord? endOrigin,
     required List<
             ({String name, GeoCoord coord, String hours, int durationMin})>
         orderedStops,
@@ -2131,6 +2340,7 @@ class SmartLoopService {
   }) {
     final schedule = buildOpeningAwareSchedule(
       origin: origin,
+      endOrigin: endOrigin,
       orderedStops: [
         for (int i = 0; i < orderedStops.length; i++)
           (
@@ -2148,13 +2358,14 @@ class SmartLoopService {
     return schedule.warnings;
   }
 
-  /// Automatically clusters multi-day stops into geographically tight, balanced
-  /// days using coordinate-based K-means clustering + opening-hours, closed-day,
-  /// and time-of-day affinity aware loop ordering.
+  /// Automatically clusters multi-day stops into geographically tight, pace-balanced
+  /// days using coordinate-based K-means clustering, load balancing, opening-hours
+  /// & closed-day cross-day resolution (move + swap), and loop ordering.
   static List<SmartDayCluster<T>> clusterStopsIntoDays<T>({
     required List<T> stops,
     required int dayCount,
     required GeoCoord origin,
+    GeoCoord? lastDayEndOrigin,
     required String travelMode,
     required String Function(T) idOf,
     required String Function(T) areaOf,
@@ -2165,6 +2376,7 @@ class SmartLoopService {
     int departureMin = 9 * 60,
     int? startWeekday,
     String? city,
+    String? pace,
   }) {
     final targetDays = math.max(1, dayCount);
     if (stops.isEmpty) return const [];
@@ -2246,6 +2458,19 @@ class SmartLoopService {
     for (int i = 0; i < stops.length; i++) {
       buckets[assignments[i]].add(i);
     }
+
+    int bucketTotalVisitMin(List<int> bucket) =>
+        bucket.fold<int>(0, (sum, i) => sum + durations[i]);
+
+    GeoCoord bucketCenter(List<int> bucket) {
+      if (bucket.isEmpty) return origin;
+      final lat = bucket.fold<double>(0, (s, i) => s + coords[i].lat) /
+          bucket.length;
+      final lng = bucket.fold<double>(0, (s, i) => s + coords[i].lng) /
+          bucket.length;
+      return (lat: lat, lng: lng);
+    }
+
     for (int c = 0; c < actualDays; c++) {
       if (buckets[c].isEmpty) {
         var donor = 0;
@@ -2258,25 +2483,85 @@ class SmartLoopService {
       }
     }
 
-    // Sort clusters closest-to-origin first so dayIdx -> weekday mapping matches final Day 1..N.
     buckets.removeWhere((b) => b.isEmpty);
+
+    // Load-balance stop counts & visit duration across days while minimizing detour.
+    final paceBudgetMin = paceMaxMinutes(pace);
+    final maxIdealCount = (stops.length / buckets.length).ceil() +
+        ((stops.length % buckets.length == 0) ? 0 : 1);
+    if (buckets.length >= 2) {
+      for (int pass = 0; pass < stops.length * 2; pass++) {
+        int overloadedIdx = -1;
+        int underloadedIdx = -1;
+        var highestScore = -1.0;
+        var lowestScore = double.infinity;
+
+        for (int b = 0; b < buckets.length; b++) {
+          final count = buckets[b].length;
+          final durScore = bucketTotalVisitMin(buckets[b]) + count * 45.0;
+          if ((count > maxIdealCount ||
+                  bucketTotalVisitMin(buckets[b]) > paceBudgetMin - 60) &&
+              count > 1 &&
+              durScore > highestScore) {
+            highestScore = durScore;
+            overloadedIdx = b;
+          }
+          if (durScore < lowestScore) {
+            lowestScore = durScore;
+            underloadedIdx = b;
+          }
+        }
+
+        if (overloadedIdx == -1 ||
+            underloadedIdx == -1 ||
+            overloadedIdx == underloadedIdx) {
+          break;
+        }
+        if (buckets[overloadedIdx].length - buckets[underloadedIdx].length <= 1 &&
+            bucketTotalVisitMin(buckets[overloadedIdx]) <= paceBudgetMin - 60) {
+          break;
+        }
+
+        final targetCenter = bucketCenter(buckets[underloadedIdx]);
+        var bestPos = 0;
+        var bestMoveDist = double.infinity;
+        for (int pos = 0; pos < buckets[overloadedIdx].length; pos++) {
+          final stopIdx = buckets[overloadedIdx][pos];
+          final dist = FuntaLocationService.haversineDistanceKm(
+            coords[stopIdx].lat,
+            coords[stopIdx].lng,
+            targetCenter.lat,
+            targetCenter.lng,
+          );
+          if (dist < bestMoveDist) {
+            bestMoveDist = dist;
+            bestPos = pos;
+          }
+        }
+        final moved = buckets[overloadedIdx].removeAt(bestPos);
+        buckets[underloadedIdx].add(moved);
+      }
+    }
+
+    // Sort clusters closest-to-origin first so dayIdx -> weekday mapping matches final Day 1..N.
     buckets.sort((a, b) {
-      final latA = a.fold<double>(0, (s, i) => s + coords[i].lat) / a.length;
-      final lngA = a.fold<double>(0, (s, i) => s + coords[i].lng) / a.length;
-      final latB = b.fold<double>(0, (s, i) => s + coords[i].lat) / b.length;
-      final lngB = b.fold<double>(0, (s, i) => s + coords[i].lng) / b.length;
+      final centA = bucketCenter(a);
+      final centB = bucketCenter(b);
       final dA = FuntaLocationService.haversineDistanceKm(
-          origin.lat, origin.lng, latA, lngA);
+          origin.lat, origin.lng, centA.lat, centA.lng);
       final dB = FuntaLocationService.haversineDistanceKm(
-          origin.lat, origin.lng, latB, lngB);
+          origin.lat, origin.lng, centB.lat, centB.lng);
       return dA.compareTo(dB);
     });
 
     int? weekdayForDay(int d) =>
         startWeekday == null ? null : (((startWeekday - 1 + d) % 7) + 1);
 
+    GeoCoord? endOriginForDay(int d) =>
+        (d == buckets.length - 1) ? lastDayEndOrigin : null;
+
     // Cross-day feasibility pass: resolve closing-hour & weekly closed-day conflicts
-    // (e.g. moving Monday-closed stops onto Day 2 when checkin is Monday).
+    // via BOTH 1-way moves (to a lighter open day) AND 1-to-1 swaps.
     int bucketConflictCount(List<int> idxs, int dayIdx) {
       if (idxs.isEmpty) return 0;
       final wd = weekdayForDay(dayIdx);
@@ -2290,8 +2575,10 @@ class SmartLoopService {
       final bCats = categoryOf != null
           ? idxs.map((i) => categoryOf(stops[i])).toList()
           : null;
+      final dayEnd = endOriginForDay(dayIdx);
       final order = optimizeLoopIndices(
         origin: origin,
+        endOrigin: dayEnd,
         coords: bCoords,
         hoursList: bHours,
         durationsMin: bDurs,
@@ -2304,6 +2591,7 @@ class SmartLoopService {
       );
       final sched = buildOpeningAwareSchedule(
         origin: origin,
+        endOrigin: dayEnd,
         orderedStops: [
           for (final k in order)
             (
@@ -2325,6 +2613,31 @@ class SmartLoopService {
       for (int a = 0; a < buckets.length; a++) {
         var aWarn = bucketConflictCount(buckets[a], a);
         if (aWarn == 0) continue;
+
+        // First try moving a conflicting stop when Day A has > 1 stop and Day B is lighter.
+        var resolvedByMove = false;
+        if (buckets[a].length > 1) {
+          for (int b = 0; b < buckets.length && !resolvedByMove; b++) {
+            if (a == b || buckets[b].length >= maxIdealCount) continue;
+            final bWarn = bucketConflictCount(buckets[b], b);
+            for (int ia = 0; ia < buckets[a].length; ia++) {
+              final candA = List<int>.of(buckets[a]);
+              final movedStop = candA.removeAt(ia);
+              final candB = List<int>.of(buckets[b])..add(movedStop);
+              final newWarn =
+                  bucketConflictCount(candA, a) + bucketConflictCount(candB, b);
+              if (newWarn < aWarn + bWarn) {
+                buckets[a] = candA;
+                buckets[b] = candB;
+                aWarn = bucketConflictCount(buckets[a], a);
+                resolvedByMove = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // Fallback: try 1-to-1 swap across days.
         for (int b = 0; b < buckets.length && aWarn > 0; b++) {
           if (a == b) continue;
           var bWarn = bucketConflictCount(buckets[b], b);
@@ -2354,6 +2667,7 @@ class SmartLoopService {
     final result = <SmartDayCluster<T>>[];
     for (int d = 0; d < buckets.length; d++) {
       final wd = weekdayForDay(d);
+      final dayEnd = endOriginForDay(d);
       final bucket = buckets[d];
       final bucketCoords = bucket.map((i) => coords[i]).toList();
       final bucketHours = bucket.map((i) => hoursOf(stops[i])).toList();
@@ -2367,6 +2681,7 @@ class SmartLoopService {
           : null;
       final localOrder = optimizeLoopIndices(
         origin: origin,
+        endOrigin: dayEnd,
         coords: bucketCoords,
         hoursList: bucketHours,
         durationsMin: bucketDurations,
@@ -2382,6 +2697,7 @@ class SmartLoopService {
       final orderedCoords = localOrder.map((k) => bucketCoords[k]).toList();
       final metrics = estimateLoopMetrics(
         origin: origin,
+        endOrigin: dayEnd,
         coords: orderedCoords,
         travelMode: travelMode,
         departureMin: departureMin,
@@ -2454,20 +2770,87 @@ class SmartLoopService {
   })? suggestOpenAlternative({
     required String stopId,
     String city = 'Jakarta',
+    String? preferredCategory,
+    GeoCoord? nearCoord,
     int? tripWeekday,
     int arrivalMin = 15 * 60,
     Set<String> excludeIds = const <String>{},
   }) {
+    final canonicalStopId = DestinationCoordinateRegistry.resolveCanonicalId(stopId);
+    final normExcludes = {
+      stopId.trim().toLowerCase(),
+      canonicalStopId,
+      for (final e in excludeIds) ...[
+        e.trim().toLowerCase(),
+        DestinationCoordinateRegistry.resolveCanonicalId(e),
+      ],
+    };
+    final targetCat = (preferredCategory ??
+            DestinationCoordinateRegistry.lookupCategory(stopId) ??
+            '')
+        .trim()
+        .toLowerCase();
+    final originRef = nearCoord ?? resolveStopCoords(stopId, city: city);
+
+    // 1) Prefer live catalog entries from DestinationCoordinateRegistry sorted by
+    //    category match + Haversine proximity + rating.
+    final cityItems = DestinationCoordinateRegistry.lookupCityItems(city);
+    if (cityItems.isNotEmpty) {
+      final scored = <({RegistryCatalogItem item, double score})>[];
+      for (final item in cityItems) {
+        final itemNorm = item.id.trim().toLowerCase();
+        if (normExcludes.contains(itemNorm)) continue;
+        if (isClosedOnWeekday(item.id, weekday: tripWeekday, name: item.name)) {
+          continue;
+        }
+        final effHours = resolveEffectiveHours(
+          item.id,
+          item.openHours,
+          weekday: tripWeekday,
+          name: item.name,
+        );
+        final parsed = parseHours(effHours);
+        if (parsed != null) {
+          final margin = closingMarginMinutes(effHours, arrivalMin) ?? 180;
+          if (arrivalMin < parsed.openMin - 20 || margin < 60) {
+            continue;
+          }
+        }
+        final distKm = FuntaLocationService.haversineDistanceKm(
+          originRef.lat,
+          originRef.lng,
+          item.lat,
+          item.lng,
+        );
+        final sameCat = targetCat.isNotEmpty &&
+            item.category.trim().toLowerCase() == targetCat;
+        final score = distKm - (sameCat ? 3.0 : 0.0) - (item.rating - 4.0) * 0.5;
+        scored.add((item: item, score: score));
+      }
+      if (scored.isNotEmpty) {
+        scored.sort((a, b) => a.score.compareTo(b.score));
+        final best = scored.first.item;
+        return (
+          id: best.id,
+          name: best.name,
+          area: best.district.isNotEmpty ? best.district : best.city,
+          hours: normalizeHoursLabel(best.openHours),
+          durationMin: best.estimatedVisitMins,
+          imageAsset: best.imageUrl,
+        );
+      }
+    }
+
+    // 2) Fallback curated pool when catalog registry hasn't been loaded.
     final cityLow = city.trim().toLowerCase();
-    final List<
-        ({
-          String id,
-          String name,
-          String area,
-          String hours,
-          int durationMin,
-          String imageAsset,
-        })> pool;
+    final List<({
+      String id,
+      String name,
+      String area,
+      String hours,
+      int durationMin,
+      String imageAsset,
+    })> pool;
 
     if (cityLow.contains('bandung')) {
       pool = const [
@@ -2477,8 +2860,7 @@ class SmartLoopService {
           area: 'Central Bandung',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset:
-              'assets/images/dest_gedung_sate_bandung_1797841320463.jpg',
+          imageAsset: 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg',
         ),
         (
           id: 'dest_bdg_06',
@@ -2497,8 +2879,7 @@ class SmartLoopService {
           area: 'Central Yogyakarta',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset:
-              'assets/images/dest_malioboro_yogyakarta_1797841321469.jpg',
+          imageAsset: 'assets/images/dest_malioboro_yogyakarta_1797841321469.jpg',
         ),
         (
           id: 'dest_ygj_05',
@@ -2517,8 +2898,7 @@ class SmartLoopService {
           area: 'Sanur, Denpasar',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset:
-              'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg',
+          imageAsset: 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg',
         ),
         (
           id: 'dest_dps_05',
@@ -2526,8 +2906,7 @@ class SmartLoopService {
           area: 'Sanur, Denpasar',
           hours: '16:00 – 23:00',
           durationMin: 75,
-          imageAsset:
-              'assets/images/dest_sindhu_market_denpasar_1797841323290.jpg',
+          imageAsset: 'assets/images/dest_sindhu_market_denpasar_1797841323290.jpg',
         ),
       ];
     } else if (cityLow.contains('surabaya')) {
@@ -2538,8 +2917,7 @@ class SmartLoopService {
           area: 'Genteng, Surabaya',
           hours: '00:00 – 23:59',
           durationMin: 90,
-          imageAsset:
-              'assets/images/dest_jalan_tunjungan_surabaya_1797841412846.jpg',
+          imageAsset: 'assets/images/dest_jalan_tunjungan_surabaya_1797841412846.jpg',
         ),
         (
           id: 'dest_sby_03',
@@ -2547,8 +2925,7 @@ class SmartLoopService {
           area: 'Central Surabaya',
           hours: '10:00 – 22:00',
           durationMin: 90,
-          imageAsset:
-              'assets/images/dest_tunjungan_plaza_surabaya_1797841268881.jpg',
+          imageAsset: 'assets/images/dest_tunjungan_plaza_surabaya_1797841268881.jpg',
         ),
       ];
     } else {
@@ -2597,7 +2974,7 @@ class SmartLoopService {
     }
 
     for (final alt in pool) {
-      if (alt.id == stopId || excludeIds.contains(alt.id)) continue;
+      if (normExcludes.contains(alt.id.toLowerCase())) continue;
       if (isClosedOnWeekday(alt.id, weekday: tripWeekday, name: alt.name)) {
         continue;
       }
@@ -2615,8 +2992,7 @@ class SmartLoopService {
       }
     }
     for (final alt in pool) {
-      if (alt.id != stopId &&
-          !excludeIds.contains(alt.id) &&
+      if (!normExcludes.contains(alt.id.toLowerCase()) &&
           !isClosedOnWeekday(alt.id, weekday: tripWeekday, name: alt.name)) {
         return alt;
       }

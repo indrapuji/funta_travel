@@ -273,6 +273,17 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
     return LatLng(c.lat, c.lng);
   }
 
+  LatLng? get _endPoint {
+    final raw = (_draft.endLocation ?? '').trim();
+    if (raw.isEmpty) return null;
+    final c = SmartLoopService.resolveEndpointCoords(
+      endLocation: raw,
+      hotel: _draft.hotel,
+      city: _inferredCity,
+    );
+    return LatLng(c.lat, c.lng);
+  }
+
   List<_FlatMapStop> get _flatStops {
     final list = <_FlatMapStop>[];
     final city = _inferredCity;
@@ -410,13 +421,18 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
     );
   }
 
-  List<FuntaOsmRouteLoop> _buildRouteLoops(LatLng hotelPt, String city) {
+  List<FuntaOsmRouteLoop> _buildRouteLoops(
+    LatLng hotelPt,
+    LatLng? endPt,
+    String city,
+  ) {
     final loops = <FuntaOsmRouteLoop>[];
     for (int dIdx = _dayPlans.length - 1; dIdx >= 0; dIdx--) {
       if (_selectedDayIndex != null && _selectedDayIndex != dIdx) continue;
       final dp = _dayPlans[dIdx];
       if (dp.stops.isEmpty) continue;
       final color = kMultiDayColors[dIdx % kMultiDayColors.length];
+      final isLastDay = dIdx == _dayPlans.length - 1;
       final pts = <LatLng>[
         hotelPt,
         ...dp.stops.map((stop) {
@@ -427,7 +443,7 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
           );
           return LatLng(c.lat, c.lng);
         }),
-        hotelPt,
+        if (isLastDay && endPt != null) endPt else hotelPt,
       ];
       loops.add(FuntaOsmRouteLoop(color: color, points: pts));
     }
@@ -441,7 +457,10 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
         stops.isEmpty ? 0 : _selectedFlatIdx.clamp(0, stops.length - 1);
     final selectedStop = stops.isEmpty ? null : stops[safeIdx];
     final hotelPt = _hotelPoint;
-    final loops = _buildRouteLoops(hotelPt, _inferredCity);
+    final showCustomEnd = _endPoint != null &&
+        _dayPlans.isNotEmpty &&
+        (_selectedDayIndex == null || _selectedDayIndex == _dayPlans.length - 1);
+    final loops = _buildRouteLoops(hotelPt, _endPoint, _inferredCity);
     final markers = [
       for (int i = 0; i < stops.length; i++)
         FuntaOsmStopMarker(
@@ -511,6 +530,8 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
                         child: FuntaOsmLoopMap(
                           hotelPoint: hotelPt,
                           hotelLabel: _shortHotelName,
+                          endPoint: showCustomEnd ? _endPoint : null,
+                          endLabel: showCustomEnd ? _draft.endLocation!.trim() : null,
                           loops: loops,
                           stopMarkers: markers,
                           selectedStopFlatIndex: safeIdx,

@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../config/api_config.dart';
 import '../models/destination_model.dart';
 export '../models/destination_model.dart';
-import '../network/mock_rest_server.dart';
 import '../services/destination_coordinate_registry.dart';
+import '../services/local_cache_service.dart';
 
 class DestinationApiException implements Exception {
   final int statusCode;
@@ -19,12 +20,12 @@ class DestinationApiException implements Exception {
 }
 
 class DestinationRepository {
-  static const String baseUrl = 'https://api.funta.id';
+  static String get baseUrl => FuntaApiConfig.catalogBaseUrl;
 
   final http.Client _client;
 
   DestinationRepository({http.Client? client})
-      : _client = client ?? MockRestServer.createClient();
+      : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final DestinationRepository instance = DestinationRepository();
 
@@ -69,73 +70,269 @@ class DestinationRepository {
     final uri = Uri.parse('$baseUrl/api/v1/destinations').replace(
       queryParameters: queryParams,
     );
-
-    final response = await _client.get(
-      uri,
-      headers: const {'accept': 'application/json'},
+    final cacheKey = _destinationsCacheKey(
+      city: city,
+      category: category,
+      search: search,
+      sort: sort,
+      duration: duration,
+      minRating: minRating,
+      lat: lat,
+      lng: lng,
+      radiusKm: radiusKm,
+      page: page,
+      limit: limit,
     );
+    final cache = FuntaLocalCacheService.instance;
 
-    final decoded = _decodeJsonMap(response.body);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw DestinationApiException(
-        statusCode: response.statusCode,
-        message:
-            (decoded['message'] as String?) ?? 'Gagal memuat daftar destinasi',
+    try {
+      final response = await _client.get(
+        uri,
+        headers: const {'accept': 'application/json'},
       );
+
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = DestinationApiException(
+          statusCode: response.statusCode,
+          message: (decoded['message'] as String?) ??
+              'Gagal memuat daftar destinasi',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cached = await _readOfflineDestinationsFallback(
+          cache: cache,
+          cacheKey: cacheKey,
+          city: city,
+          category: category,
+          search: search,
+          sort: sort,
+          minRating: minRating,
+          page: page,
+          limit: limit,
+        );
+        if (cached != null) return cached;
+        throw apiError;
+      }
+
+      final rawList = decoded['data'];
+      final destinationMaps = rawList is List
+          ? rawList.whereType<Map<String, dynamic>>().toList()
+          : <Map<String, dynamic>>[];
+      final destinations =
+          destinationMaps.map(DestinationModel.fromJson).toList();
+
+      final rawMeta = decoded['meta'];
+      final meta = rawMeta is Map<String, dynamic>
+          ? DestinationPaginationMeta.fromJson(rawMeta)
+          : DestinationPaginationMeta(
+              total: destinations.length,
+              page: page,
+              limit: limit,
+              totalPages: 1,
+            );
+
+      DestinationCoordinateRegistry.registerMany(destinations);
+
+      await cache.writeCachedPayload(cacheKey, {
+        'data': destinations.map((d) => d.toJson()).toList(),
+        'meta': meta.toJson(),
+      });
+      await cache.mergeDestinationCatalog(destinationMaps);
+      cache.notifyNetworkActivitySucceeded();
+
+      return PaginatedDestinationsResponse(
+        destinations: destinations,
+        meta: meta,
+      );
+    } on DestinationApiException {
+      rethrow;
+    } catch (_) {
+      final cached = await _readOfflineDestinationsFallback(
+        cache: cache,
+        cacheKey: cacheKey,
+        city: city,
+        category: category,
+        search: search,
+        sort: sort,
+        minRating: minRating,
+        page: page,
+        limit: limit,
+      );
+      if (cached != null) return cached;
+      rethrow;
     }
-
-    final rawList = decoded['data'];
-    final destinations = rawList is List
-        ? rawList
-            .whereType<Map<String, dynamic>>()
-            .map(DestinationModel.fromJson)
-            .toList()
-        : <DestinationModel>[];
-
-    final rawMeta = decoded['meta'];
-    final meta = rawMeta is Map<String, dynamic>
-        ? DestinationPaginationMeta.fromJson(rawMeta)
-        : DestinationPaginationMeta(
-            total: destinations.length,
-            page: page,
-            limit: limit,
-            totalPages: 1,
-          );
-
-    DestinationCoordinateRegistry.registerMany(destinations);
-
-    return PaginatedDestinationsResponse(
-      destinations: destinations,
-      meta: meta,
-    );
   }
 
   Future<DestinationModel> fetchDestinationById(String id) async {
     final uri = Uri.parse('$baseUrl/api/v1/destinations/$id');
-    final response = await _client.get(
-      uri,
-      headers: const {'accept': 'application/json'},
+    final cache = FuntaLocalCacheService.instance;
+
+    try {
+      final response = await _client.get(
+        uri,
+        headers: const {'accept': 'application/json'},
+      );
+
+      final decoded = _decodeJsonMap(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final apiError = DestinationApiException(
+          statusCode: response.statusCode,
+          message:
+              (decoded['message'] as String?) ?? 'Destinasi tidak ditemukan',
+        );
+        if (response.statusCode < 500) {
+          throw apiError;
+        }
+        final cachedMap = await cache.readCachedDestinationById(id);
+        if (cachedMap != null) {
+          final destination = DestinationModel.fromJson(cachedMap);
+          DestinationCoordinateRegistry.registerDestination(destination);
+          return destination;
+        }
+        throw apiError;
+      }
+
+      final data = decoded['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const DestinationApiException(
+          statusCode: 500,
+          message: 'Format detail destinasi dari server tidak valid',
+        );
+      }
+
+      final destination = DestinationModel.fromJson(data);
+      DestinationCoordinateRegistry.registerDestination(destination);
+      await cache.writeCachedPayload('dest_detail_$id', data);
+      await cache.mergeDestinationCatalog([data]);
+      cache.notifyNetworkActivitySucceeded();
+      return destination;
+    } on DestinationApiException {
+      rethrow;
+    } catch (_) {
+      final cachedMap = await cache.readCachedDestinationById(id);
+      if (cachedMap != null) {
+        final destination = DestinationModel.fromJson(cachedMap);
+        DestinationCoordinateRegistry.registerDestination(destination);
+        return destination;
+      }
+      rethrow;
+    }
+  }
+
+  Future<PaginatedDestinationsResponse?> _readOfflineDestinationsFallback({
+    required FuntaLocalCacheService cache,
+    required String cacheKey,
+    required String city,
+    required String category,
+    required String search,
+    required String sort,
+    required double? minRating,
+    required int page,
+    required int limit,
+  }) async {
+    final exact = await cache.readCachedPayload(cacheKey);
+    if (exact is Map<String, dynamic>) {
+      final rawList = exact['data'];
+      final rawMeta = exact['meta'];
+      if (rawList is List) {
+        final destinations = rawList
+            .whereType<Map<String, dynamic>>()
+            .map(DestinationModel.fromJson)
+            .toList();
+        final meta = rawMeta is Map<String, dynamic>
+            ? DestinationPaginationMeta.fromJson(rawMeta)
+            : DestinationPaginationMeta(
+                total: destinations.length,
+                page: page,
+                limit: limit,
+                totalPages: 1,
+              );
+        DestinationCoordinateRegistry.registerMany(destinations);
+        return PaginatedDestinationsResponse(
+          destinations: destinations,
+          meta: meta,
+        );
+      }
+    }
+
+    final catalogMaps = await cache.readDestinationCatalog();
+    if (catalogMaps.isEmpty) return null;
+
+    final cityNorm = city.trim().toLowerCase();
+    final catNorm = category.trim().toLowerCase();
+    final searchNorm = search.trim().toLowerCase();
+
+    var filtered = catalogMaps.map(DestinationModel.fromJson).where((d) {
+      if (cityNorm.isNotEmpty && cityNorm != 'all') {
+        if (!d.city.toLowerCase().contains(cityNorm)) return false;
+      }
+      if (catNorm.isNotEmpty && catNorm != 'all') {
+        if (d.category.toLowerCase() != catNorm) return false;
+      }
+      if (searchNorm.isNotEmpty) {
+        final haystack =
+            '${d.name} ${d.city} ${d.district} ${d.category} ${d.description}'
+                .toLowerCase();
+        if (!haystack.contains(searchNorm)) return false;
+      }
+      if (minRating != null && minRating > 0 && d.rating < minRating) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    if (sort == 'rating') {
+      filtered.sort((a, b) => b.rating.compareTo(a.rating));
+    } else if (sort == 'distance') {
+      filtered.sort(
+        (a, b) => (a.distanceKm ?? 9999).compareTo(b.distanceKm ?? 9999),
+      );
+    }
+
+    final total = filtered.length;
+    final safeLimit = limit <= 0 ? 10 : limit;
+    final totalPages = total == 0 ? 1 : ((total - 1) ~/ safeLimit) + 1;
+    final safePage = page < 1 ? 1 : page;
+    final startIdx = (safePage - 1) * safeLimit;
+    final pageItems = startIdx >= total
+        ? <DestinationModel>[]
+        : filtered.sublist(
+            startIdx,
+            (startIdx + safeLimit) > total ? total : (startIdx + safeLimit),
+          );
+
+    DestinationCoordinateRegistry.registerMany(pageItems);
+
+    return PaginatedDestinationsResponse(
+      destinations: pageItems,
+      meta: DestinationPaginationMeta(
+        total: total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: totalPages,
+      ),
     );
+  }
 
-    final decoded = _decodeJsonMap(response.body);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw DestinationApiException(
-        statusCode: response.statusCode,
-        message: (decoded['message'] as String?) ?? 'Destinasi tidak ditemukan',
-      );
-    }
-
-    final data = decoded['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const DestinationApiException(
-        statusCode: 500,
-        message: 'Format detail destinasi dari server tidak valid',
-      );
-    }
-
-    final destination = DestinationModel.fromJson(data);
-    DestinationCoordinateRegistry.registerDestination(destination);
-    return destination;
+  String _destinationsCacheKey({
+    required String city,
+    required String category,
+    required String search,
+    required String sort,
+    required String duration,
+    required double? minRating,
+    required double? lat,
+    required double? lng,
+    required double? radiusKm,
+    required int page,
+    required int limit,
+  }) {
+    const s = FuntaLocalCacheService.safeCacheSegment;
+    return 'dest_list_${s(city)}_${s(category)}_${s(search)}_${s(sort)}_'
+        '${s(duration)}_${minRating ?? 0}_${lat?.toStringAsFixed(2) ?? 'x'}_'
+        '${lng?.toStringAsFixed(2) ?? 'x'}_${radiusKm ?? 0}_p${page}_l$limit';
   }
 
   Map<String, dynamic> _decodeJsonMap(String body) {

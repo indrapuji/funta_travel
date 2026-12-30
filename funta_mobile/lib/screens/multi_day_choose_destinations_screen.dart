@@ -6,6 +6,7 @@ import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
+import '../widgets/funta_smart_image.dart';
 import 'multi_day_organize_days_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
@@ -222,7 +223,7 @@ class _MultiDayChooseDestinationsScreenState
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset(
+                        FuntaSmartImage(
                           item.img,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => _imageFallback(),

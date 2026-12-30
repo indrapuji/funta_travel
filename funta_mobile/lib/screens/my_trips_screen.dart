@@ -16,6 +16,7 @@ import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
 import 'single_day_create_trip_screen.dart';
 import 'multi_day_itinerary_result_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_itinerary_result_screen.dart';
 
 class MyTripsScreen extends StatefulWidget {
@@ -1758,7 +1759,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               children: [
                 ColoredBox(
                   color: const Color(0xFF2F2F42),
-                  child: Image.asset(
+                  child: FuntaSmartImage(
                     imageAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const Center(
@@ -2145,7 +2146,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               height: 88,
               child: ColoredBox(
                 color: FuntaColors.surfaceContainerLow,
-                child: Image.asset(
+                child: FuntaSmartImage(
                   imageAsset,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const Center(
@@ -2336,7 +2337,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               width: 176,
               height: 176,
               color: FuntaColors.surfaceContainerLow,
-              child: Image.asset(
+              child: FuntaSmartImage(
                 copy.imageAsset,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const Center(

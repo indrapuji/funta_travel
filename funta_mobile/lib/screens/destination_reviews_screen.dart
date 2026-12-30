@@ -4,6 +4,7 @@ import '../models/destination_model.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/funta_smart_image.dart';
 
 enum _ReviewFilter { all, withPhotos, fiveStars }
 
@@ -197,7 +198,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: Image.asset(
+              child: FuntaSmartImage(
                 assetPath,
                 fit: BoxFit.contain,
               ),
@@ -497,7 +498,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    Image.asset(photo, fit: BoxFit.cover),
+                                    FuntaSmartImage(photo, fit: BoxFit.cover),
                                     if (isLast)
                                       Container(
                                         color: Colors.black
@@ -676,7 +677,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                 children: [
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
-                                    child: Image.asset(
+                                    child: FuntaSmartImage(
                                       _attachedPhotos[idx],
                                       width: 64,
                                       height: 64,
@@ -992,7 +993,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                         child: ClipRRect(
                                           borderRadius:
                                               BorderRadius.circular(14),
-                                          child: Image.asset(
+                                          child: FuntaSmartImage(
                                             photo,
                                             width: 116,
                                             height: 88,

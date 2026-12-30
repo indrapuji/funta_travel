@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_choose_destinations_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
@@ -14,6 +15,7 @@ class SingleDayTripDraft {
   final String tripName;
   final String city;
   final String hotel;
+  final String? endLocation;
   final DateTime tripDate;
   final TimeOfDay departureTime;
   final TimeOfDay returnTime;
@@ -24,6 +26,7 @@ class SingleDayTripDraft {
     required this.tripName,
     required this.city,
     required this.hotel,
+    this.endLocation,
     required this.tripDate,
     required this.departureTime,
     required this.returnTime,
@@ -35,6 +38,8 @@ class SingleDayTripDraft {
     String? tripName,
     String? city,
     String? hotel,
+    String? endLocation,
+    bool clearEndLocation = false,
     DateTime? tripDate,
     TimeOfDay? departureTime,
     TimeOfDay? returnTime,
@@ -45,11 +50,51 @@ class SingleDayTripDraft {
       tripName: tripName ?? this.tripName,
       city: city ?? this.city,
       hotel: hotel ?? this.hotel,
+      endLocation: clearEndLocation ? null : (endLocation ?? this.endLocation),
       tripDate: tripDate ?? this.tripDate,
       departureTime: departureTime ?? this.departureTime,
       returnTime: returnTime ?? this.returnTime,
       transport: transport ?? this.transport,
       pace: pace ?? this.pace,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'trip_name': tripName,
+        'city': city,
+        'hotel': hotel,
+        if (endLocation != null && endLocation!.trim().isNotEmpty)
+          'end_location': endLocation!.trim(),
+        'trip_date_ms': tripDate.millisecondsSinceEpoch,
+        'departure_hour': departureTime.hour,
+        'departure_minute': departureTime.minute,
+        'return_hour': returnTime.hour,
+        'return_minute': returnTime.minute,
+        'transport': transport,
+        'pace': pace,
+      };
+
+  factory SingleDayTripDraft.fromJson(Map<String, dynamic> json) {
+    final dateMs = (json['trip_date_ms'] as num?)?.toInt();
+    final rawEnd = (json['end_location'] as String?)?.trim();
+    return SingleDayTripDraft(
+      tripName: (json['trip_name'] as String?) ?? '',
+      city: (json['city'] as String?) ?? 'Jakarta, Indonesia',
+      hotel: (json['hotel'] as String?) ?? '',
+      endLocation: (rawEnd != null && rawEnd.isNotEmpty) ? rawEnd : null,
+      tripDate: dateMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(dateMs)
+          : DateTime.now(),
+      departureTime: TimeOfDay(
+        hour: (json['departure_hour'] as num?)?.toInt() ?? 8,
+        minute: (json['departure_minute'] as num?)?.toInt() ?? 0,
+      ),
+      returnTime: TimeOfDay(
+        hour: (json['return_hour'] as num?)?.toInt() ?? 20,
+        minute: (json['return_minute'] as num?)?.toInt() ?? 0,
+      ),
+      transport: (json['transport'] as String?) ?? 'Public Transportation',
+      pace: (json['pace'] as String?) ?? 'Balanced',
     );
   }
 }
@@ -153,8 +198,9 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
   void initState() {
     super.initState();
     final d = widget.initialDraft;
-    final initialCity =
-        (d != null && d.city.trim().isNotEmpty) ? d.city.trim() : _defaultCity;
+    final initialCity = (d != null && d.city.trim().isNotEmpty)
+        ? d.city.trim()
+        : _defaultCity;
     final initialCityShort = initialCity.split(',').first.trim();
     final safeInitialCityShort =
         initialCityShort.isNotEmpty ? initialCityShort : 'Jakarta';
@@ -564,8 +610,8 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
                         if (i > 0) const SizedBox(height: 8),
                         _buildStayOptionTile(
                           option: stayOptions[i],
-                          isSelected:
-                              currentHotel == stayOptions[i].name.toLowerCase(),
+                          isSelected: currentHotel ==
+                              stayOptions[i].name.toLowerCase(),
                           onTap: () => Navigator.of(sheetContext)
                               .pop(stayOptions[i].name),
                         ),
@@ -896,7 +942,7 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
+          FuntaSmartImage(
             SmartLoopService.heroImageForCity(_cityShort),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => Container(

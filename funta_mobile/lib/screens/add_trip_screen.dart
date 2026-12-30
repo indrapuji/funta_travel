@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/user_trip_models.dart';
 import '../repositories/auth_trip_repository.dart';
+import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 
 class AddTripScreen extends StatefulWidget {
@@ -184,17 +185,29 @@ class _AddTripScreenState extends State<AddTripScreen> {
         widget.onSave?.call(created);
         Navigator.of(context).pop(created);
       } on AuthTripApiException catch (e) {
+        if (e.statusCode >= 500) {
+          await ActiveTripProgressService.instance.queueCreateTrip(
+            draft,
+            token: token,
+          );
+          if (!mounted) return;
+          widget.onSave?.call(draft);
+          Navigator.of(context).pop(draft);
+          return;
+        }
         if (!mounted) return;
         setState(() {
           _errorText = e.message;
           _isSaving = false;
         });
       } catch (_) {
+        await ActiveTripProgressService.instance.queueCreateTrip(
+          draft,
+          token: token,
+        );
         if (!mounted) return;
-        setState(() {
-          _errorText = 'Failed to add trip. Please try again.';
-          _isSaving = false;
-        });
+        widget.onSave?.call(draft);
+        Navigator.of(context).pop(draft);
       }
       return;
     }

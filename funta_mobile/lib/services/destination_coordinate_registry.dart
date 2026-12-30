@@ -6,6 +6,20 @@ import '../models/destination_model.dart';
 
 typedef RegistryGeoCoord = ({double lat, double lng});
 
+typedef RegistryCatalogItem = ({
+  String id,
+  String name,
+  String city,
+  String district,
+  String category,
+  String openHours,
+  int estimatedVisitMins,
+  String imageUrl,
+  double lat,
+  double lng,
+  double rating,
+});
+
 /// Single in-memory source of truth for destination GPS coordinates, ticket
 /// prices, and categories across `SmartLoopService` and
 /// `google_maps_route_launcher.dart`.
@@ -19,6 +33,7 @@ class DestinationCoordinateRegistry {
   static final Map<String, RegistryGeoCoord> _coordsById = {};
   static final Map<String, int> _ticketPricesById = {};
   static final Map<String, String> _categoriesById = {};
+  static final Map<String, RegistryCatalogItem> _catalogById = {};
   static bool _assetPreloaded = false;
 
   /// Legacy itinerary slug aliases mapped to canonical `destinations_db.json` IDs.
@@ -65,6 +80,13 @@ class DestinationCoordinateRegistry {
     double lng, {
     int? ticketPriceIdr,
     String? category,
+    String? name,
+    String? city,
+    String? district,
+    String? openHours,
+    int? estimatedVisitMins,
+    String? imageUrl,
+    double? rating,
   }) {
     final norm = id.trim().toLowerCase();
     if (norm.isEmpty || !lat.isFinite || !lng.isFinite) return;
@@ -74,6 +96,21 @@ class DestinationCoordinateRegistry {
     }
     if (category != null && category.trim().isNotEmpty) {
       _categoriesById[norm] = category.trim();
+    }
+    if (name != null && name.trim().isNotEmpty && city != null && city.trim().isNotEmpty) {
+      _catalogById[norm] = (
+        id: id.trim(),
+        name: name.trim(),
+        city: city.trim(),
+        district: (district ?? city).trim(),
+        category: (category ?? 'Culture').trim(),
+        openHours: (openHours ?? '08:00 - 18:00').trim(),
+        estimatedVisitMins: (estimatedVisitMins ?? 90).clamp(30, 300),
+        imageUrl: (imageUrl ?? '').trim(),
+        lat: lat,
+        lng: lng,
+        rating: rating ?? 4.5,
+      );
     }
   }
 
@@ -85,6 +122,13 @@ class DestinationCoordinateRegistry {
       destination.longitude,
       ticketPriceIdr: destination.ticketPriceIdr,
       category: destination.category,
+      name: destination.name,
+      city: destination.city,
+      district: destination.district,
+      openHours: destination.openHours,
+      estimatedVisitMins: destination.estimatedVisitMins,
+      imageUrl: destination.imageUrl,
+      rating: destination.rating,
     );
   }
 
@@ -104,8 +148,9 @@ class DestinationCoordinateRegistry {
     try {
       final raw = await rootBundle.loadString(assetPath);
       final decoded = jsonDecode(raw);
-      final list =
-          decoded is Map<String, dynamic> ? decoded['destinations'] : decoded;
+      final list = decoded is Map<String, dynamic>
+          ? decoded['destinations']
+          : decoded;
       if (list is List) {
         for (final item in list) {
           if (item is Map<String, dynamic>) {
@@ -119,8 +164,17 @@ class DestinationCoordinateRegistry {
                 id,
                 lat.toDouble(),
                 lng.toDouble(),
-                ticketPriceIdr: ticketPrice is num ? ticketPrice.toInt() : null,
+                ticketPriceIdr:
+                    ticketPrice is num ? ticketPrice.toInt() : null,
                 category: category is String ? category : null,
+                name: item['name'] as String?,
+                city: item['city'] as String?,
+                district: item['district'] as String?,
+                openHours: item['open_hours'] as String?,
+                estimatedVisitMins:
+                    (item['estimated_visit_mins'] as num?)?.toInt(),
+                imageUrl: (item['image_asset'] ?? item['image_url']) as String?,
+                rating: (item['rating'] as num?)?.toDouble(),
               );
             }
           }
@@ -130,6 +184,30 @@ class DestinationCoordinateRegistry {
     } catch (_) {
       // Leave registry empty; callers fall back gracefully to city/area coords.
     }
+  }
+
+  /// Returns canonical ID for legacy slug aliases, or normalized ID itself.
+  static String resolveCanonicalId(String id) {
+    final norm = id.trim().toLowerCase();
+    return _slugAliases[norm] ?? norm;
+  }
+
+  /// Returns registered catalog items matching [city] (or all when empty).
+  static List<RegistryCatalogItem> lookupCityItems(String city) {
+    final target = city.split(',').first.trim().toLowerCase();
+    if (target.isEmpty) {
+      return _catalogById.values.toList(growable: false);
+    }
+    return _catalogById.values.where((item) {
+      final itemCity = item.city.toLowerCase();
+      if (target == 'bali' || target == 'denpasar') {
+        return itemCity.contains('denpasar') || itemCity.contains('bali');
+      }
+      if (target == 'jogja' || target == 'yogyakarta') {
+        return itemCity.contains('yogyakarta') || itemCity.contains('jogja');
+      }
+      return itemCity.contains(target);
+    }).toList(growable: false);
   }
 
   /// Looks up coordinates by destination ID or legacy slug alias.

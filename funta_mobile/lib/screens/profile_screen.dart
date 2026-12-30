@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../models/user_profile_models.dart';
+import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'bookmarks_screen.dart';
@@ -376,6 +378,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       widget.onLogout!();
       return;
     }
+    unawaited(FuntaSessionService.instance.clearSession());
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,

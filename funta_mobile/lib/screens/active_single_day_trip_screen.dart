@@ -9,6 +9,7 @@ import 'plan_first_trip_screen.dart';
 import 'single_day_live_navigation_screen.dart';
 import 'single_day_trip_completed_screen.dart';
 
+import '../widgets/funta_smart_image.dart';
 export '../data/active_single_day_trip_data.dart' show SingleDayStopItem;
 
 class ActiveSingleDayTripScreen extends StatefulWidget {
@@ -223,8 +224,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                 if (replaceIdx >= 0) {
                   _activeStops[replaceIdx] = oldStop;
                 } else {
-                  _activeStops.insert(
-                      idx.clamp(0, _activeStops.length), oldStop);
+                  _activeStops.insert(idx.clamp(0, _activeStops.length), oldStop);
                 }
                 _visitedIds.remove(alt.id);
                 if (wasVisited) {
@@ -265,8 +265,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
   int get _progressPct => (_progressRatio * 100).round();
 
-  ActiveTransportKey get _modeKey =>
-      ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
+  ActiveTransportKey get _modeKey => ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
 
   ActiveTransportMeta get _modeMeta => kActiveTransportMeta[_modeKey]!;
 
@@ -1960,7 +1959,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                 opacity: isDone ? 0.8 : 1.0,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.asset(
+                  child: FuntaSmartImage(
                     stop.imageAsset,
                     width: 80,
                     height: 80,

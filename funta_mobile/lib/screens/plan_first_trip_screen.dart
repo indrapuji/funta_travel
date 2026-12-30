@@ -7,6 +7,7 @@ import '../services/plan_first_trip_service.dart';
 import '../theme/funta_theme.dart';
 import 'multi_day_create_trip_screen.dart';
 import 'picked_for_you_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_create_trip_screen.dart';
 
 class PlanFirstTripScreen extends StatefulWidget {
@@ -827,7 +828,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                               const Icon(
                                 Icons.arrow_forward_rounded,
                                 size: 20,
-                              ),
+                                    ),
                             ],
                           ),
                         ),
@@ -1258,7 +1259,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.asset(
+                        child: FuntaSmartImage(
                           preset.imageAsset,
                           height: 80,
                           width: double.infinity,
@@ -2001,8 +2002,9 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
   void _panToPin(DraftPin target, {double? minZoom}) {
     if (!_mapReady) return;
     final currentZoom = _mapController.camera.zoom;
-    final nextZoom =
-        minZoom != null && currentZoom < minZoom ? minZoom : currentZoom;
+    final nextZoom = minZoom != null && currentZoom < minZoom
+        ? minZoom
+        : currentZoom;
     _mapController.move(LatLng(target.lat, target.lng), nextZoom);
   }
 
@@ -2220,187 +2222,198 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                   ),
                 ),
 
-                // Top Floating Header + Area Chips
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            InkWell(
-                              onTap: () => Navigator.of(context).pop(),
-                              borderRadius: BorderRadius.circular(999),
-                              child: Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: FuntaColors.surfaceContainerLowest
-                                      .withValues(alpha: 0.95),
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF202033)
-                                          .withValues(alpha: 0.08),
-                                      blurRadius: 14,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: const Icon(
-                                  Icons.close_rounded,
-                                  size: 20,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: FuntaColors.surfaceContainerLowest
-                                      .withValues(alpha: 0.95),
-                                  borderRadius: BorderRadius.circular(999),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF202033)
-                                          .withValues(alpha: 0.08),
-                                      blurRadius: 14,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      'Pin Start in ${widget.preset.shortName}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
+                      // Top Floating Header + Area Chips
+                      SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).pop(),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: FuntaColors
+                                            .surfaceContainerLowest
+                                            .withValues(alpha: 0.95),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF202033)
+                                                .withValues(alpha: 0.08),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        size: 20,
                                         color: FuntaColors.onSurface,
                                       ),
                                     ),
-                                    const Text(
-                                      'Tap anywhere on map or use GPS',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: FuntaColors.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: FuntaColors
+                                            .surfaceContainerLowest
+                                            .withValues(alpha: 0.95),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF202033)
+                                                .withValues(alpha: 0.08),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            'Pin Start in ${widget.preset.shortName}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: FuntaColors.onSurface,
+                                            ),
+                                          ),
+                                          const Text(
+                                            'Tap anywhere on map or use GPS',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: FuntaColors.primary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  ),
+                                  const SizedBox(width: 48),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                height: 34,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  children: [
+                                    InkWell(
+                                      onTap: _useMyLocation,
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: FuntaColors.tertiaryFixed,
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.my_location_rounded,
+                                              size: 15,
+                                              color:
+                                                  FuntaColors.onTertiaryFixed,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              _isLocating
+                                                  ? 'Locating...'
+                                                  : 'Based on My Location',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color:
+                                                    FuntaColors.onTertiaryFixed,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ...widget.preset.areas.map((areaItem) {
+                                      final active =
+                                          _draftPin.area == areaItem.area;
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 8),
+                                        child: InkWell(
+                                          onTap: () => _setDraftPin(
+                                            DraftPin(
+                                              name:
+                                                  '${areaItem.area} Hub, ${widget.preset.shortName}',
+                                              area: areaItem.area,
+                                              x: areaItem.x,
+                                              y: areaItem.y,
+                                              lat: areaItem.lat,
+                                              lng: areaItem.lng,
+                                            ),
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                            ),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: active
+                                                  ? FuntaColors.primary
+                                                  : FuntaColors
+                                                      .surfaceContainerLowest
+                                                      .withValues(alpha: 0.95),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              areaItem.chip,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: active
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w600,
+                                                color: active
+                                                    ? FuntaColors.onPrimary
+                                                    : FuntaColors
+                                                        .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
                                   ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 48),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          height: 34,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            children: [
-                              InkWell(
-                                onTap: _useMyLocation,
-                                borderRadius: BorderRadius.circular(999),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: FuntaColors.tertiaryFixed,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.my_location_rounded,
-                                        size: 15,
-                                        color: FuntaColors.onTertiaryFixed,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _isLocating
-                                            ? 'Locating...'
-                                            : 'Based on My Location',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: FuntaColors.onTertiaryFixed,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ...widget.preset.areas.map((areaItem) {
-                                final active = _draftPin.area == areaItem.area;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: InkWell(
-                                    onTap: () => _setDraftPin(
-                                      DraftPin(
-                                        name:
-                                            '${areaItem.area} Hub, ${widget.preset.shortName}',
-                                        area: areaItem.area,
-                                        x: areaItem.x,
-                                        y: areaItem.y,
-                                        lat: areaItem.lat,
-                                        lng: areaItem.lng,
-                                      ),
-                                    ),
-                                    borderRadius: BorderRadius.circular(999),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                      ),
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: active
-                                            ? FuntaColors.primary
-                                            : FuntaColors.surfaceContainerLowest
-                                                .withValues(alpha: 0.95),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      child: Text(
-                                        areaItem.chip,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: active
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                          color: active
-                                              ? FuntaColors.onPrimary
-                                              : FuntaColors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                      ),
+                    ],
             ),
           ),
 
@@ -2532,3 +2545,4 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
     );
   }
 }
+

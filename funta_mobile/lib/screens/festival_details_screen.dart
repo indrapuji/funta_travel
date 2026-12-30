@@ -6,6 +6,7 @@ import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/destination_map_preview.dart';
 import 'explore_destinations_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'picked_for_you_screen.dart';
 
 class FestivalDetailsScreen extends StatefulWidget {
@@ -229,7 +230,7 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(widget.festival.imageAsset, fit: BoxFit.cover),
+          FuntaSmartImage(widget.festival.imageAsset, fit: BoxFit.cover),
           Positioned(
             top: 0,
             left: 0,

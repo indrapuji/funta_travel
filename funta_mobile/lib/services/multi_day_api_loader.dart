@@ -116,12 +116,22 @@ class MultiDayApiLoader {
     }
 
     final origin = SmartLoopService.resolveOriginCoords(draft.hotel, draft.city);
+    final hasCustomEnd = (draft.endLocation ?? '').trim().isNotEmpty;
+    final lastDayEndOrigin = hasCustomEnd
+        ? SmartLoopService.resolveEndpointCoords(
+            endLocation: draft.endLocation,
+            hotel: draft.hotel,
+            city: draft.city,
+          )
+        : null;
     final departureMin =
         SmartLoopService.parseTimeMinutes(draft.departureTime) ?? (9 * 60);
     final clusters = SmartLoopService.clusterStopsIntoDays<ActiveTripStop>(
       stops: chosen,
       dayCount: dayCount,
       origin: origin,
+      lastDayEndOrigin: lastDayEndOrigin,
+      pace: draft.pace,
       travelMode: draft.transport,
       idOf: (s) => s.id,
       nameOf: (s) => s.name,
@@ -135,10 +145,18 @@ class MultiDayApiLoader {
 
     final travelMode = SmartLoopService.normalizeTravelMode(draft.transport);
     final hotelName = draft.hotel.split(',').first.trim();
+    final endName = hasCustomEnd
+        ? draft.endLocation!.split(',').first.trim()
+        : hotelName;
     final plans = <ActiveTripDayPlan>[];
 
     for (int i = 0; i < clusters.length; i++) {
       final cluster = clusters[i];
+      final isLastDay = i == clusters.length - 1;
+      final dayDest = (isLastDay && lastDayEndOrigin != null)
+          ? lastDayEndOrigin
+          : origin;
+      final dayDestName = (isLastDay && hasCustomEnd) ? endName : hotelName;
       double distKm = 12.0;
       int transitMin = 35;
       var dayStops = cluster.stops;
@@ -152,9 +170,9 @@ class MultiDayApiLoader {
               'longitude': origin.lng,
             },
             destination: {
-              'name': hotelName,
-              'latitude': origin.lat,
-              'longitude': origin.lng,
+              'name': dayDestName,
+              'latitude': dayDest.lat,
+              'longitude': dayDest.lng,
             },
             waypoints: cluster.stops.map((s) {
               final c = SmartLoopService.resolveStopCoords(
@@ -176,6 +194,7 @@ class MultiDayApiLoader {
             departureTime: draft.departureTime,
             tripWeekday: draft.checkin.add(Duration(days: i)).weekday,
             pace: draft.pace,
+            city: cityShort,
           );
           final orderRaw = res['optimized_waypoint_order'];
           if (orderRaw is List && orderRaw.length == cluster.stops.length) {

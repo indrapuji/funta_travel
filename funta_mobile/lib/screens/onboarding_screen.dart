@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import 'main_shell_screen.dart';
 import 'login_screen.dart';
@@ -92,22 +94,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _skipToAuth() {
+    unawaited(FuntaSessionService.instance.markOnboardingSeen());
     _goToPage(3);
   }
 
   void _openRegister() {
+    unawaited(FuntaSessionService.instance.markOnboardingSeen());
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const RegisterScreen()),
     );
   }
 
   void _openLogin() {
+    unawaited(FuntaSessionService.instance.markOnboardingSeen());
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
   }
 
   void _continueGuest() {
+    unawaited(FuntaSessionService.instance.saveGuestSession());
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => const MainShellScreen(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/destination_model.dart';
 import '../theme/funta_theme.dart';
 import 'funta_buttons.dart';
+import 'funta_smart_image.dart';
 
 export '../models/destination_model.dart';
 
@@ -42,7 +43,7 @@ class FuntaTripCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset(
+                FuntaSmartImage(
                   trip.imageAsset,
                   fit: BoxFit.cover,
                 ),
@@ -213,7 +214,7 @@ class FuntaDestinationCard extends StatelessWidget {
             Stack(
               children: [
                 if (destination.imageAsset != null)
-                  Image.asset(
+                  FuntaSmartImage(
                     destination.imageAsset!,
                     width: double.infinity,
                     height: 124,

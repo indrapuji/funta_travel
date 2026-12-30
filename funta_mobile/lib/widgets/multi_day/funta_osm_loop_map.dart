@@ -39,6 +39,8 @@ class FuntaOsmRouteLoop {
 class FuntaOsmLoopMap extends StatefulWidget {
   final LatLng hotelPoint;
   final String hotelLabel;
+  final LatLng? endPoint;
+  final String? endLabel;
   final List<FuntaOsmRouteLoop> loops;
   final List<FuntaOsmStopMarker> stopMarkers;
   final int? selectedStopFlatIndex;
@@ -55,6 +57,8 @@ class FuntaOsmLoopMap extends StatefulWidget {
     super.key,
     required this.hotelPoint,
     required this.hotelLabel,
+    this.endPoint,
+    this.endLabel,
     required this.loops,
     required this.stopMarkers,
     this.selectedStopFlatIndex,
@@ -100,6 +104,7 @@ class _FuntaOsmLoopMapState extends State<FuntaOsmLoopMap> {
     if (!_mapReady) return;
     final pts = <LatLng>[
       widget.hotelPoint,
+      if (widget.endPoint != null) widget.endPoint!,
       ...widget.stopMarkers.map((s) => s.point),
     ];
     try {
@@ -303,9 +308,47 @@ class _FuntaOsmLoopMapState extends State<FuntaOsmLoopMap> {
     );
   }
 
+  Marker _buildEndMarker(LatLng pt) {
+    final badge = Center(
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFB45309),
+          border: Border.all(color: Colors.white, width: 2.4),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF202033).withValues(alpha: 0.22),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.flag_rounded,
+          size: 15,
+          color: Colors.white,
+        ),
+      ),
+    );
+    return Marker(
+      point: pt,
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      child: Semantics(
+        label: 'Drop-off finish: ${widget.endLabel ?? 'Destination'}',
+        child: badge,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final polylines = _buildPolylines();
+    final endPt = widget.endPoint;
     return Container(
       color: const Color(0xFFEEF3F7),
       child: Stack(
@@ -337,6 +380,7 @@ class _FuntaOsmLoopMapState extends State<FuntaOsmLoopMap> {
                 MarkerLayer(
                   markers: [
                     ..._buildOrderedStopMarkers(),
+                    if (endPt != null) _buildEndMarker(endPt),
                     _buildHotelMarker(),
                   ],
                 ),

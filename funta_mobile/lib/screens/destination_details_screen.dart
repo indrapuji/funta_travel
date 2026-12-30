@@ -5,6 +5,7 @@ import '../repositories/funta_api_repository.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/destination_map_preview.dart';
 import 'destination_reviews_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'explore_destinations_screen.dart';
 
 class DestinationDetailsScreen extends StatefulWidget {
@@ -239,7 +240,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                     fit: StackFit.expand,
                     children: [
                       if (dest.imageAsset != null)
-                        Image.asset(dest.imageAsset!, fit: BoxFit.cover)
+                        FuntaSmartImage(dest.imageAsset, fit: BoxFit.cover)
                       else
                         _buildHeroFallback(),
                       Container(
@@ -942,7 +943,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                                       child: Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          Image.asset(
+                                          FuntaSmartImage(
                                             previewPhotos[idx],
                                             fit: BoxFit.cover,
                                           ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/funta_smart_image.dart';
 import 'plan_first_trip_screen.dart';
 
 class SingleDayCompletedStop {
@@ -885,7 +886,7 @@ class _SingleDayTripCompletedScreenState
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.asset(
+            child: FuntaSmartImage(
               stop.imageAsset,
               width: 48,
               height: 48,

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../data/destinations_data.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/profile_favorite_repository.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/debug_screen_logger.dart';
 import '../widgets/home_bottom_nav.dart';
@@ -84,7 +86,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     ActiveTripProgressService.instance.setAuthSession(
       authToken: widget.isGuest ? null : widget.authToken,
       syncedTripId: (!widget.isGuest && widget.authToken != null)
-          ? 'trip_003'
+          ? (ActiveTripProgressService.instance.syncedTripId ?? 'trip_003')
           : null,
     );
     debugLogTabScreen(_activeTab, action: 'TAB_INIT');
@@ -125,6 +127,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ..clear()
           ..addAll(fetchedFavs.favoriteIds);
       });
+      unawaited(
+        FuntaSessionService.instance.updateUserInfo(
+          userName: fetchedProfile.name,
+          userEmail: fetchedProfile.email,
+        ),
+      );
     } catch (_) {
       // Keep cached/fallback profile silently on initial hydration error.
     }
@@ -137,6 +145,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 
   void _logout() {
+    unawaited(FuntaSessionService.instance.clearSession());
+    ActiveTripProgressService.instance.setAuthSession(authToken: null);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -272,7 +282,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
         visitedCitiesCount: _profile.stats.visitedCities,
         isGuest: widget.isGuest,
         showBottomNav: false,
-        onProfileUpdated: (updated) => setState(() => _profile = updated),
+        onProfileUpdated: (updated) {
+          setState(() => _profile = updated);
+          unawaited(
+            FuntaSessionService.instance.updateUserInfo(
+              userName: updated.name,
+              userEmail: updated.email,
+            ),
+          );
+        },
         onPreferencesUpdated: (updated) =>
             setState(() => _preferences = updated),
         onToggleFavorite: toggleFavorite,

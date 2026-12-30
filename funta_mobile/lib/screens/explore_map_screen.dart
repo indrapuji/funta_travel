@@ -7,6 +7,7 @@ import '../services/location_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/explore_filter_sheet.dart';
 import '../widgets/home_bottom_nav.dart';
+import '../widgets/funta_smart_image.dart';
 import '../widgets/location_picker_pill.dart';
 
 const Map<String, LatLng> _cityCenters = {
@@ -1284,7 +1285,7 @@ class _MapDestinationPreviewCard extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: destination.imageAsset != null
-                    ? Image.asset(
+                    ? FuntaSmartImage(
                         destination.imageAsset!,
                         width: 70,
                         height: 68,

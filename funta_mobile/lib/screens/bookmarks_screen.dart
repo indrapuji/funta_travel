@@ -8,6 +8,7 @@ import '../widgets/home_bottom_nav.dart';
 import 'destination_details_screen.dart';
 import 'festival_details_screen.dart';
 import 'festivals_events_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'my_trips_screen.dart';
 
 class BookmarksScreen extends StatefulWidget {
@@ -716,7 +717,7 @@ class _FeaturedFestivalBookmarkCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
+                  FuntaSmartImage(
                     festival.imageAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(
@@ -958,7 +959,7 @@ class _CompactFestivalBookmarkCard extends StatelessWidget {
               child: SizedBox(
                 width: 96,
                 height: 96,
-                child: Image.asset(
+                child: FuntaSmartImage(
                   festival.imageAsset,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
@@ -1118,7 +1119,7 @@ class _PlaceBookmarkGridCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
+                  FuntaSmartImage(
                     destination.imageUrl,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(

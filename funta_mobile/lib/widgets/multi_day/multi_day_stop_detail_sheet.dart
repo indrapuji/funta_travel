@@ -5,6 +5,7 @@ import '../../models/multi_day_models.dart';
 import '../../services/smart_loop_service.dart';
 import '../../theme/funta_theme.dart';
 import '../../utils/multi_day_formatters.dart';
+import '../funta_smart_image.dart';
 
 /// Modal bottom sheet showing entry fee, open hours, duration, highlights, and
 /// ticket tips for a stop inside the Multi-Day itinerary result screen.
@@ -87,7 +88,7 @@ class MultiDayStopDetailSheet extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.asset(
+                      FuntaSmartImage(
                         stop.imageAsset,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(

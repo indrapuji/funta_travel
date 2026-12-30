@@ -24,6 +24,38 @@ class SingleDayStopItem {
     required this.imageAsset,
     this.mapCoord = const Offset(185, 236),
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        if (guideKey != null) 'guide_key': guideKey,
+        'name': name,
+        'area': area,
+        'time': time,
+        'duration': duration,
+        'open_hours': openHours,
+        'transit': transit,
+        'image_asset': imageAsset,
+        'map_dx': mapCoord.dx,
+        'map_dy': mapCoord.dy,
+      };
+
+  factory SingleDayStopItem.fromJson(Map<String, dynamic> json) {
+    return SingleDayStopItem(
+      id: (json['id'] as String?) ?? '',
+      guideKey: json['guide_key'] as String?,
+      name: (json['name'] as String?) ?? '',
+      area: (json['area'] as String?) ?? '',
+      time: (json['time'] as String?) ?? '',
+      duration: (json['duration'] as String?) ?? '90m',
+      openHours: (json['open_hours'] as String?) ?? '08:00 - 17:00',
+      transit: (json['transit'] as String?) ?? '',
+      imageAsset: (json['image_asset'] as String?) ?? '',
+      mapCoord: Offset(
+        (json['map_dx'] as num?)?.toDouble() ?? 185.0,
+        (json['map_dy'] as num?)?.toDouble() ?? 236.0,
+      ),
+    );
+  }
 }
 
 class SingleTransitRide {

@@ -134,11 +134,33 @@ class _MultiDayItineraryResultScreenState
     _hydrateComputedDays();
   }
 
+  bool get _hasCustomEnd => (_draft.endLocation ?? '').trim().isNotEmpty;
+
+  String get _endShort =>
+      _hasCustomEnd ? _draft.endLocation!.trim() : _draft.hotel;
+
+  bool _isCustomEndDay(int? dayIdx) =>
+      _hasCustomEnd &&
+      _dayPlans.isNotEmpty &&
+      dayIdx != null &&
+      dayIdx == _dayPlans.length - 1;
+
   Future<void> _hydrateComputedDays() async {
     final origin = SmartLoopService.resolveOriginCoords(
       _draft.hotel,
       _draft.city,
     );
+    final endCoord = _hasCustomEnd
+        ? SmartLoopService.resolveEndpointCoords(
+            endLocation: _draft.endLocation,
+            hotel: _draft.hotel,
+            city: _draft.city,
+          )
+        : origin;
+    final hotelName = _draft.hotel.split(',').first.trim();
+    final endName = _hasCustomEnd
+        ? _draft.endLocation!.split(',').first.trim()
+        : hotelName;
     final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
     final updated = <int, Map<String, dynamic>>{};
     final updatedPlans = List<ActiveTripDayPlan>.from(_dayPlans);
@@ -148,17 +170,20 @@ class _MultiDayItineraryResultScreenState
         () async {
           final dp = _dayPlans[i];
           if (dp.stops.isEmpty) return;
+          final isCustomLast = _isCustomEndDay(i);
+          final destCoord = isCustomLast ? endCoord : origin;
+          final destName = isCustomLast ? endName : hotelName;
           try {
             final res = await FuntaApiRepository.instance.computeRoute(
               origin: {
-                'name': _draft.hotel.split(',').first.trim(),
+                'name': hotelName,
                 'latitude': origin.lat,
                 'longitude': origin.lng,
               },
               destination: {
-                'name': _draft.hotel.split(',').first.trim(),
-                'latitude': origin.lat,
-                'longitude': origin.lng,
+                'name': destName,
+                'latitude': destCoord.lat,
+                'longitude': destCoord.lng,
               },
               waypoints: dp.stops.map((s) {
                 final c = SmartLoopService.resolveStopCoords(
@@ -180,6 +205,7 @@ class _MultiDayItineraryResultScreenState
               departureTime: _draft.departureTime,
               tripWeekday: _draft.checkin.add(Duration(days: i)).weekday,
               pace: _draft.pace,
+              city: _inferredCity,
             );
             updated[i] = res;
             final distKm = (res['distance_km'] as num?)?.toDouble();
@@ -401,8 +427,18 @@ class _MultiDayItineraryResultScreenState
       ];
     }
 
+    final isCustomLast = _isCustomEndDay(dayIdx);
+    final endOrigin = isCustomLast
+        ? SmartLoopService.resolveEndpointCoords(
+            endLocation: _draft.endLocation,
+            hotel: _draft.hotel,
+            city: city,
+          )
+        : origin;
+
     return SmartLoopService.buildOpeningAwareSchedule(
       origin: origin,
+      endOrigin: endOrigin,
       orderedStops: dp.stops
           .map(
             (s) => (
@@ -768,6 +804,7 @@ class _MultiDayItineraryResultScreenState
                       const SizedBox(height: 20),
                       _buildDayTabsSection(
                         dayPlan: dp,
+                        dayIdx: dayIdx,
                         returnTimeStr: returnTimeStr,
                       ),
                       if (_computedByDay[dayIdx] != null ||
@@ -782,6 +819,7 @@ class _MultiDayItineraryResultScreenState
                       const SizedBox(height: 20),
                       _buildTimelineSection(
                         dayPlan: dp,
+                        dayIdx: dayIdx,
                         legMins: legMins,
                         stopWindows: stopWindows,
                         returnTimeStr: returnTimeStr,
@@ -1036,7 +1074,9 @@ class _MultiDayItineraryResultScreenState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Start & end at ${_draft.hotel}',
+                  _hasCustomEnd
+                      ? 'Start ${_draft.hotel} · End Day ${_dayPlans.length} at $_endShort'
+                      : 'Start & end at ${_draft.hotel}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1324,6 +1364,7 @@ class _MultiDayItineraryResultScreenState
 
   Widget _buildDayTabsSection({
     required ActiveTripDayPlan dayPlan,
+    required int dayIdx,
     required String returnTimeStr,
   }) {
     return Column(
@@ -1426,7 +1467,9 @@ class _MultiDayItineraryResultScreenState
               ),
               const SizedBox(width: 8),
               Text(
-                'Return $returnTimeStr',
+                _isCustomEndDay(dayIdx)
+                    ? 'Arrive $returnTimeStr'
+                    : 'Return $returnTimeStr',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1442,6 +1485,7 @@ class _MultiDayItineraryResultScreenState
 
   Widget _buildTimelineSection({
     required ActiveTripDayPlan dayPlan,
+    required int dayIdx,
     required List<int> legMins,
     required List<String> stopWindows,
     required String returnTimeStr,
@@ -1449,6 +1493,7 @@ class _MultiDayItineraryResultScreenState
   }) {
     final stops = dayPlan.stops;
     final effectiveDepartStr = daySchedule.effectiveDepartureTime;
+    final isCustomEnd = _isCustomEndDay(dayIdx);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1568,33 +1613,37 @@ class _MultiDayItineraryResultScreenState
         // Return Connector & Anchor
         const SizedBox(height: 10),
         _buildTransitConnector(
-          labelText: 'Stop ${stops.length} → Return',
+          labelText: isCustomEnd
+              ? 'Stop ${stops.length} → Finish'
+              : 'Stop ${stops.length} → Return',
           timeText:
               '${legMins.length > stops.length ? legMins.last : 15} min',
           legMin: legMins.length > stops.length ? legMins.last : 15,
           toId: 'return',
-          toName: _draft.hotel,
+          toName: isCustomEnd ? _endShort : _draft.hotel,
           guide: _transitGuideForLeg(
             fromId: stops.isNotEmpty ? stops.last.id : 'return',
             toId: 'return',
             fromName: stops.isNotEmpty ? stops.last.name : 'Last Stop',
-            toName: _draft.hotel,
+            toName: isCustomEnd ? _endShort : _draft.hotel,
           ),
         ),
         const SizedBox(height: 10),
         _buildAnchorCard(
           isStart: false,
           badgeText: 'FINISH · $returnTimeStr',
-          title: 'Back at ${_draft.hotel}',
+          title: isCustomEnd
+              ? 'Arrive at $_endShort'
+              : 'Back at ${_draft.hotel}',
           trailingWidget: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
               color: FuntaColors.surfaceContainer,
               borderRadius: BorderRadius.circular(999),
             ),
-            child: const Text(
-              'Circular',
-              style: TextStyle(
+            child: Text(
+              isCustomEnd ? 'Point-to-Point' : 'Circular',
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: FuntaColors.primary,

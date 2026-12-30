@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../network/mock_rest_server.dart';
+import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import 'login_screen.dart';
 import 'main_shell_screen.dart';
@@ -98,13 +99,29 @@ class _RegisterScreenState extends State<RegisterScreen>
     super.dispose();
   }
 
-  void _enterHome(String name, {bool isGuest = false}) {
+  Future<void> _enterHome(
+    String name, {
+    String? email,
+    bool isGuest = false,
+  }) async {
+    final token = isGuest ? null : MockRestServer.tokenEmptyTrips;
+    if (isGuest) {
+      await FuntaSessionService.instance.saveGuestSession(userName: name);
+    } else if (token != null) {
+      await FuntaSessionService.instance.saveAuthenticatedSession(
+        token: token,
+        userName: name,
+        userEmail: email,
+      );
+    }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => MainShellScreen(
           userName: name,
+          userEmail: email,
           isGuest: isGuest,
-          authToken: isGuest ? null : MockRestServer.tokenEmptyTrips,
+          authToken: token,
         ),
       ),
       (route) => false,
@@ -124,7 +141,10 @@ class _RegisterScreenState extends State<RegisterScreen>
       return;
     }
     FocusScope.of(context).unfocus();
-    _enterHome(_nameCtrl.text.trim());
+    _enterHome(
+      _nameCtrl.text.trim(),
+      email: _emailCtrl.text.trim(),
+    );
   }
 
   InputDecoration _fieldDecoration(String hint) {
@@ -272,23 +292,26 @@ class _RegisterScreenState extends State<RegisterScreen>
                             Expanded(
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () => Navigator.of(context).maybePop(),
-                                  child: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0x4D000000),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.chevron_left,
-                                      size: 20,
-                                      color: FuntaColors.onPrimary,
-                                    ),
-                                  ),
-                                ),
+                                child: Navigator.of(context).canPop()
+                                    ? InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () =>
+                                            Navigator.of(context).maybePop(),
+                                        child: Container(
+                                          width: 36,
+                                          height: 36,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0x4D000000),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.chevron_left,
+                                            size: 20,
+                                            color: FuntaColors.onPrimary,
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox(height: 36),
                               ),
                             ),
                             const Expanded(

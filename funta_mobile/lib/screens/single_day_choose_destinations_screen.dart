@@ -8,6 +8,7 @@ import '../repositories/destination_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'single_day_create_trip_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'single_day_optimize_route_screen.dart';
 
 const Color _kInverseSurface = Color(0xFF2F2F42);
@@ -40,6 +41,36 @@ class SingleDayDestinationItem {
     required this.img,
     required this.desc,
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'address': address,
+        'rating': rating,
+        'duration_min': durationMin,
+        'hours': hours,
+        'fee': fee,
+        'cat': cat,
+        'area': area,
+        'img': img,
+        'desc': desc,
+      };
+
+  factory SingleDayDestinationItem.fromJson(Map<String, dynamic> json) {
+    return SingleDayDestinationItem(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      address: (json['address'] as String?) ?? '',
+      rating: (json['rating'] as num?)?.toDouble() ?? 4.5,
+      durationMin: (json['duration_min'] as num?)?.toInt() ?? 90,
+      hours: (json['hours'] as String?) ?? '08:00 - 17:00',
+      fee: (json['fee'] as String?) ?? 'Free',
+      cat: (json['cat'] as String?) ?? 'Culture',
+      area: (json['area'] as String?) ?? '',
+      img: (json['img'] as String?) ?? '',
+      desc: (json['desc'] as String?) ?? '',
+    );
+  }
 }
 
 class _CategoryChipData {
@@ -388,8 +419,8 @@ class _SingleDayChooseDestinationsScreenState
   }
 
   int get _windowMin {
-    final startMins = widget.draft.departureTime.hour * 60 +
-        widget.draft.departureTime.minute;
+    final startMins =
+        widget.draft.departureTime.hour * 60 + widget.draft.departureTime.minute;
     final returnMins =
         widget.draft.returnTime.hour * 60 + widget.draft.returnTime.minute;
     return math.max(180, returnMins - startMins);
@@ -462,7 +493,7 @@ class _SingleDayChooseDestinationsScreenState
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.asset(
+                          FuntaSmartImage(
                             item.img,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => _imageFallback(),
@@ -697,8 +728,8 @@ class _SingleDayChooseDestinationsScreenState
                       color: FuntaColors.surface.withValues(alpha: 0.95),
                       border: Border(
                         bottom: BorderSide(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.25),
+                          color:
+                              FuntaColors.outlineVariant.withValues(alpha: 0.25),
                         ),
                       ),
                     ),
@@ -900,8 +931,8 @@ class _SingleDayChooseDestinationsScreenState
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: _kInverseOnSurface.withValues(
-                                      alpha: 0.75),
+                                  color: _kInverseOnSurface
+                                      .withValues(alpha: 0.75),
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -1013,8 +1044,9 @@ class _SingleDayChooseDestinationsScreenState
           final chip = chips[index];
           final active = _activeCat == chip.cat;
           return Material(
-            color:
-                active ? FuntaColors.primary : FuntaColors.surfaceContainerLow,
+            color: active
+                ? FuntaColors.primary
+                : FuntaColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: () => setState(() => _activeCat = chip.cat),
@@ -1122,7 +1154,7 @@ class _SingleDayChooseDestinationsScreenState
             child: SizedBox(
               width: 80,
               height: 80,
-              child: Image.asset(
+              child: FuntaSmartImage(
                 item.img,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => _imageFallback(),
@@ -1268,7 +1300,8 @@ class _SingleDayChooseDestinationsScreenState
           ),
           const SizedBox(width: 10),
           Material(
-            color: isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
+            color:
+                isSelected ? FuntaColors.primary : FuntaColors.primaryFixed,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: () => _toggleSelection(item.id),

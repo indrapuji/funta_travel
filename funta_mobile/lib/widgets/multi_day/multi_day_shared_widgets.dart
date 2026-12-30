@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/funta_theme.dart';
+import '../funta_smart_image.dart';
 
 /// Shared blurred sticky top bar used across Multi-Day screens.
 class MultiDayStickyHeader extends StatelessWidget {
@@ -276,7 +277,7 @@ class MultiDayStopThumb extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: Image.asset(
+        child: FuntaSmartImage(
           imageAsset,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => Container(

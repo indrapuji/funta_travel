@@ -6,6 +6,7 @@ import '../theme/funta_theme.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'festival_details_screen.dart';
 import 'my_trips_screen.dart';
+import '../widgets/funta_smart_image.dart';
 import 'picked_for_you_screen.dart';
 
 class FestivalsEventsScreen extends StatefulWidget {
@@ -108,8 +109,9 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
     final cityMatches = _festivals.where(
       (f) => f.city.trim().toLowerCase() == city.toLowerCase(),
     );
-    final destId =
-        cityMatches.isNotEmpty ? cityMatches.first.destinationId.trim() : '';
+    final destId = cityMatches.isNotEmpty
+        ? cityMatches.first.destinationId.trim()
+        : '';
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PickedForYouScreen(
@@ -483,7 +485,7 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
+                  FuntaSmartImage(
                     festival.imageAsset,
                     fit: BoxFit.cover,
                   ),
@@ -680,7 +682,7 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
+                    child: FuntaSmartImage(
                       festival.imageAsset,
                       width: 80,
                       height: 80,

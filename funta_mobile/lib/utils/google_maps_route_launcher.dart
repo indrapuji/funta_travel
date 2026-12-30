@@ -232,7 +232,9 @@ Future<void> launchGoogleMapsLeg(
 }) async {
   final resolvedCity = city ??
       SmartLoopService.inferCityFromContext(
-        hotel: fromId == 'hotel' ? fromName : (toId == 'hotel' ? toName : null),
+        hotel: fromId == 'hotel'
+            ? fromName
+            : (toId == 'hotel' ? toName : null),
         stopIds: [fromId, toId],
       );
   final queryParams = <String, String>{
