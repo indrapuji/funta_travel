@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-
 import '../data/single_day_itinerary_data.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/single_day_itinerary_service.dart';

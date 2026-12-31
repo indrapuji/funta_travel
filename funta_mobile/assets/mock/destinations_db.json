@@ -28,7 +28,7 @@
       "estimated_visit_mins": 240,
       "open_hours": "10:00 - 17:00 WIB",
       "description": "All-weather indoor theme park featuring high-speed roller coasters, stunt theaters, and interactive science pavilions.",
-      "image_url": "assets/images/dest_ancol_jakarta_1797642274818.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_03",
@@ -58,7 +58,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "10:00 - 22:00 WIB",
       "description": "Tree-shaded open-air shopping promenade offering local factory outlets, fashion boutiques, and casual terrace cafes.",
-      "image_url": "assets/images/dest_shopping_jakarta_1797695996807.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_05",
@@ -103,7 +103,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "09:00 - 18:00 WIB",
       "description": "European-themed highland park in Lembang featuring flower gardens, petting enclosures, farm-fresh milk, and photo cottages.",
-      "image_url": "assets/images/dest_tmii_jakarta_1797642276687.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_08",
@@ -133,7 +133,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "10:00 - 22:00 WIB",
       "description": "Open-air resort lifestyle mall in northern Bandung with European-style courtyards, flagship apparel, and rooftop sky gardens.",
-      "image_url": "assets/images/dest_shopping_jakarta_1797695996807.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_10",
@@ -178,7 +178,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "08:00 - 17:00 WIB",
       "description": "Sundanese cultural workshop and performance venue famous for interactive angklung bamboo orchestras and puppet shows.",
-      "image_url": "assets/images/dest_ancol_jakarta_1797642274818.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_13",
@@ -193,7 +193,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "09:00 - 17:00 WIB",
       "description": "Outdoor nature edupark in Lembang offering animal feeding, gardening workshops, outbound trails, and highland views.",
-      "image_url": "assets/images/dest_tmii_jakarta_1797642276687.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_14",
@@ -253,7 +253,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "09:00 - 21:00 WIB",
       "description": "Classic Bandung shopping avenue lined with heritage villas converted into fashion factory outlets and craft shops.",
-      "image_url": "assets/images/dest_shopping_jakarta_1797695996807.jpg"
+      "image_url": "assets/images/dest_gedung_sate_bandung_1797841320463.jpg"
     },
     {
       "id": "dest_bdg_18",
@@ -388,7 +388,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "10:00 - 22:00 WITA",
       "description": "Denpasar's premier contemporary shopping mall featuring fashion brands, rooftop dining terraces, cinema screens, and community events.",
-      "image_url": "assets/images/dest_shopping_jakarta_1797695996807.jpg"
+      "image_url": "assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg"
     },
     {
       "id": "dest_dps_09",
@@ -523,7 +523,7 @@
       "estimated_visit_mins": 120,
       "open_hours": "08:00 - 18:00 WITA",
       "description": "Traditional craft floors offering Balinese woodcarvings, silver jewelry, woven baskets, and endek textiles.",
-      "image_url": "assets/images/dest_shopping_jakarta_1797695996807.jpg"
+      "image_url": "assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg"
     },
     {
       "id": "dest_dps_18",
@@ -2188,7 +2188,7 @@
       "estimated_visit_mins": 120,
       "open_hours": "08:30 - 21:00 WIB",
       "description": "Historic central market on Malioboro famous for hand-dyed batik textiles, Javanese handicrafts, spices, and traditional souvenirs.",
-      "image_url": "assets/images/dest_shopping_jakarta_1797695996807.jpg"
+      "image_url": "assets/images/dest_malioboro_yogyakarta_1797841321469.jpg"
     },
     {
       "id": "dest_ygj_07",
@@ -2248,7 +2248,7 @@
       "estimated_visit_mins": 180,
       "open_hours": "09:00 - 17:00 WIB",
       "description": "Family amusement and heritage edupark crowned by a giant 48-meter Ferris wheel overlooking Yogyakarta and Mount Merapi.",
-      "image_url": "assets/images/dest_tmii_jakarta_1797642276687.jpg"
+      "image_url": "assets/images/dest_malioboro_yogyakarta_1797841321469.jpg"
     },
     {
       "id": "dest_ygj_11",
@@ -2308,7 +2308,7 @@
       "estimated_visit_mins": 150,
       "open_hours": "08:30 - 16:00 WIB",
       "description": "Interactive science and edutainment park near Beringharjo Market designed for children and families.",
-      "image_url": "assets/images/dest_tmii_jakarta_1797642276687.jpg"
+      "image_url": "assets/images/dest_malioboro_yogyakarta_1797841321469.jpg"
     }
   ]
 }

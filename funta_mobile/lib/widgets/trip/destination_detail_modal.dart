@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-
 import '../../theme/funta_theme.dart';
 import '../common/funta_card.dart';
 import '../funta_smart_image.dart';

@@ -534,10 +534,9 @@ class _LoginScreenState extends State<LoginScreen>
                                     onPressed: _isLoading
                                         ? null
                                         : () async {
-                                            final navigator =
-                                                Navigator.of(context);
                                             final resetEmail =
-                                                await navigator.push<String>(
+                                                await Navigator.of(context)
+                                                    .push<String>(
                                               MaterialPageRoute(
                                                 builder: (_) =>
                                                     ForgotPasswordScreen(
@@ -547,10 +546,8 @@ class _LoginScreenState extends State<LoginScreen>
                                                 ),
                                               ),
                                             );
-                                            if (!context.mounted) {
-                                              return;
-                                            }
-                                            if (resetEmail == null ||
+                                            if (!mounted ||
+                                                resetEmail == null ||
                                                 resetEmail.isEmpty) {
                                               return;
                                             }
@@ -559,11 +556,8 @@ class _LoginScreenState extends State<LoginScreen>
                                               _passwordCtrl.clear();
                                               _errorMessage = null;
                                             });
-                                            if (!context.mounted) {
-                                              return;
-                                            }
                                             showFuntaToast(
-                                              context,
+                                              this.context,
                                               'Password updated. Please log in with your new password.',
                                             );
                                           },

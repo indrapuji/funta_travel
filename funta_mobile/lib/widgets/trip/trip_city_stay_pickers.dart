@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../repositories/funta_api_repository.dart';
+import '../../services/location_service.dart';
 import '../../services/smart_loop_service.dart';
 import '../../theme/funta_theme.dart';
 import '../common/funta_bottom_sheet.dart';
+import '../common/funta_popup_dialog.dart';
+import '../common/funta_toast.dart';
 
 /// Shared lodging suggestion item used by city/stay pickers in Trip Creation screens.
 class TripStayOption {
@@ -128,6 +131,8 @@ Future<String?> showTripStayPickerSheet({
   required BuildContext context,
   required String cityShort,
   required String currentHotel,
+  double? initialLat,
+  double? initialLng,
 }) async {
   final normalizedHotel = currentHotel.toLowerCase();
   List<TripStayOption> stayOptions = const [];
@@ -172,6 +177,125 @@ Future<String?> showTripStayPickerSheet({
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // GPS / Nearest Hotel Auto-Detection Card
+                    Material(
+                      color: FuntaColors.primaryFixed,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () async {
+                          final cachedLoc =
+                              FuntaLocationService.instance.lastLocation;
+                          final hasForwardedCoords =
+                              initialLat != null && initialLng != null;
+                          if (hasForwardedCoords || cachedLoc != null) {
+                            final useLat =
+                                hasForwardedCoords ? initialLat : cachedLoc!.latitude;
+                            final useLng =
+                                hasForwardedCoords ? initialLng : cachedLoc!.longitude;
+                            final areaLabel =
+                                (hasForwardedCoords && cityShort.trim().isNotEmpty)
+                                    ? cityShort.trim()
+                                    : (cachedLoc?.nearestCity ?? cityShort);
+                            final detectedName = '$areaLabel Central Hotel & Stay';
+                            final confirmed = await FuntaPopupDialog.showSuccess(
+                              sheetContext,
+                              title: 'Lokasi dari Plan Trip Digunakan',
+                              description:
+                                  'Menggunakan lokasi yang sudah terdeteksi di sekitar $areaLabel. Gunakan "$detectedName" sebagai titik awal & akhir rute?',
+                              primaryButtonText: 'Gunakan Hotel Ini',
+                            );
+                            if (confirmed == true && sheetContext.mounted) {
+                              SmartLoopService.registerOriginCoords(
+                                detectedName,
+                                areaLabel,
+                                lat: useLat,
+                                lng: useLng,
+                              );
+                              Navigator.of(sheetContext).pop(detectedName);
+                              return;
+                            }
+                            return;
+                          }
+
+                          showFuntaToast(sheetContext, 'Mendeteksi hotel terdekat dari GPS...');
+                          try {
+                            final locResult = await FuntaLocationService.instance.getCurrentLocation(
+                              timeout: const Duration(seconds: 6),
+                            );
+                            if (!sheetContext.mounted) return;
+                            if (locResult.isSuccess && locResult.location != null) {
+                              final loc = locResult.location!;
+                              final detectedName = '${loc.nearestCity} Central Hotel & Stay';
+                              final confirmed = await FuntaPopupDialog.showSuccess(
+                                sheetContext,
+                                title: 'Hotel Terdekat Terdeteksi',
+                                description: 'GPS mendeteksi posisi kamu di sekitar ${loc.nearestCity}. Gunakan "$detectedName" sebagai titik awal & akhir rute?',
+                                primaryButtonText: 'Gunakan Hotel Ini',
+                              );
+                              if (confirmed == true && sheetContext.mounted) {
+                                SmartLoopService.registerOriginCoords(
+                                  detectedName,
+                                  loc.nearestCity,
+                                  lat: loc.latitude,
+                                  lng: loc.longitude,
+                                );
+                                Navigator.of(sheetContext).pop(detectedName);
+                                return;
+                              }
+                            } else {
+                              showFuntaToast(sheetContext, 'Gagal mendeteksi GPS. Silakan pilih dari daftar.');
+                            }
+                          } catch (_) {
+                            if (sheetContext.mounted) {
+                              showFuntaToast(sheetContext, 'Gagal mendeteksi GPS.');
+                            }
+                          }
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.my_location_rounded,
+                                size: 20,
+                                color: FuntaColors.onPrimaryFixedVariant,
+                              ),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Deteksi Hotel Terdekat (GPS)',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: FuntaColors.onPrimaryFixedVariant,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Verifikasi & gunakan posisi saat ini',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: FuntaColors.onPrimaryFixedVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 20,
+                                color: FuntaColors.onPrimaryFixedVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     if (stayOptions.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),

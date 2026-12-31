@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/destinations_data.dart';
 import '../repositories/destination_repository.dart';
 import '../services/location_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/explore_destination_card.dart';
 import '../widgets/explore_filter_sheet.dart';
@@ -14,6 +15,7 @@ import 'destination_details_screen.dart';
 import 'explore_map_screen.dart';
 import 'login_screen.dart';
 import 'my_trips_screen.dart';
+import 'plan_first_trip_screen.dart';
 import '../widgets/common/funta_toast.dart';
 
 class ExploreDestinationsScreen extends StatefulWidget {
@@ -257,8 +259,15 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
       _errorMessage = null;
     });
 
-    final useUserCoords = _userLocation != null &&
-        _filters.sortMode == FuntaExploreSortMode.nearest;
+    final isNearestSort = _filters.sortMode == FuntaExploreSortMode.nearest;
+    final hasMatchingCityGps = _userLocation != null &&
+        _userLocation!.nearestCity.toLowerCase() ==
+            _selectedCityName.toLowerCase();
+    final nearestOrigin = isNearestSort
+        ? (hasMatchingCityGps
+            ? (lat: _userLocation!.latitude, lng: _userLocation!.longitude)
+            : SmartLoopService.centerCoordForCity(_selectedCityName))
+        : null;
 
     try {
       final result = await _repository.fetchDestinations(
@@ -268,8 +277,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
         sort: _filters.sortMode.name,
         duration: _filters.durationApiValue,
         minRating: _filters.minRating > 0 ? _filters.minRating : null,
-        lat: useUserCoords ? _userLocation!.latitude : null,
-        lng: useUserCoords ? _userLocation!.longitude : null,
+        lat: nearestOrigin?.lat,
+        lng: nearestOrigin?.lng,
         page: page,
         limit: (_isMapView &&
                 _onlyDestination == null &&
@@ -1017,10 +1026,19 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                       widget.onBackHome ?? () => Navigator.of(context).pop(),
                   onExplore: () =>
                       showFuntaToast(context, 'You are exploring destinations.'),
-                  onPlan: () => showFuntaToast(
-                    context,
-                    'Trip planning flow is not included in this build.',
-                  ),
+                  onPlan: () {
+                    if (widget.isGuest) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      );
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PlanFirstTripScreen(),
+                      ),
+                    );
+                  },
                   onMyTrips: () {
                     if (widget.isGuest) {
                       Navigator.of(context).push(

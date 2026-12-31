@@ -5,6 +5,7 @@ import '../models/user_profile_models.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/profile_favorite_repository.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/location_service.dart';
 import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/debug_screen_logger.dart';
@@ -57,9 +58,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
   };
   final Set<String> _tripIds = {};
 
-  String _homeLocation = funtaDefaultLocations.first;
-  String _exploreLocation = funtaDefaultLocations.first;
+  late String _homeLocation;
+  late String _exploreLocation;
   String _exploreCategory = 'All';
+  bool _hasAttemptedHomeAutoDetect = false;
+  bool _hasManualExploreLocation = false;
   bool _preloadedCatalog = false;
   bool _hasUserTrips = false;
   int _tripsRefreshTick = 0;
@@ -67,6 +70,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
   @override
   void initState() {
     super.initState();
+    final initialLoc =
+        FuntaLocationService.instance.lastLocation?.nearestLocation ??
+            funtaDefaultLocations.first;
+    _homeLocation = initialLoc;
+    _exploreLocation = initialLoc;
     _profile = UserProfileData(
       name: widget.userName.trim().isEmpty
           ? 'Indra Pratama'
@@ -174,7 +182,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
       return;
     }
     setState(() {
-      if (location != null) _exploreLocation = location;
+      if (location != null) {
+        _exploreLocation = location;
+        _hasManualExploreLocation = true;
+      }
       if (category != null) _exploreCategory = category;
       _activeTab = tab;
     });
@@ -213,8 +224,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             ..addAll(serverIds);
         });
       } catch (_) {
-        if (!context.mounted) return;
-        showFuntaToast(context, 'Failed to sync favorite place with server.');
+        if (!mounted) return;
         setState(() {
           if (wasFav) {
             _favoriteIds.add(id);
@@ -222,6 +232,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
             _favoriteIds.remove(id);
           }
         });
+        showFuntaToast(
+            this.context, 'Failed to sync favorite place with server.');
       }
     }
 
@@ -341,7 +353,15 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onOpenMyTripsTab: () => _switchToTab('trips'),
         onOpenProfileTab: () => _switchToTab('profile'),
         onTripsChanged: () => setState(() => _tripsRefreshTick++),
-        onLocationChanged: (loc) => setState(() => _homeLocation = loc),
+        initialLocation: _homeLocation,
+        autoDetectLocationOnInit: !_hasAttemptedHomeAutoDetect,
+        onAutoDetectAttempted: () => _hasAttemptedHomeAutoDetect = true,
+        onLocationChanged: (loc) => setState(() {
+          _homeLocation = loc;
+          if (!_hasManualExploreLocation) {
+            _exploreLocation = loc;
+          }
+        }),
         onHasTripsChanged: (hasTrips) {
           if (_hasUserTrips != hasTrips) {
             setState(() => _hasUserTrips = hasTrips);

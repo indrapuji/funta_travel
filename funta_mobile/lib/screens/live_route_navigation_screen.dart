@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,8 @@ import '../utils/google_maps_route_launcher.dart';
 import '../utils/multi_day_formatters.dart';
 import '../widgets/live_loop_map_card.dart';
 import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_toast.dart';
+import '../widgets/trip/proximity_checkin_dialog.dart';
 
 class _NavRouteNode {
   final String id;
@@ -141,6 +144,7 @@ class LiveRouteNavigationScreen extends StatefulWidget {
   final List<ActiveTripDayPlan>? dayPlans;
   final int initialDayIdx;
   final int initialLegIdx;
+  final Map<String, bool>? initialVisitedMap;
   final bool isCustomTrip;
   final VoidCallback? onBack;
   final void Function(int dayIdx, String stopId)? onCheckInStop;
@@ -155,6 +159,7 @@ class LiveRouteNavigationScreen extends StatefulWidget {
     this.dayPlans,
     this.initialDayIdx = 0,
     this.initialLegIdx = 0,
+    this.initialVisitedMap,
     this.isCustomTrip = false,
     this.onBack,
     this.onCheckInStop,
@@ -170,6 +175,13 @@ class LiveRouteNavigationScreen extends StatefulWidget {
 class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
   late int _activeDayIdx;
   late int _activeLegIdx;
+  StreamSubscription<FuntaLivePosition>? _gpsSub;
+  FuntaLivePosition? _livePosition;
+  bool _isGpsActive = false;
+  bool _isRequestingGps = false;
+  bool _isShowingProximityDialog = false;
+  final Map<String, bool> _visitedMap = <String, bool>{};
+  final Set<String> _promptedProximityKeys = <String>{};
 
   List<ActiveTripDayPlan> get _plans => (widget.dayPlans != null &&
           widget.dayPlans!.isNotEmpty)
@@ -192,6 +204,169 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     super.initState();
     _activeDayIdx = widget.initialDayIdx.clamp(0, _plans.length - 1);
     _activeLegIdx = math.max(0, widget.initialLegIdx);
+    if (widget.initialVisitedMap != null) {
+      _visitedMap.addAll(widget.initialVisitedMap!);
+    }
+    _initLiveGpsIfPermitted();
+  }
+
+  @override
+  void dispose() {
+    _gpsSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initLiveGpsIfPermitted() async {
+    final granted = await FuntaLocationService.instance.hasActivePermission();
+    if (!mounted || !granted) return;
+    _startLiveGpsStream(requestPermission: false);
+  }
+
+  void _startLiveGpsStream({required bool requestPermission}) {
+    _gpsSub?.cancel();
+    if (mounted) {
+      setState(() => _isGpsActive = true);
+    }
+    _gpsSub = FuntaLocationService.instance
+        .watchLivePosition(
+          distanceFilterMeters: 15,
+          requestPermissionIfNeeded: requestPermission,
+        )
+        .listen(
+          (pos) {
+            if (!mounted) return;
+            setState(() {
+              _livePosition = pos;
+              _isGpsActive = true;
+            });
+            _evaluateProximity(pos);
+          },
+          onDone: () {
+            if (!mounted) return;
+            setState(() {
+              _isGpsActive = _livePosition != null;
+            });
+          },
+        );
+  }
+
+  Future<void> _enableOrRefreshGps() async {
+    if (_isRequestingGps) return;
+    setState(() => _isRequestingGps = true);
+    final result = await FuntaLocationService.instance.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _isRequestingGps = false);
+    if (result.isSuccess && result.location != null) {
+      final live = FuntaLocationService.instance.lastLivePosition ??
+          FuntaLivePosition(
+            latitude: result.location!.latitude,
+            longitude: result.location!.longitude,
+            accuracyMeters: result.location!.accuracyMeters ?? 25.0,
+            timestamp: DateTime.now(),
+          );
+      setState(() {
+        _livePosition = live;
+        _isGpsActive = true;
+      });
+      _startLiveGpsStream(requestPermission: false);
+      _evaluateProximity(live);
+    } else {
+      showFuntaToast(context, result.message);
+    }
+  }
+
+  double? _distanceMetersToNode(_NavRouteNode node) {
+    final pos = _livePosition;
+    if (pos == null) return null;
+    final city = _inferredCity;
+    final coord = node.id == 'hotel'
+        ? SmartLoopService.resolveOriginCoords(widget.hotel, city)
+        : SmartLoopService.resolveStopCoords(node.id, city: city);
+    return FuntaLocationService.distanceMeters(
+      pos.latitude,
+      pos.longitude,
+      coord.lat,
+      coord.lng,
+    );
+  }
+
+  void _evaluateProximity(FuntaLivePosition pos) {
+    if (_plans.isEmpty) return;
+    final dayIdx = _activeDayIdx.clamp(0, _plans.length - 1);
+    final plan = _plans[dayIdx];
+    final city = _inferredCity;
+
+    ActiveTripStop? nearestStop;
+    double nearestDist = double.infinity;
+    for (final stop in plan.stops) {
+      final key = '$dayIdx-${stop.id}';
+      final coord = SmartLoopService.resolveStopCoords(
+        stop.id,
+        area: stop.area,
+        city: city,
+      );
+      final meters = FuntaLocationService.distanceMeters(
+        pos.latitude,
+        pos.longitude,
+        coord.lat,
+        coord.lng,
+      );
+      if (meters > FuntaLocationService.rearmRadiusMeters) {
+        _promptedProximityKeys.remove(key);
+      }
+      if (_visitedMap[key] != true && meters < nearestDist) {
+        nearestDist = meters;
+        nearestStop = stop;
+      }
+    }
+
+    if (nearestStop != null &&
+        nearestDist <= FuntaLocationService.checkInRadiusMeters &&
+        !_isShowingProximityDialog &&
+        !_promptedProximityKeys.contains('$dayIdx-${nearestStop.id}')) {
+      unawaited(
+        _promptProximityCheckIn(dayIdx, nearestStop, nearestDist),
+      );
+    }
+  }
+
+  Future<void> _promptProximityCheckIn(
+    int dayIdx,
+    ActiveTripStop stop,
+    double distMeters,
+  ) async {
+    final key = '$dayIdx-${stop.id}';
+    if (!mounted ||
+        _isShowingProximityDialog ||
+        _visitedMap[key] == true) {
+      return;
+    }
+    _isShowingProximityDialog = true;
+    _promptedProximityKeys.add(key);
+    final dayStops = _plans[dayIdx].stops;
+    final stopIdx = dayStops.indexWhere((s) => s.id == stop.id);
+    final confirmed = await showFuntaProximityCheckInDialog(
+      context,
+      stopName: stop.name,
+      area: stop.area,
+      distanceMeters: distMeters,
+      imageAsset: stop.imageAsset,
+      durationLabel: MultiDayFormatters.formatDurationCompact(stop.durationMin),
+      stopNumber: stopIdx >= 0 ? stopIdx + 1 : null,
+      totalStops: dayStops.length,
+      dayNumber: _plans[dayIdx].day,
+    );
+    _isShowingProximityDialog = false;
+    if (!mounted || !confirmed) return;
+    setState(() {
+      _visitedMap[key] = true;
+      final totalLegs = _plans[dayIdx].stops.length + 1;
+      if (_activeLegIdx + 1 < totalLegs) {
+        _activeLegIdx = _activeLegIdx + 1;
+      }
+    });
+    widget.onCheckInStop?.call(dayIdx, stop.id);
+    showFuntaToast(context, 'Check-in berhasil di ${stop.name}!');
   }
 
   Offset _resolveNavCoord(ActiveTripStop stop) {
@@ -401,23 +576,104 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: FuntaColors.primaryFixed,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'GPS On',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: FuntaColors.onPrimaryFixedVariant,
-                            ),
-                          ),
+                        Builder(
+                          builder: (context) {
+                            final targetDist = currentLeg != null
+                                ? _distanceMetersToNode(currentLeg.to)
+                                : null;
+                            final isTargetStop = currentLeg != null &&
+                                !currentLeg.isReturn &&
+                                currentLeg.to.id != 'hotel';
+                            final targetStop = isTargetStop
+                                ? plan.stops.cast<ActiveTripStop?>().firstWhere(
+                                      (s) => s?.id == currentLeg.to.id,
+                                      orElse: () => null,
+                                    )
+                                : null;
+                            final isVisited = targetStop != null &&
+                                _visitedMap['$_activeDayIdx-${targetStop.id}'] ==
+                                    true;
+                            final isNearby = targetStop != null &&
+                                !isVisited &&
+                                targetDist != null &&
+                                targetDist <=
+                                    FuntaLocationService.checkInRadiusMeters;
+                            final String badgeLabel;
+                            if (_isRequestingGps) {
+                              badgeLabel = 'GPS...';
+                            } else if (isNearby) {
+                              badgeLabel =
+                                  'Dekat · ${FuntaLocationService.formatDistanceMeters(targetDist)}';
+                            } else if (_isGpsActive && targetDist != null) {
+                              badgeLabel =
+                                  'GPS · ${FuntaLocationService.formatDistanceMeters(targetDist)}';
+                            } else if (_isGpsActive) {
+                              badgeLabel = 'GPS On';
+                            } else {
+                              badgeLabel = 'GPS Off';
+                            }
+                            return Material(
+                              color: isNearby
+                                  ? FuntaColors.emeraldSurface
+                                  : (_isGpsActive
+                                      ? FuntaColors.primaryFixed
+                                      : FuntaColors.surfaceContainerLow),
+                              borderRadius: BorderRadius.circular(999),
+                              child: InkWell(
+                                onTap: () {
+                                  if (isNearby) {
+                                    _promptProximityCheckIn(
+                                      _activeDayIdx,
+                                      targetStop,
+                                      targetDist,
+                                    );
+                                  } else {
+                                    _enableOrRefreshGps();
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(999),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 5,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isNearby
+                                            ? Icons.where_to_vote_rounded
+                                            : (_isGpsActive
+                                                ? Icons.gps_fixed_rounded
+                                                : Icons.gps_not_fixed_rounded),
+                                        size: 13,
+                                        color: isNearby
+                                            ? FuntaColors.emeraldInk
+                                            : (_isGpsActive
+                                                ? FuntaColors.onPrimaryFixedVariant
+                                                : FuntaColors.onSurfaceVariant),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        badgeLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isNearby
+                                              ? FuntaColors.emeraldInk
+                                              : (_isGpsActive
+                                                  ? FuntaColors
+                                                      .onPrimaryFixedVariant
+                                                  : FuntaColors
+                                                      .onSurfaceVariant),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -460,13 +716,40 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
 
                       // Active Leg Turn-by-Turn Guidance Card
                       if (currentLeg != null)
-                        _buildActiveLegCard(
-                          leg: currentLeg,
-                          legIndex: safeLegIdx,
-                          totalLegs: legs.length,
-                          showPublic: showPublic,
-                          modeMeta: modeMeta,
-                          guide: currentGuide,
+                        Builder(
+                          builder: (context) {
+                            final liveDistMeters =
+                                _distanceMetersToNode(currentLeg.to);
+                            final targetStop = !currentLeg.isReturn &&
+                                    currentLeg.to.id != 'hotel'
+                                ? plan.stops.cast<ActiveTripStop?>().firstWhere(
+                                      (s) => s?.id == currentLeg.to.id,
+                                      orElse: () => null,
+                                    )
+                                : null;
+                            final isNearby = targetStop != null &&
+                                _visitedMap['$_activeDayIdx-${targetStop.id}'] !=
+                                    true &&
+                                liveDistMeters != null &&
+                                liveDistMeters <=
+                                    FuntaLocationService.checkInRadiusMeters;
+                            return _buildActiveLegCard(
+                              leg: currentLeg,
+                              legIndex: safeLegIdx,
+                              totalLegs: legs.length,
+                              showPublic: showPublic,
+                              modeMeta: modeMeta,
+                              guide: currentGuide,
+                              liveDistMeters: liveDistMeters,
+                              onPromptNearbyCheckIn: isNearby
+                                  ? () => _promptProximityCheckIn(
+                                        _activeDayIdx,
+                                        targetStop,
+                                        liveDistMeters,
+                                      )
+                                  : null,
+                            );
+                          },
                         ),
                       const SizedBox(height: 16),
 
@@ -748,6 +1031,8 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
     required bool showPublic,
     required _NavTransportMeta modeMeta,
     required MultiDayTransitGuide guide,
+    double? liveDistMeters,
+    VoidCallback? onPromptNearbyCheckIn,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -842,6 +1127,53 @@ class _LiveRouteNavigationScreenState extends State<LiveRouteNavigationScreen> {
               ],
             ],
           ),
+          if (liveDistMeters != null) ...[
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: onPromptNearbyCheckIn,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: onPromptNearbyCheckIn != null
+                      ? FuntaColors.emeraldSurface
+                      : FuntaColors.surfaceContainerLowest
+                          .withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      onPromptNearbyCheckIn != null
+                          ? Icons.where_to_vote_rounded
+                          : Icons.my_location_rounded,
+                      size: 14,
+                      color: onPromptNearbyCheckIn != null
+                          ? FuntaColors.emeraldInk
+                          : FuntaColors.onPrimary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        onPromptNearbyCheckIn != null
+                            ? 'Sudah di sekitar tujuan (~${FuntaLocationService.formatDistanceMeters(liveDistMeters)}) · Tap Check In'
+                            : 'Jarak GPS ke tujuan: ${FuntaLocationService.formatDistanceMeters(liveDistMeters)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: onPromptNearbyCheckIn != null
+                              ? FuntaColors.emeraldInk
+                              : FuntaColors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           if (showPublic && guide.rides != null && guide.rides!.length > 1) ...[
             Text(

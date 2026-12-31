@@ -4,12 +4,14 @@ import '../models/user_profile_models.dart';
 import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/common/funta_bottom_sheet.dart';
+import '../widgets/common/funta_popup_dialog.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'bookmarks_screen.dart';
 import 'edit_profile_screen.dart';
 import 'favorite_places_screen.dart';
 import 'login_screen.dart';
 import 'my_trips_screen.dart';
+import 'plan_first_trip_screen.dart';
 import 'travel_preferences_screen.dart';
 import '../widgets/common/funta_toast.dart';
 
@@ -339,7 +341,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _handleLogout() {
+  Future<void> _handleLogout() async {
+    final confirmed = await FuntaPopupDialog.showWarning(
+      context,
+      title: 'Log out of FUNTA?',
+      description:
+          'You will need to sign back in to access your saved itineraries, favorites, and trip history.',
+      headerBadgeText: 'Log Out',
+      statusPillText: 'Session Ends',
+      emblemIcon: Icons.logout_rounded,
+      primaryButtonText: 'Yes, Log Out',
+      primaryButtonIcon: Icons.logout_rounded,
+      secondaryButtonText: 'Cancel',
+      contextCard: FuntaPopupContextCard(
+        icon: Icons.person_rounded,
+        title: widget.profile.name,
+        subtitle: widget.profile.email,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     if (widget.onLogout != null) {
       widget.onLogout!();
       return;
@@ -510,11 +531,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onHome:
                       widget.onBackHome ?? () => Navigator.of(context).pop(),
                   onExplore: widget.onOpenExplore ?? () {},
-                  onPlan: () =>
-                      showFuntaToast(
-                        context,
-                        'Plan screen is not included in this build.',
+                  onPlan: () {
+                    if (widget.isGuest) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      );
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PlanFirstTripScreen(),
                       ),
+                    );
+                  },
                   onMyTrips: () {
                     if (widget.isGuest) {
                       Navigator.of(context).push(

@@ -4,6 +4,7 @@ import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'common/funta_bottom_sheet.dart';
 import 'common/funta_card.dart';
+import 'common/funta_popup_dialog.dart';
 import 'funta_smart_image.dart';
 
 const List<String> _kJournalMoodTags = [
@@ -199,7 +200,21 @@ class _StopJournalSheetState extends State<_StopJournalSheet> {
     Navigator.of(context).pop();
   }
 
-  void _delete() {
+  Future<void> _delete() async {
+    final confirmed = await FuntaPopupDialog.showWarning(
+      context,
+      title: 'Delete memory journal?',
+      description:
+          'Your note, rating, and memory photo for ${widget.stopName} will be permanently deleted.',
+      contextCard: FuntaPopupContextCard(
+        icon: Icons.auto_stories_rounded,
+        title: widget.stopName,
+        subtitle: widget.dayNumber != null
+            ? 'Day ${widget.dayNumber} · Stop Journal'
+            : 'Stop Journal',
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     ActiveTripProgressService.instance.removeStopJournal(
       widget.tripKey,
       widget.stopKey,
@@ -225,7 +240,7 @@ class _StopJournalSheetState extends State<_StopJournalSheet> {
               Icons.delete_outline_rounded,
               color: FuntaColors.error,
             ),
-            tooltip: 'Hapus jurnal',
+            tooltip: 'Delete journal',
           ),
       ],
       child: SingleChildScrollView(

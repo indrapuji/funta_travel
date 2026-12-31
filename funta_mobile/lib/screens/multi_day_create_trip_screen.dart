@@ -95,6 +95,8 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
   late String _transport;
   late String _pace;
   late String _departureTime;
+  double? _originLat;
+  double? _originLng;
 
   @override
   void initState() {
@@ -128,6 +130,16 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
     _departureTime = (d != null && d.departureTime.trim().isNotEmpty)
         ? d.departureTime.trim()
         : _defaultDepartureTime;
+    _originLat = d?.originLat;
+    _originLng = d?.originLng;
+    if (_originLat != null && _originLng != null) {
+      SmartLoopService.registerOriginCoords(
+        _hotelController.text,
+        _cityController.text,
+        lat: _originLat!,
+        lng: _originLng!,
+      );
+    }
     _days = 3;
     _clampDateRange(notifyMax: false);
   }
@@ -247,9 +259,21 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
       (c) => c.city == selected,
     );
     final prevCity = _cityShort;
+    final nextCoords = SmartLoopService.resolveOriginCoords(
+      match.defaultStay,
+      match.label,
+    );
+    SmartLoopService.registerOriginCoords(
+      match.defaultStay,
+      match.label,
+      lat: nextCoords.lat,
+      lng: nextCoords.lng,
+    );
     setState(() {
       _cityController.text = match.label;
       _hotelController.text = match.defaultStay;
+      _originLat = nextCoords.lat;
+      _originLng = nextCoords.lng;
       final currentName = _tripNameController.text.trim();
       if (currentName.isEmpty || currentName == '$prevCity Adventure') {
         _tripNameController.text = '${match.city} Adventure';
@@ -262,14 +286,35 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
       context: context,
       cityShort: _cityShort,
       currentHotel: _resolvedHotel,
+      initialLat: _originLat,
+      initialLng: _originLng,
     );
     if (selected == null || !mounted) return;
+    final updatedCoords =
+        SmartLoopService.lookupRegisteredOriginCoords(selected, _cityShort) ??
+            SmartLoopService.resolveOriginCoords(selected, _resolvedCity);
+    SmartLoopService.registerOriginCoords(
+      selected,
+      _resolvedCity,
+      lat: updatedCoords.lat,
+      lng: updatedCoords.lng,
+    );
     setState(() {
       _hotelController.text = selected;
+      _originLat = updatedCoords.lat;
+      _originLng = updatedCoords.lng;
     });
   }
 
   void _handleContinue() {
+    if (_originLat != null && _originLng != null) {
+      SmartLoopService.registerOriginCoords(
+        _resolvedHotel,
+        _resolvedCity,
+        lat: _originLat!,
+        lng: _originLng!,
+      );
+    }
     final draft = MultiDayTripDraft(
       tripName: _resolvedTripName,
       city: _resolvedCity,
@@ -280,6 +325,8 @@ class _MultiDayCreateTripScreenState extends State<MultiDayCreateTripScreen> {
       transport: _transport,
       pace: _pace,
       departureTime: _departureTime,
+      originLat: _originLat,
+      originLng: _originLng,
     );
 
     Navigator.of(context).push(

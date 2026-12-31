@@ -124,8 +124,7 @@ class _MultiDayChooseDestinationsScreenState
           );
         }).toList();
 
-        final defaultCount =
-            (widget.draft.days * 4).clamp(1, fetched.length);
+        final defaultCount = (widget.draft.days * 4).clamp(1, fetched.length);
         setState(() {
           _catalog = fetched;
           _selectedIds = fetched.take(defaultCount).map((e) => e.id).toList();
@@ -381,8 +380,7 @@ class _MultiDayChooseDestinationsScreenState
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: [
                         BoxShadow(
-                          color:
-                              FuntaColors.shadowInk.withValues(alpha: 0.28),
+                          color: FuntaColors.shadowInk.withValues(alpha: 0.28),
                           blurRadius: 24,
                           offset: const Offset(0, 10),
                         ),
@@ -431,8 +429,8 @@ class _MultiDayChooseDestinationsScreenState
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: FuntaColors.inverseOnSurface.withValues(
-                                      alpha: 0.75),
+                                  color: FuntaColors.inverseOnSurface
+                                      .withValues(alpha: 0.75),
                                 ),
                               ),
                             ],
@@ -810,5 +808,4 @@ class _MultiDayChooseDestinationsScreenState
       ),
     );
   }
-
 }

@@ -10,6 +10,7 @@ import '../widgets/home_bottom_nav.dart';
 import '../widgets/funta_smart_image.dart';
 import '../widgets/common/funta_toast.dart';
 import '../widgets/location_picker_pill.dart';
+import 'plan_first_trip_screen.dart';
 
 const Map<String, LatLng> _cityCenters = {
   'Jakarta': LatLng(-6.1944, 106.8229),
@@ -1217,8 +1218,13 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                 activeTab: 'explore',
                 onHome: widget.onBackHome,
                 onExplore: widget.onSwitchToList,
-                onPlan: () => widget.onShowToast(
-                    'Trip planning flow is not included in this build.'),
+                onPlan: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const PlanFirstTripScreen(),
+                    ),
+                  );
+                },
                 onMyTrips: () => widget.onOpenMyTrips?.call(),
                 onProfile: () => widget.onOpenProfile?.call(),
               ),

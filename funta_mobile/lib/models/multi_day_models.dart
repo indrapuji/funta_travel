@@ -11,6 +11,8 @@ class MultiDayTripDraft {
   final String pace;
   final String departureTime;
   final String? endLocation;
+  final double? originLat;
+  final double? originLng;
 
   const MultiDayTripDraft({
     required this.tripName,
@@ -23,6 +25,8 @@ class MultiDayTripDraft {
     required this.pace,
     required this.departureTime,
     this.endLocation,
+    this.originLat,
+    this.originLng,
   });
 
   MultiDayTripDraft copyWith({
@@ -37,6 +41,9 @@ class MultiDayTripDraft {
     String? departureTime,
     String? endLocation,
     bool clearEndLocation = false,
+    double? originLat,
+    double? originLng,
+    bool clearOriginCoords = false,
   }) {
     return MultiDayTripDraft(
       tripName: tripName ?? this.tripName,
@@ -49,6 +56,8 @@ class MultiDayTripDraft {
       pace: pace ?? this.pace,
       departureTime: departureTime ?? this.departureTime,
       endLocation: clearEndLocation ? null : (endLocation ?? this.endLocation),
+      originLat: clearOriginCoords ? null : (originLat ?? this.originLat),
+      originLng: clearOriginCoords ? null : (originLng ?? this.originLng),
     );
   }
 
@@ -64,6 +73,8 @@ class MultiDayTripDraft {
         'departure_time': departureTime,
         if (endLocation != null && endLocation!.trim().isNotEmpty)
           'end_location': endLocation!.trim(),
+        if (originLat != null) 'origin_lat': originLat,
+        if (originLng != null) 'origin_lng': originLng,
       };
 
   factory MultiDayTripDraft.fromJson(Map<String, dynamic> json) {
@@ -89,6 +100,8 @@ class MultiDayTripDraft {
       endLocation: (json['end_location'] as String?)?.trim().isNotEmpty == true
           ? (json['end_location'] as String).trim()
           : null,
+      originLat: (json['origin_lat'] as num?)?.toDouble(),
+      originLng: (json['origin_lng'] as num?)?.toDouble(),
     );
   }
 }

@@ -4,6 +4,7 @@ import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import 'common/funta_bottom_sheet.dart';
 import 'common/funta_card.dart';
+import 'common/funta_popup_dialog.dart';
 
 const Color _kBudgetSafeColor = FuntaColors.emeraldInk;
 const Color _kBudgetSafeBg = FuntaColors.emeraldSurface;
@@ -276,17 +277,31 @@ class _TripChecklistSheetState extends State<_TripChecklistSheet> {
                     ),
                     if (item.isCustom)
                       IconButton(
-                        onPressed: () => service.removeChecklistItem(
-                          widget.tripKey,
-                          item.id,
-                          transport: widget.transport,
-                        ),
+                        onPressed: () async {
+                          final confirmed = await FuntaPopupDialog.showWarning(
+                            context,
+                            title: 'Delete checklist item?',
+                            description:
+                                '"${item.label}" will be removed from your trip preparation list.',
+                            contextCard: FuntaPopupContextCard(
+                              icon: Icons.checklist_rounded,
+                              title: item.label,
+                              subtitle: widget.tripName,
+                            ),
+                          );
+                          if (confirmed != true || !mounted) return;
+                          service.removeChecklistItem(
+                            widget.tripKey,
+                            item.id,
+                            transport: widget.transport,
+                          );
+                        },
                         icon: const Icon(
                           Icons.delete_outline_rounded,
                           size: 18,
                           color: FuntaColors.outline,
                         ),
-                        tooltip: 'Hapus',
+                        tooltip: 'Delete',
                         visualDensity: VisualDensity.compact,
                       ),
                   ],

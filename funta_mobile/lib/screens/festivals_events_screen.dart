@@ -8,6 +8,7 @@ import 'festival_details_screen.dart';
 import 'my_trips_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'picked_for_you_screen.dart';
+import 'plan_first_trip_screen.dart';
 import '../widgets/common/funta_card.dart';
 import '../widgets/common/funta_sticky_header.dart';
 import '../widgets/common/funta_toast.dart';
@@ -233,11 +234,13 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
                     Navigator.of(context).pop();
                   }
                 },
-                onPlan: () =>
-                    showFuntaToast(
-                      context,
-                      'Plan screen is not included in this build.',
+                onPlan: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const PlanFirstTripScreen(),
                     ),
+                  );
+                },
                 onMyTrips: () {
                   if (widget.onOpenMyTrips != null) {
                     Navigator.of(context).pop();

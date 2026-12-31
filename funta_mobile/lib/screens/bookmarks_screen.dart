@@ -10,7 +10,7 @@ import 'festival_details_screen.dart';
 import 'festivals_events_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'my_trips_screen.dart';
-import '../widgets/common/funta_toast.dart';
+import 'plan_first_trip_screen.dart';
 
 class BookmarksScreen extends StatefulWidget {
   final Set<String> savedFestivalIds;
@@ -426,10 +426,13 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                   Navigator.of(context).pop();
                   widget.onOpenExplore?.call();
                 },
-                onPlan: () => showFuntaToast(
-                  context,
-                  'Plan screen is not included in this build.',
-                ),
+                onPlan: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const PlanFirstTripScreen(),
+                    ),
+                  );
+                },
                 onMyTrips: () {
                   if (widget.onOpenMyTrips != null) {
                     Navigator.of(context).pop();

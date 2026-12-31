@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import '../data/festivals_data.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';

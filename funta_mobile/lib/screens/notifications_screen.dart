@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/common/funta_toast.dart';
+import 'plan_first_trip_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final VoidCallback? onExploreDestinations;
@@ -33,7 +34,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       widget.onPlanTrip!();
       return;
     }
-    showFuntaToast(context, 'Plan screen is not included in this build.');
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const PlanFirstTripScreen(),
+      ),
+    );
   }
 
   void _handleExploreDestinations() {

@@ -3,7 +3,9 @@ import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import '../data/plan_first_trip_data.dart';
 import '../models/user_profile_models.dart';
+import '../services/location_service.dart';
 import '../services/plan_first_trip_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import 'multi_day_create_trip_screen.dart';
 import 'picked_for_you_screen.dart';
@@ -54,15 +56,23 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
   String? _pinBadgeText;
   bool _isLocating = false;
   int _geoRequestId = 0;
+  bool _userOverrodeLocation = false;
+  bool _originIsExplicitPin = false;
 
   @override
   void initState() {
     super.initState();
-    final initialCity = widget.initialDestination.trim().isNotEmpty
-        ? widget.initialDestination.trim()
-        : kCityPresets.first.city;
+    final cachedLocation = FuntaLocationService.instance.lastLocation;
+    final initialCity = cachedLocation != null
+        ? cachedLocation.nearestLocation
+        : (widget.initialDestination.trim().isNotEmpty
+            ? widget.initialDestination.trim()
+            : kCityPresets.first.city);
     final preset = _getActivePreset(initialCity);
     final primaryStay = preset.stays.first;
+    final initialHotel = cachedLocation != null
+        ? 'My Current Location (${cachedLocation.nearestCity})'
+        : primaryStay.name;
 
     final rawInitialName = widget.initialTripName.trim();
     final resolvedTripName =
@@ -71,10 +81,29 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
             : rawInitialName;
 
     _cityController = TextEditingController(text: initialCity);
-    _hotelController = TextEditingController(text: primaryStay.name);
+    _hotelController = TextEditingController(text: initialHotel);
     _tripNameController = TextEditingController(text: resolvedTripName);
-    _lat = primaryStay.lat;
-    _lng = primaryStay.lng;
+    _lat = cachedLocation?.latitude ?? primaryStay.lat;
+    _lng = cachedLocation?.longitude ?? primaryStay.lng;
+    _originIsExplicitPin = cachedLocation != null;
+    if (cachedLocation != null) {
+      _pinBadgeText =
+          'GPS Location · ${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)}';
+    }
+    SmartLoopService.registerOriginCoords(
+      initialHotel,
+      initialCity,
+      lat: _lat,
+      lng: _lng,
+    );
+
+    if (cachedLocation == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_userOverrodeLocation) {
+          _detectMyLocation(silentOnError: true);
+        }
+      });
+    }
 
     final prefs = widget.initialPreferences;
     if (prefs != null) {
@@ -156,9 +185,106 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     });
   }
 
+  void _applyDetectedLocation(
+    FuntaUserLocation loc, {
+    required bool showToast,
+    bool isManualTap = false,
+  }) {
+    final cityLabel = loc.nearestLocation;
+    final hotelLabel = 'My Current Location (${loc.nearestCity})';
+    setState(() {
+      _isLocating = false;
+      _cityController.text = cityLabel;
+      _hotelController.text = hotelLabel;
+      _lat = loc.latitude;
+      _lng = loc.longitude;
+      _originIsExplicitPin = true;
+      _pinBadgeText =
+          'GPS Location · ${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)}';
+      if (_isAnyDefaultTripName(_tripNameController.text)) {
+        _tripNameController.text = _getDefaultTripName(cityLabel, _mode);
+      }
+    });
+    SmartLoopService.registerOriginCoords(
+      hotelLabel,
+      cityLabel,
+      lat: loc.latitude,
+      lng: loc.longitude,
+    );
+    if (!showToast) return;
+    if (isManualTap) {
+      showFuntaSuccessToast(
+        context,
+        'Location detected near ${loc.nearestCity}',
+        subtitle: hotelLabel,
+      );
+    } else {
+      showFuntaInfoToast(
+        context,
+        'Location detected near ${loc.nearestCity}',
+        subtitle: 'Using your current location for this trip',
+      );
+    }
+  }
+
+  Future<void> _detectMyLocation({
+    required bool silentOnError,
+    bool isManualTap = false,
+  }) async {
+    if (silentOnError && _userOverrodeLocation) return;
+    final reqId = ++_geoRequestId;
+    if (mounted) {
+      setState(() => _isLocating = true);
+    }
+
+    final result = await FuntaLocationService.instance.getCurrentLocation(
+      timeout: const Duration(seconds: 10),
+    );
+    if (!mounted || _geoRequestId != reqId) return;
+    if (silentOnError && _userOverrodeLocation) {
+      setState(() => _isLocating = false);
+      return;
+    }
+
+    if (result.isSuccess && result.location != null) {
+      _applyDetectedLocation(
+        result.location!,
+        showToast: true,
+        isManualTap: isManualTap,
+      );
+      return;
+    }
+
+    setState(() => _isLocating = false);
+    if (!silentOnError) {
+      showFuntaErrorToast(
+        context,
+        result.message,
+        actionLabel: result.canOpenSettings ? 'Settings' : null,
+        onAction: result.canOpenSettings
+            ? () {
+                if (result.status == FuntaLocationStatus.serviceDisabled) {
+                  FuntaLocationService.instance.openLocationSettings();
+                } else {
+                  FuntaLocationService.instance.openAppSettings();
+                }
+              }
+            : null,
+      );
+    }
+  }
+
   void _selectCityCard(CityPreset preset) {
     _geoRequestId += 1;
+    _userOverrodeLocation = true;
+    _originIsExplicitPin = false;
     final primaryStay = preset.stays.first;
+    SmartLoopService.registerOriginCoords(
+      primaryStay.name,
+      preset.city,
+      lat: primaryStay.lat,
+      lng: primaryStay.lng,
+    );
     setState(() {
       _isLocating = false;
       _cityController.text = preset.city;
@@ -174,6 +300,17 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
 
   void _selectQuickStay(CityStayPreset stay) {
     _geoRequestId += 1;
+    _userOverrodeLocation = true;
+    _originIsExplicitPin = true;
+    final cityText = _cityController.text.trim().isNotEmpty
+        ? _cityController.text.trim()
+        : kCityPresets.first.city;
+    SmartLoopService.registerOriginCoords(
+      stay.name,
+      cityText,
+      lat: stay.lat,
+      lng: stay.lng,
+    );
     setState(() {
       _isLocating = false;
       _hotelController.text = stay.name;
@@ -184,24 +321,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
   }
 
   void _applyMyLocationQuick() {
-    final preset = _getActivePreset(_cityController.text);
-    final reqId = ++_geoRequestId;
-    setState(() => _isLocating = true);
-
-    Future<void>.delayed(const Duration(milliseconds: 220), () {
-      if (!mounted || _geoRequestId != reqId) return;
-      final label =
-          'My Current Location (${preset.areas.first.chip}, ${preset.shortName})';
-      setState(() {
-        _isLocating = false;
-        _hotelController.text = label;
-        _lat = preset.centerLat;
-        _lng = preset.centerLng;
-        _pinBadgeText =
-            'GPS Location · ${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)}';
-      });
-      showFuntaToast(context, 'Starting point set to $label');
-    });
+    _userOverrodeLocation = false;
+    _detectMyLocation(silentOnError: false, isManualTap: true);
   }
 
   Future<void> _pickSingleDate() async {
@@ -331,6 +452,17 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
 
     if (result == null || !mounted) return;
     _geoRequestId += 1;
+    _userOverrodeLocation = true;
+    _originIsExplicitPin = true;
+    final cityText = _cityController.text.trim().isNotEmpty
+        ? _cityController.text.trim()
+        : preset.city;
+    SmartLoopService.registerOriginCoords(
+      result.name,
+      cityText,
+      lat: result.lat,
+      lng: result.lng,
+    );
     setState(() {
       _isLocating = false;
       _hotelController.text = result.name;
@@ -353,6 +485,33 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ? _tripNameController.text.trim()
         : _getDefaultTripName(resolvedCity, _mode);
 
+    double resolvedLat = _lat;
+    double resolvedLng = _lng;
+    if (!_originIsExplicitPin) {
+      CityStayPreset? matchedStay;
+      for (final stay in preset.stays) {
+        if (stay.name.toLowerCase() == resolvedHotel.toLowerCase()) {
+          matchedStay = stay;
+          break;
+        }
+      }
+      if (matchedStay != null) {
+        resolvedLat = matchedStay.lat;
+        resolvedLng = matchedStay.lng;
+      } else {
+        final fallback =
+            SmartLoopService.resolveOriginCoords(resolvedHotel, resolvedCity);
+        resolvedLat = fallback.lat;
+        resolvedLng = fallback.lng;
+      }
+    }
+    SmartLoopService.registerOriginCoords(
+      resolvedHotel,
+      resolvedCity,
+      lat: resolvedLat,
+      lng: resolvedLng,
+    );
+
     if (_planStyle == PlanStyle.picked) {
       String fmtTime(TimeOfDay t) =>
           '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -369,6 +528,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
             returnTime:
                 _mode == TripMode.multi ? '19:30' : fmtTime(_returnTime),
             pace: _pace,
+            originLat: resolvedLat,
+            originLng: resolvedLng,
             initialPreferences: widget.initialPreferences,
           ),
         ),
@@ -389,6 +550,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
               transport: _transport,
               pace: _pace,
               departureTime: fmtTime(_startTime),
+              originLat: resolvedLat,
+              originLng: resolvedLng,
             ),
           ),
         ),
@@ -406,6 +569,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
               returnTime: _returnTime,
               transport: _transport,
               pace: _pace,
+              originLat: resolvedLat,
+              originLng: resolvedLng,
             ),
           ),
         ),
@@ -535,28 +700,31 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                         hint: 'Pick 1 mode',
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildModeCard(
-                              active: _mode == TripMode.single,
-                              icon: Icons.today_outlined,
-                              title: 'Single-Day',
-                              subtitle: '1 day · hourly loop',
-                              onTap: () => _setMode(TripMode.single),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _buildModeCard(
+                                active: _mode == TripMode.single,
+                                icon: Icons.today_outlined,
+                                title: 'Single-Day',
+                                subtitle: '1 day · hourly loop',
+                                onTap: () => _setMode(TripMode.single),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildModeCard(
-                              active: _mode == TripMode.multi,
-                              icon: Icons.date_range_outlined,
-                              title: 'Multi-Day',
-                              subtitle: '2–7 days · daily loops',
-                              onTap: () => _setMode(TripMode.multi),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildModeCard(
+                                active: _mode == TripMode.multi,
+                                icon: Icons.date_range_outlined,
+                                title: 'Multi-Day',
+                                subtitle: '2–7 days · daily loops',
+                                onTap: () => _setMode(TripMode.multi),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 24),
 
@@ -566,35 +734,38 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                         hint: 'Pick your vibe',
                       ),
                       const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _buildPlanStyleCard(
-                              active: _planStyle == PlanStyle.picked,
-                              icon: Icons.auto_awesome_rounded,
-                              badge: 'Best',
-                              title: 'FUNTA Picked For You',
-                              subtitle:
-                                  'Zero guesswork · top spots auto-routed',
-                              onTap: () => setState(
-                                () => _planStyle = PlanStyle.picked,
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _buildPlanStyleCard(
+                                active: _planStyle == PlanStyle.picked,
+                                icon: Icons.auto_awesome_rounded,
+                                badge: 'Best',
+                                title: 'FUNTA Picked For You',
+                                subtitle:
+                                    'Zero guesswork · top spots auto-routed',
+                                onTap: () => setState(
+                                  () => _planStyle = PlanStyle.picked,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildPlanStyleCard(
-                              active: _planStyle == PlanStyle.scratch,
-                              icon: Icons.tune_rounded,
-                              title: 'Build From Scratch',
-                              subtitle: 'Your picks · custom pace & order',
-                              onTap: () => setState(
-                                () => _planStyle = PlanStyle.scratch,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildPlanStyleCard(
+                                active: _planStyle == PlanStyle.scratch,
+                                icon: Icons.tune_rounded,
+                                badge: 'Custom',
+                                title: 'Build From Scratch',
+                                subtitle: 'Your picks · custom pace & order',
+                                onTap: () => setState(
+                                  () => _planStyle = PlanStyle.scratch,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 24),
 
@@ -990,6 +1161,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(14),
+        constraints: const BoxConstraints(minHeight: 68),
         decoration: BoxDecoration(
           color: active
               ? FuntaColors.surfaceContainerLowest
@@ -998,8 +1170,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           border: Border.all(
             color: active
                 ? FuntaColors.primary
-                : FuntaColors.outlineVariant.withValues(alpha: 0.4),
-            width: active ? 2 : 1,
+                : FuntaColors.outlineVariant.withValues(alpha: 0.35),
+            width: 2,
           ),
           boxShadow: active
               ? [
@@ -1012,7 +1184,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
               : null,
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               width: 36,
@@ -1034,6 +1206,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     title,
@@ -1075,6 +1248,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(14),
+        constraints: const BoxConstraints(minHeight: 146),
         decoration: BoxDecoration(
           color: active
               ? FuntaColors.surfaceContainerLowest
@@ -1083,8 +1257,8 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           border: Border.all(
             color: active
                 ? FuntaColors.primary
-                : FuntaColors.outlineVariant.withValues(alpha: 0.4),
-            width: active ? 2 : 1,
+                : FuntaColors.outlineVariant.withValues(alpha: 0.35),
+            width: 2,
           ),
           boxShadow: active
               ? [
@@ -1098,67 +1272,98 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? FuntaColors.primaryFixed
-                        : FuntaColors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: active
-                        ? FuntaColors.primary
-                        : FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-                if (badge != null)
+            SizedBox(
+              height: 36,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: FuntaColors.tertiaryFixed,
-                      borderRadius: BorderRadius.circular(999),
+                      color: active
+                          ? FuntaColors.primaryFixed
+                          : FuntaColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: active
+                          ? FuntaColors.primary
+                          : FuntaColors.onSurfaceVariant,
+                    ),
+                  ),
+                  if (badge != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badge == 'Best'
+                            ? FuntaColors.tertiaryFixed
+                            : FuntaColors.surfaceContainerHigh.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        badge,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: badge == 'Best'
+                              ? FuntaColors.onTertiaryFixed
+                              : FuntaColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 34,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
                     child: Text(
-                      badge,
-                      style: const TextStyle(
-                        fontSize: 10,
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.2,
                         fontWeight: FontWeight.w700,
-                        color: FuntaColors.onTertiaryFixed,
+                        color: active ? FuntaColors.primary : FuntaColors.onSurface,
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 30,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: FuntaColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.2,
-                fontWeight: FontWeight.w700,
-                color: active ? FuntaColors.primary : FuntaColors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                fontSize: 11,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: FuntaColors.onSurfaceVariant,
-              ),
             ),
           ],
         ),
@@ -1374,9 +1579,45 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                   vertical: 12,
                 ),
               ),
-              onChanged: (_) {
+              onChanged: (value) {
                 _geoRequestId += 1;
-                setState(() => _isLocating = false);
+                _userOverrodeLocation = true;
+                final matched = _matchCityPreset(value);
+                setState(() {
+                  _isLocating = false;
+                  if (matched != null) {
+                    _originIsExplicitPin = false;
+                    _lat = matched.stays.first.lat;
+                    _lng = matched.stays.first.lng;
+                    final currentHotel = _hotelController.text.trim();
+                    final isAutoHotel =
+                        currentHotel.startsWith('My Current Location (') ||
+                            kCityPresets.any(
+                              (c) =>
+                                  c.stays.first.name.toLowerCase() ==
+                                  currentHotel.toLowerCase(),
+                            );
+                    final nextHotel = isAutoHotel
+                        ? matched.stays.first.name
+                        : (currentHotel.isNotEmpty
+                            ? currentHotel
+                            : matched.stays.first.name);
+                    if (isAutoHotel || currentHotel.isEmpty) {
+                      _hotelController.text = nextHotel;
+                    }
+                    _pinBadgeText = 'Detected city · ${matched.shortName}';
+                    if (_isAnyDefaultTripName(_tripNameController.text)) {
+                      _tripNameController.text =
+                          _getDefaultTripName(matched.city, _mode);
+                    }
+                    SmartLoopService.registerOriginCoords(
+                      nextHotel,
+                      matched.city,
+                      lat: _lat,
+                      lng: _lng,
+                    );
+                  }
+                });
               },
             ),
           ),
@@ -1454,9 +1695,32 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                         vertical: 12,
                       ),
                     ),
-                    onChanged: (_) {
+                    onChanged: (value) {
                       _geoRequestId += 1;
-                      setState(() => _isLocating = false);
+                      _userOverrodeLocation = true;
+                      final active = _getActivePreset(_cityController.text);
+                      CityStayPreset? matchedStay;
+                      final normalized = value.trim().toLowerCase();
+                      for (final stay in active.stays) {
+                        if (stay.name.toLowerCase() == normalized) {
+                          matchedStay = stay;
+                          break;
+                        }
+                      }
+                      setState(() {
+                        _isLocating = false;
+                        if (matchedStay != null) {
+                          _lat = matchedStay.lat;
+                          _lng = matchedStay.lng;
+                          _originIsExplicitPin = true;
+                          SmartLoopService.registerOriginCoords(
+                            matchedStay.name,
+                            active.city,
+                            lat: _lat,
+                            lng: _lng,
+                          );
+                        }
+                      });
                     },
                   ),
                 ),
@@ -1571,7 +1835,9 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _isLocating ? 'Locating...' : 'Based on My Location',
+                        _isLocating
+                            ? 'Detecting location...'
+                            : 'Based on My Location',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -2014,20 +2280,44 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
     }
   }
 
-  void _useMyLocation() {
-    final reqId = ++_geoRequestId;
-    setState(() => _isLocating = true);
-    Future<void>.delayed(const Duration(milliseconds: 220), () {
-      if (!mounted || _geoRequestId != reqId) return;
-      final label =
-          'My Current Location (${widget.preset.areas.first.chip}, ${widget.preset.shortName})';
+  Future<void> _useMyLocation() async {
+    final cached = FuntaLocationService.instance.lastLocation;
+    if (cached != null) {
+      final label = 'My Current Location (${cached.nearestCity})';
       final next = DraftPin(
         name: label,
         area: 'Current GPS',
         x: 50,
         y: 46,
-        lat: widget.preset.centerLat,
-        lng: widget.preset.centerLng,
+        lat: cached.latitude,
+        lng: cached.longitude,
+      );
+      _geoRequestId += 1;
+      setState(() {
+        _isLocating = false;
+        _draftPin = next;
+        _nameController.text = next.name;
+      });
+      _panToPin(next, minZoom: 13.0);
+      return;
+    }
+
+    final reqId = ++_geoRequestId;
+    setState(() => _isLocating = true);
+    final result = await FuntaLocationService.instance.getCurrentLocation(
+      timeout: const Duration(seconds: 10),
+    );
+    if (!mounted || _geoRequestId != reqId) return;
+    if (result.isSuccess && result.location != null) {
+      final loc = result.location!;
+      final label = 'My Current Location (${loc.nearestCity})';
+      final next = DraftPin(
+        name: label,
+        area: 'Current GPS',
+        x: 50,
+        y: 46,
+        lat: loc.latitude,
+        lng: loc.longitude,
       );
       setState(() {
         _isLocating = false;
@@ -2035,7 +2325,24 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
         _nameController.text = next.name;
       });
       _panToPin(next, minZoom: 13.0);
-    });
+      return;
+    }
+
+    setState(() => _isLocating = false);
+    showFuntaErrorToast(
+      context,
+      result.message,
+      actionLabel: result.canOpenSettings ? 'Settings' : null,
+      onAction: result.canOpenSettings
+          ? () {
+              if (result.status == FuntaLocationStatus.serviceDisabled) {
+                FuntaLocationService.instance.openLocationSettings();
+              } else {
+                FuntaLocationService.instance.openAppSettings();
+              }
+            }
+          : null,
+    );
   }
 
   void _handleOsmTap(LatLng point) {

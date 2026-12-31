@@ -1,7 +1,6 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
-
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/funta_formatters.dart';

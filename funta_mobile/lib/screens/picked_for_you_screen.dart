@@ -24,6 +24,8 @@ class PickedForYouScreen extends StatefulWidget {
   final String departureTime;
   final String returnTime;
   final String pace;
+  final double? originLat;
+  final double? originLng;
   final TravelPreferencesData? initialPreferences;
   final List<String>? initialStopIds;
   final VoidCallback? onBack;
@@ -41,6 +43,8 @@ class PickedForYouScreen extends StatefulWidget {
     this.departureTime = '08:00',
     this.returnTime = '21:00',
     this.pace = 'Balanced',
+    this.originLat,
+    this.originLng,
     this.initialPreferences,
     this.initialStopIds,
     this.onBack,
@@ -86,10 +90,22 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   List<CuratedDayPlan> get _activeMultiPlans =>
       _usesStaticJakartaData ? kMultiDayCurated : _cityMultiDayPlans;
 
+  void _registerForwardedOrigin() {
+    if (widget.originLat != null && widget.originLng != null) {
+      SmartLoopService.registerOriginCoords(
+        widget.hotel,
+        widget.destination,
+        lat: widget.originLat!,
+        lng: widget.originLng!,
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _departureTimeStr = widget.departureTime;
+    _registerForwardedOrigin();
     if (!_usesStaticJakartaData) {
       _loadCityCuratedPlans();
     }
@@ -101,6 +117,8 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
     if (widget.departureTime != oldWidget.departureTime) {
       _departureTimeStr = widget.departureTime;
     }
+    final coordsChanged = widget.originLat != oldWidget.originLat ||
+        widget.originLng != oldWidget.originLng;
     final idsChanged =
         (widget.initialStopIds ?? const []).join(',') !=
         (oldWidget.initialStopIds ?? const []).join(',');
@@ -110,7 +128,11 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
         widget.totalDays != oldWidget.totalDays ||
         widget.transport != oldWidget.transport ||
         widget.pace != oldWidget.pace ||
+        coordsChanged ||
         idsChanged;
+    if (coordsChanged || widget.hotel != oldWidget.hotel || widget.destination != oldWidget.destination) {
+      _registerForwardedOrigin();
+    }
     if (cityConfigChanged) {
       _activeDayIdx = 0;
       _swappedKeys.clear();
@@ -866,6 +888,9 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
         id: meta.serviceId,
         guideKey: meta.detailKey,
         name: meta.name,
+        area: meta.area,
+        imageAsset: meta.img,
+        duration: _formatDurationMin(meta.durationMin),
       );
     }).toList();
     final schedule = _computeScheduleForDay(0, _activeDayPlan);

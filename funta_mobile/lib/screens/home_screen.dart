@@ -7,6 +7,7 @@ import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/location_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/common/funta_card.dart';
 import '../widgets/funta_buttons.dart';
@@ -61,6 +62,9 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onTripsChanged;
   final ValueChanged<bool>? onHasTripsChanged;
   final ValueChanged<String>? onLocationChanged;
+  final String initialLocation;
+  final bool autoDetectLocationOnInit;
+  final VoidCallback? onAutoDetectAttempted;
   final TravelPreferencesData? preferences;
 
   const HomeScreen({
@@ -82,6 +86,9 @@ class HomeScreen extends StatefulWidget {
     this.onTripsChanged,
     this.onHasTripsChanged,
     this.onLocationChanged,
+    this.initialLocation = 'Jakarta, Indonesia',
+    this.autoDetectLocationOnInit = true,
+    this.onAutoDetectAttempted,
     this.preferences,
   });
 
@@ -94,10 +101,11 @@ class _HomeScreenState extends State<HomeScreen> {
   static const double _heroContentHeight = 356;
   static const double _sheetOverlap = 24;
 
-  String _selectedLocation = funtaDefaultLocations.first;
+  late String _selectedLocation;
   String _selectedCategory = 'All';
   String _selectedFestivalCity = 'All';
   bool _hasUserTrips = false;
+  bool _userChangedLocation = false;
 
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
@@ -119,6 +127,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String get _selectedCityName => _selectedLocation.split(',').first.trim();
 
+  String _normalizeLocation(String raw) {
+    final trimmed = raw.trim().toLowerCase();
+    for (final loc in _locations) {
+      if (loc.toLowerCase() == trimmed ||
+          loc.split(',').first.trim().toLowerCase() == trimmed) {
+        return loc;
+      }
+    }
+    return _locations.first;
+  }
+
   _CityTip get _activeTip =>
       _tipsByCity[_selectedCityName] ??
       _tipsByCity['Jakarta'] ??
@@ -130,9 +149,38 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    final cachedNearest =
+        FuntaLocationService.instance.lastLocation?.nearestLocation;
+    _selectedLocation = _normalizeLocation(
+      widget.initialLocation == _locations.first && cachedNearest != null
+          ? cachedNearest
+          : widget.initialLocation,
+    );
     _sheetController.addListener(_onSheetSizeChanged);
     _loadCityDestinations();
     _loadFestivalsAndTips();
+    if (widget.autoDetectLocationOnInit) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _autoDetectInitialLocation();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialLocation != oldWidget.initialLocation &&
+        !_userChangedLocation) {
+      final normalized = _normalizeLocation(widget.initialLocation);
+      if (normalized != _selectedLocation) {
+        setState(() {
+          _selectedLocation = normalized;
+          _selectedCategory = 'All';
+        });
+        _loadCityDestinations(forceRefresh: true);
+      }
+    }
   }
 
   void _onSheetSizeChanged() {
@@ -154,8 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
         FuntaApiRepository.instance.fetchTips(),
       ]);
       if (!mounted) return;
-      final festivalItems =
-          results[0].map(FuntaFestivalItem.fromJson).toList();
+      final festivalItems = results[0].map(FuntaFestivalItem.fromJson).toList();
       final tipMap = <String, _CityTip>{};
       for (final raw in results[1]) {
         final city = (raw['city'] as String? ?? '').trim();
@@ -185,9 +232,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
+      final lastLoc = FuntaLocationService.instance.lastLocation;
+      final useUserGps = lastLoc != null &&
+          lastLoc.nearestCity.toLowerCase() == _selectedCityName.toLowerCase();
+      final cityCenter = SmartLoopService.centerCoordForCity(_selectedCityName);
       final response = await DestinationRepository.instance.fetchDestinations(
         city: _selectedCityName,
         category: _selectedCategory,
+        lat: useUserGps ? lastLoc.latitude : cityCenter.lat,
+        lng: useUserGps ? lastLoc.longitude : cityCenter.lng,
         page: 1,
         limit: _homeDestinationLimit,
       );
@@ -247,44 +300,70 @@ class _HomeScreenState extends State<HomeScreen> {
     return _displayName.split(RegExp(r'\s+')).first;
   }
 
+  Future<void> _autoDetectInitialLocation() async {
+    widget.onAutoDetectAttempted?.call();
+    if (_userChangedLocation) return;
+    await _detectCurrentLocation(silentOnError: true);
+  }
+
   Future<void> _useCurrentLocation() async {
+    _userChangedLocation = true;
+    await _detectCurrentLocation(silentOnError: false);
+  }
+
+  Future<void> _detectCurrentLocation({required bool silentOnError}) async {
     if (_isLocating) return;
     setState(() => _isLocating = true);
 
-    final result = await FuntaLocationService.instance.getCurrentLocation();
+    final result = await FuntaLocationService.instance.getCurrentLocation(
+      timeout: silentOnError
+          ? const Duration(seconds: 8)
+          : const Duration(seconds: 12),
+    );
     if (!mounted) return;
 
     setState(() => _isLocating = false);
 
     if (!result.isSuccess || result.location == null) {
-      showFuntaToast(
-        context,
-        result.message,
-        action: result.canOpenSettings
-            ? SnackBarAction(
-                label: 'Settings',
-                textColor: FuntaColors.primaryFixed,
-                onPressed: () {
-                  if (result.status == FuntaLocationStatus.serviceDisabled) {
-                    FuntaLocationService.instance.openLocationSettings();
-                  } else {
-                    FuntaLocationService.instance.openAppSettings();
-                  }
-                },
-              )
-            : null,
-      );
+      if (!silentOnError) {
+        showFuntaToast(
+          context,
+          result.message,
+          action: result.canOpenSettings
+              ? SnackBarAction(
+                  label: 'Settings',
+                  textColor: FuntaColors.primaryFixed,
+                  onPressed: () {
+                    if (result.status == FuntaLocationStatus.serviceDisabled) {
+                      FuntaLocationService.instance.openLocationSettings();
+                    } else {
+                      FuntaLocationService.instance.openAppSettings();
+                    }
+                  },
+                )
+              : null,
+        );
+      }
+      return;
+    }
+
+    if (silentOnError && _userChangedLocation) {
       return;
     }
 
     final resolved = result.location!;
+    final previousLocation = _selectedLocation;
     setState(() {
       _selectedLocation = resolved.nearestLocation;
       _selectedCategory = 'All';
     });
     widget.onLocationChanged?.call(resolved.nearestLocation);
     _loadCityDestinations(forceRefresh: true);
-    showFuntaToast(context, 'Location detected: ${resolved.nearestCity}');
+    if (!silentOnError) {
+      showFuntaToast(context, 'Location detected: ${resolved.nearestCity}');
+    } else if (resolved.nearestLocation != previousLocation) {
+      showFuntaToast(context, 'Detected location: ${resolved.nearestCity}');
+    }
   }
 
   void _openLogin() {
@@ -412,10 +491,9 @@ class _HomeScreenState extends State<HomeScreen> {
           (preset?['transport'] as String?)?.trim().isNotEmpty == true
               ? (preset!['transport'] as String).trim()
               : 'Public Transit';
-      final stopIds = (preset?['stop_ids'] as List?)
-              ?.whereType<String>()
-              .toList() ??
-          const <String>[];
+      final stopIds =
+          (preset?['stop_ids'] as List?)?.whereType<String>().toList() ??
+              const <String>[];
 
       final preferredPace = switch (widget.preferences?.dailyPace) {
         TravelDailyPace.relaxed => 'Relaxed',
@@ -608,7 +686,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     bottomInset: bottomInset,
                     onHome: _scrollToTop,
                     onExplore: _openExplore,
-                    onPlan: () => _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
+                    onPlan: () =>
+                        _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
                     onMyTrips: _openMyTrips,
                     onProfile: _openProfile,
                   ),
@@ -658,7 +737,11 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
         child: FuntaSmartImage(
-          'assets/images/jakarta_waterfront_loop.jpg',
+          SmartLoopService.heroImageForCity(
+            _selectedCityName,
+            jakartaFallback: 'assets/images/jakarta_waterfront_loop.jpg',
+          ),
+          key: ValueKey<String>(_selectedCityName),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => const DecoratedBox(
             decoration: BoxDecoration(
@@ -764,6 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onUseCurrentLocation: _useCurrentLocation,
               onSelectLocation: (loc) {
                 setState(() {
+                  _userChangedLocation = true;
                   _selectedLocation = loc;
                   _selectedCategory = 'All';
                 });
@@ -995,60 +1079,63 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: ListenableBuilder(
-              listenable: ActiveTripProgressService.instance,
-              builder: (context, _) {
-                final activeTrip = widget.isGuest
-                    ? null
-                    : ActiveTripProgressService.instance.latestInProgressTrip;
-                if (activeTrip != null) {
-                  return _buildInProgressBanner(activeTrip);
-                }
-                return _buildSmartPlannerBanner();
-              },
-            ),
-          ),
-          MyTripsSection(
-            isGuest: widget.isGuest,
-            authToken: widget.authToken,
-            refreshTick: widget.tripsRefreshTick,
-            onLoginTap: _openLogin,
-            onCreateTrip: () => _openPlanFirstTrip(isFirstTrip: true),
-            onAddTrip: _openAddTrip,
-            onViewItinerary: (_) => _openMyTrips(),
-            onSeeAll: _openMyTrips,
-            topSpacing: 16,
-            showTopDivider: true,
-            bottomSpacing: 20,
-            horizontalPadding: 20,
-            onHasTripsChanged: (hasTrips) {
-              if (_hasUserTrips != hasTrips) {
-                setState(() => _hasUserTrips = hasTrips);
-              }
-              widget.onHasTripsChanged?.call(hasTrips);
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildFestivalsSection(),
-                const SizedBox(height: 20),
-                _buildExploreSection(),
-                const SizedBox(height: 20),
-                FuntaSmartTipCard(
-                  tip: _activeTip.tip,
-                  routeLabel: _activeTip.routeLabel,
-                  actionLabel:
-                      _isPreviewingRoute ? 'Loading Route...' : 'Preview Route',
-                  onLearnMore: _previewSmartCityRoute,
-                ),
-              ],
-            ),
-          ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: ListenableBuilder(
+                          listenable: ActiveTripProgressService.instance,
+                          builder: (context, _) {
+                            final activeTrip = widget.isGuest
+                                ? null
+                                : ActiveTripProgressService
+                                    .instance.latestInProgressTrip;
+                            if (activeTrip != null) {
+                              return _buildInProgressBanner(activeTrip);
+                            }
+                            return _buildSmartPlannerBanner();
+                          },
+                        ),
+                      ),
+                      MyTripsSection(
+                        isGuest: widget.isGuest,
+                        authToken: widget.authToken,
+                        refreshTick: widget.tripsRefreshTick,
+                        onLoginTap: _openLogin,
+                        onCreateTrip: () =>
+                            _openPlanFirstTrip(isFirstTrip: true),
+                        onAddTrip: _openAddTrip,
+                        onViewItinerary: (_) => _openMyTrips(),
+                        onSeeAll: _openMyTrips,
+                        topSpacing: 16,
+                        showTopDivider: true,
+                        bottomSpacing: 20,
+                        horizontalPadding: 20,
+                        onHasTripsChanged: (hasTrips) {
+                          if (_hasUserTrips != hasTrips) {
+                            setState(() => _hasUserTrips = hasTrips);
+                          }
+                          widget.onHasTripsChanged?.call(hasTrips);
+                        },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildFestivalsSection(),
+                            const SizedBox(height: 20),
+                            _buildExploreSection(),
+                            const SizedBox(height: 20),
+                            FuntaSmartTipCard(
+                              tip: _activeTip.tip,
+                              routeLabel: _activeTip.routeLabel,
+                              actionLabel: _isPreviewingRoute
+                                  ? 'Loading Route...'
+                                  : 'Preview Route',
+                              onLearnMore: _previewSmartCityRoute,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1401,7 +1488,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
-                          color: FuntaColors.onPrimaryFixed.withValues(alpha: 0.4),
+                          color:
+                              FuntaColors.onPrimaryFixed.withValues(alpha: 0.4),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: const Text(
@@ -1550,8 +1638,7 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, index) {
               final city = funtaFestivalCityFilters[index];
               final active = _selectedFestivalCity == city;
-              final label =
-                  city == 'All' ? 'All (${_festivals.length})' : city;
+              final label = city == 'All' ? 'All (${_festivals.length})' : city;
               return Material(
                 color: active
                     ? FuntaColors.primaryContainer

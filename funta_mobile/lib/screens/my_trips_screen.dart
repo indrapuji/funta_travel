@@ -21,6 +21,7 @@ import 'single_day_itinerary_result_screen.dart';
 import '../widgets/common/funta_toast.dart';
 import '../utils/trip_display_helpers.dart';
 import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_popup_dialog.dart';
 
 class MyTripsScreen extends StatefulWidget {
   final bool showBottomNav;
@@ -694,7 +695,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     );
   }
 
-  void _openRoutePreview({
+  Future<void> _openRoutePreview({
     required bool isMulti,
     required int totalDays,
     required String tripName,
@@ -704,7 +705,31 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     String departureTime = '08:00',
     String? returnTime,
     List<String>? initialStopIds,
-  }) {
+  }) async {
+    final active = ActiveTripProgressService.instance.latestInProgressTrip;
+    if (active != null &&
+        active.title.trim().toLowerCase() != tripName.trim().toLowerCase()) {
+      final confirmed = await FuntaPopupDialog.showSwitchRoute(
+        context,
+        title: 'Start $tripName?',
+        description:
+            'Your ${active.title} progress (${active.progressPct}%) is auto-saved so you can resume anytime.',
+        routePreview: FuntaPopupRoutePreview(
+          icon: transport.toLowerCase().contains('walk')
+              ? Icons.directions_walk_rounded
+              : transport.toLowerCase().contains('car') ||
+                      transport.toLowerCase().contains('drive')
+                  ? Icons.directions_car_rounded
+                  : Icons.directions_transit_rounded,
+          modeLabel: '$transport Loop',
+          durationLabel: isMulti ? '$totalDays Days' : '1 Day',
+          stopsLabel: '${initialStopIds?.length ?? 4} Stops',
+          distanceLabel: isMulti ? 'Multi-day loop' : '1-day loop',
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PickedForYouScreen(

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../data/multi_day_guide_catalog.dart';
 import '../models/multi_day_models.dart';
 import '../services/active_multi_day_trip_service.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/location_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
@@ -11,11 +13,13 @@ import '../widgets/active_trip_tools_section.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import '../widgets/trip/active_trip_header.dart';
 import '../widgets/trip/active_trip_stop_actions.dart';
+import '../widgets/trip/proximity_checkin_dialog.dart';
 import '../widgets/trip/trip_cost_summary_card.dart';
 import 'live_route_navigation_screen.dart';
 import 'plan_first_trip_screen.dart';
 import 'trip_completed_screen.dart';
 import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_popup_dialog.dart';
 import '../widgets/common/funta_toast.dart';
 
 export '../models/multi_day_models.dart' show ActiveTripStop, ActiveTripDayPlan;
@@ -61,6 +65,12 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   final Map<String, bool> _visitedMap = <String, bool>{};
   final Map<int, int> _delayByDay = <int, int>{};
   late List<ActiveTripDayPlan> _activePlans;
+  StreamSubscription<FuntaLivePosition>? _gpsSub;
+  FuntaLivePosition? _livePosition;
+  bool _isGpsActive = false;
+  bool _isRequestingGps = false;
+  bool _isShowingProximityDialog = false;
+  final Set<String> _promptedProximityKeys = <String>{};
 
   @override
   void initState() {
@@ -87,11 +97,244 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     if (widget.initialVisitedMap != null) {
       _visitedMap.addAll(widget.initialVisitedMap!);
     }
+    _initLiveGpsIfPermitted();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _persistProgress();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _gpsSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initLiveGpsIfPermitted() async {
+    final granted = await FuntaLocationService.instance.hasActivePermission();
+    if (!mounted || !granted) return;
+    _startLiveGpsStream(requestPermission: false);
+  }
+
+  void _startLiveGpsStream({required bool requestPermission}) {
+    _gpsSub?.cancel();
+    if (mounted) {
+      setState(() => _isGpsActive = true);
+    }
+    _gpsSub = FuntaLocationService.instance
+        .watchLivePosition(
+          distanceFilterMeters: 20,
+          requestPermissionIfNeeded: requestPermission,
+        )
+        .listen(
+          (pos) {
+            if (!mounted) return;
+            setState(() {
+              _livePosition = pos;
+              _isGpsActive = true;
+            });
+            _evaluateProximity(pos);
+          },
+          onDone: () {
+            if (!mounted) return;
+            setState(() {
+              _isGpsActive = _livePosition != null;
+            });
+          },
+        );
+  }
+
+  Future<void> _enableOrRefreshGps() async {
+    if (_isRequestingGps) return;
+    setState(() => _isRequestingGps = true);
+    final result = await FuntaLocationService.instance.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _isRequestingGps = false);
+    if (result.isSuccess && result.location != null) {
+      final live = FuntaLocationService.instance.lastLivePosition ??
+          FuntaLivePosition(
+            latitude: result.location!.latitude,
+            longitude: result.location!.longitude,
+            accuracyMeters: result.location!.accuracyMeters ?? 25.0,
+            timestamp: DateTime.now(),
+          );
+      setState(() {
+        _livePosition = live;
+        _isGpsActive = true;
+      });
+      _startLiveGpsStream(requestPermission: false);
+      _evaluateProximity(live);
+    } else {
+      final isPermissionOrService =
+          result.status == FuntaLocationStatus.permissionDenied ||
+              result.status == FuntaLocationStatus.permissionDeniedForever ||
+              result.status == FuntaLocationStatus.serviceDisabled;
+      if (isPermissionOrService) {
+        final isServiceDisabled =
+            result.status == FuntaLocationStatus.serviceDisabled;
+        final isForever =
+            result.status == FuntaLocationStatus.permissionDeniedForever;
+        await FuntaPopupDialog.showPermission(
+          context,
+          title: isServiceDisabled
+              ? 'Turn on location services?'
+              : 'Enable location access?',
+          description: result.message,
+          primaryButtonText: (isServiceDisabled || isForever)
+              ? 'Open Settings'
+              : 'Allow Location',
+          onGrant: () {
+            if (isServiceDisabled) {
+              FuntaLocationService.instance.openLocationSettings();
+            } else if (isForever) {
+              FuntaLocationService.instance.openAppSettings();
+            } else {
+              unawaited(_enableOrRefreshGps());
+            }
+          },
+        );
+      } else {
+        await FuntaPopupDialog.showOffline(
+          context,
+          title: 'Unable to detect location',
+          description: result.message.isNotEmpty
+              ? result.message
+              : 'Live GPS signal is unavailable right now. Your saved itinerary is still viewable offline.',
+          onRetry: () {
+            unawaited(_enableOrRefreshGps());
+          },
+        );
+      }
+    }
+  }
+
+  double? _distanceMetersToStop(ActiveTripStop stop) {
+    final pos = _livePosition;
+    if (pos == null) return null;
+    final coord = SmartLoopService.resolveStopCoords(
+      stop.id,
+      area: stop.area,
+      city: _inferredCity,
+    );
+    return FuntaLocationService.distanceMeters(
+      pos.latitude,
+      pos.longitude,
+      coord.lat,
+      coord.lng,
+    );
+  }
+
+  ({int dayIdx, ActiveTripStop stop, double distanceMeters})?
+      _nearestUnvisitedStop() {
+    if (_livePosition == null || _plans.isEmpty) return null;
+    final activeIdx = _activeDayIdx.clamp(0, _plans.length - 1);
+    final activeStops = _plans[activeIdx].stops;
+
+    ActiveTripStop? bestStop;
+    int bestDayIdx = activeIdx;
+    double bestMeters = double.infinity;
+
+    for (final stop in activeStops) {
+      if (_visitedMap['$activeIdx-${stop.id}'] == true) continue;
+      final dist = _distanceMetersToStop(stop);
+      if (dist != null && dist < bestMeters) {
+        bestMeters = dist;
+        bestStop = stop;
+        bestDayIdx = activeIdx;
+      }
+    }
+
+    if (bestStop == null) {
+      for (int d = 0; d < _plans.length; d++) {
+        for (final stop in _plans[d].stops) {
+          if (_visitedMap['$d-${stop.id}'] == true) continue;
+          final dist = _distanceMetersToStop(stop);
+          if (dist != null && dist < bestMeters) {
+            bestMeters = dist;
+            bestStop = stop;
+            bestDayIdx = d;
+          }
+        }
+      }
+    }
+
+    if (bestStop == null || !bestMeters.isFinite) return null;
+    return (dayIdx: bestDayIdx, stop: bestStop, distanceMeters: bestMeters);
+  }
+
+  void _evaluateProximity(FuntaLivePosition pos) {
+    final city = _inferredCity;
+    for (int d = 0; d < _plans.length; d++) {
+      for (final stop in _plans[d].stops) {
+        final key = '$d-${stop.id}';
+        final coord = SmartLoopService.resolveStopCoords(
+          stop.id,
+          area: stop.area,
+          city: city,
+        );
+        final meters = FuntaLocationService.distanceMeters(
+          pos.latitude,
+          pos.longitude,
+          coord.lat,
+          coord.lng,
+        );
+        if (meters > FuntaLocationService.rearmRadiusMeters) {
+          _promptedProximityKeys.remove(key);
+        }
+      }
+    }
+
+    final nearest = _nearestUnvisitedStop();
+    if (nearest == null) return;
+    final key = '${nearest.dayIdx}-${nearest.stop.id}';
+    if (nearest.distanceMeters <= FuntaLocationService.checkInRadiusMeters &&
+        !_isShowingProximityDialog &&
+        !_promptedProximityKeys.contains(key)) {
+      unawaited(
+        _promptProximityCheckIn(
+          nearest.dayIdx,
+          nearest.stop,
+          nearest.distanceMeters,
+        ),
+      );
+    }
+  }
+
+  Future<void> _promptProximityCheckIn(
+    int dayIdx,
+    ActiveTripStop stop,
+    double distMeters,
+  ) async {
+    final key = '$dayIdx-${stop.id}';
+    if (!mounted ||
+        _isShowingProximityDialog ||
+        _visitedMap[key] == true) {
+      return;
+    }
+    _isShowingProximityDialog = true;
+    _promptedProximityKeys.add(key);
+    final dayStops = _plans[dayIdx].stops;
+    final stopIdx = dayStops.indexWhere((s) => s.id == stop.id);
+    final confirmed = await showFuntaProximityCheckInDialog(
+      context,
+      stopName: stop.name,
+      area: stop.area,
+      distanceMeters: distMeters,
+      imageAsset: stop.imageAsset,
+      durationLabel: MultiDayFormatters.formatDurationCompact(stop.durationMin),
+      stopNumber: stopIdx >= 0 ? stopIdx + 1 : null,
+      totalStops: dayStops.length,
+      dayNumber: _plans[dayIdx].day,
+    );
+    _isShowingProximityDialog = false;
+    if (!mounted || !confirmed) return;
+    setState(() {
+      _visitedMap[key] = true;
+      _hasSavedUpdate = true;
+    });
+    _persistProgress();
+    showFuntaToast(context, 'Check-in berhasil di ${stop.name}!');
   }
 
   int get _activeDelayMin => _delayByDay[_activeDayIdx] ?? 0;
@@ -288,6 +531,79 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       activeDayIdx: _activeDayIdx,
       visitedMap: _visitedMap,
     );
+    unawaited(_saveOfflineBundle(silent: true));
+  }
+
+  Future<void> _saveOfflineBundle({bool silent = false}) async {
+    final city = _inferredCity;
+    final tripKey = ActiveTripProgressService.tripToolKey(
+      tripName: widget.tripName,
+      isMulti: true,
+    );
+    int totalEstimatedCost = 0;
+    final stopsPayload = <Map<String, dynamic>>[];
+    for (final p in _plans) {
+      totalEstimatedCost += _calcPlanCost(p).total;
+      for (int i = 0; i < p.stops.length; i++) {
+        final stop = p.stops[i];
+        final coord = SmartLoopService.resolveStopCoords(
+          stop.id,
+          area: stop.area,
+          city: city,
+        );
+        final guide = _transitGuideForLeg(
+          fromId: i == 0 ? 'hotel' : p.stops[i - 1].id,
+          toId: stop.id,
+          fromName: i == 0 ? widget.hotel : p.stops[i - 1].name,
+          toName: stop.name,
+        );
+        stopsPayload.add({
+          'day': p.day,
+          'theme': p.theme,
+          'id': stop.id,
+          'name': stop.name,
+          'area': stop.area,
+          'duration_min': stop.durationMin,
+          'open_hours': stop.hours,
+          'entry_fee': _stopFee(stop.id),
+          'guide_summary': guide.how,
+          'lat': coord.lat,
+          'lng': coord.lng,
+        });
+      }
+    }
+    try {
+      await ActiveTripProgressService.instance.saveOfflineTripBundle(
+        tripKey: tripKey,
+        tripName: widget.tripName,
+        city: city,
+        hotel: widget.hotel,
+        transport: widget.transport,
+        isMulti: true,
+        distLabel: '${_totalDist.toStringAsFixed(1)} km',
+        totalEstimatedIdr: totalEstimatedCost,
+        departureTime: widget.departureTime,
+        stops: stopsPayload,
+      );
+      if (!silent && mounted) {
+        showFuntaToast(
+          context,
+          'Multi-day route saved offline. Ready to use without signal.',
+        );
+      }
+    } catch (_) {
+      if (!silent && mounted) {
+        await FuntaPopupDialog.showOffline(
+          context,
+          title: 'Offline save failed',
+          description:
+              'We could not cache this itinerary for offline use. Check your connection and try again.',
+          onRetry: () {
+            unawaited(_saveOfflineBundle(silent: false));
+          },
+        );
+      }
+    }
   }
 
   List<ActiveTripDayPlan> get _plans => _activePlans;
@@ -360,17 +676,67 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     }
   }
 
-  void _toggleStop(ActiveTripStop stop) {
+  Future<void> _toggleStop(ActiveTripStop stop) async {
     final key = '$_activeDayIdx-${stop.id}';
     final nextDone = !(_visitedMap[key] ?? false);
+    if (!nextDone) {
+      setState(() {
+        _visitedMap[key] = false;
+        _hasSavedUpdate = true;
+      });
+      _persistProgress();
+      showFuntaToast(
+        context,
+        'Marked ${stop.name} upcoming',
+        duration: const Duration(milliseconds: 2000),
+      );
+      return;
+    }
+
+    final stopIdx = _activePlan.stops.indexWhere((s) => s.id == stop.id);
+    final res = await showFuntaManualCheckInDialog(
+      context,
+      stopName: stop.name,
+      area: stop.area,
+      imageAsset: stop.imageAsset,
+      durationLabel: MultiDayFormatters.formatDurationCompact(stop.durationMin),
+      stopNumber: stopIdx >= 0 ? stopIdx + 1 : null,
+      totalStops: _activePlan.stops.length,
+      dayNumber: _activePlan.day,
+    );
+    if (res?.confirmed != true || !mounted) return;
+
     setState(() {
-      _visitedMap[key] = nextDone;
+      _visitedMap[key] = true;
       _hasSavedUpdate = true;
     });
     _persistProgress();
+    final note = res!.note.trim();
+    if (note.isNotEmpty) {
+      ActiveTripProgressService.instance.saveStopJournal(
+        ActiveTripProgressService.tripToolKey(
+          tripName: widget.tripName,
+          isMulti: true,
+        ),
+        StopJournalEntry(
+          stopKey: ActiveTripProgressService.stopJournalKey(
+            stopId: stop.id,
+            dayIndex: _activeDayIdx,
+          ),
+          stopName: stop.name,
+          area: stop.area,
+          imageAsset: stop.imageAsset,
+          dayNumber: _activePlan.day,
+          note: note,
+          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+    }
     showFuntaToast(
       context,
-      nextDone ? 'Checked in at ${stop.name}' : 'Marked ${stop.name} upcoming',
+      note.isNotEmpty
+          ? 'Checked in at ${stop.name} · Note saved'
+          : 'Checked in at ${stop.name}',
       duration: const Duration(milliseconds: 2000),
     );
   }
@@ -450,6 +816,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
           dayPlans: _plans,
           initialDayIdx: _activeDayIdx,
           initialLegIdx: focusedLeg,
+          initialVisitedMap: Map<String, bool>.from(_visitedMap),
           isCustomTrip: widget.isCustomTrip,
           onSelectionChanged: (dayIdx, legIdx) {
             if (!mounted) return;
@@ -567,74 +934,42 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
   }
 
   void _openFinishDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          backgroundColor: FuntaColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          icon: Container(
-            width: 52,
-            height: 52,
-            decoration: const BoxDecoration(
-              color: FuntaColors.primaryFixed,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.task_alt_rounded,
-              size: 28,
-              color: FuntaColors.primary,
-            ),
-          ),
-          title: Text(
-            _progressPct == 100 ? 'Trip Completed!' : 'Wrap Up Your Trip?',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onSurface,
-            ),
-          ),
-          content: Text(
-            'You visited $_doneStops of $_totalStops stops across ${_plans.length} days (${_totalDist.toStringAsFixed(1)} km total loop).',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: FuntaColors.onSurfaceVariant,
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            OutlinedButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              style: OutlinedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              child: const Text('Keep Going'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogCtx).pop();
-                _openTripCompleted();
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: FuntaColors.primaryContainer,
-                foregroundColor: FuntaColors.onPrimaryContainer,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              child: const Text('Done & Save'),
-            ),
-          ],
-        );
-      },
+    final summaryCard = FuntaPopupContextCard(
+      icon: _progressPct == 100
+          ? Icons.emoji_events_rounded
+          : Icons.flag_rounded,
+      title: widget.tripName,
+      subtitle: '$_doneStops / $_totalStops Stops · ${_plans.length} Days',
+      pillText: '${_totalDist.toStringAsFixed(1)} km',
     );
+
+    if (_progressPct == 100) {
+      FuntaPopupDialog.showSuccess(
+        context,
+        title: 'Trip Completed!',
+        description:
+            'You visited $_doneStops of $_totalStops stops across ${_plans.length} days (${_totalDist.toStringAsFixed(1)} km total loop).',
+        headerBadgeText: 'Trip Complete',
+        statusPillText: 'Success',
+        contextCard: summaryCard,
+        secondaryButtonText: 'Keep Going',
+        primaryButtonText: 'Done & Save',
+        onPressed: _openTripCompleted,
+      );
+    } else {
+      FuntaPopupDialog.showConfirm(
+        context,
+        title: 'Wrap Up Your Trip?',
+        description:
+            'You visited $_doneStops of $_totalStops stops across ${_plans.length} days (${_totalDist.toStringAsFixed(1)} km total loop).',
+        headerBadgeText: 'FUNTA',
+        statusPillText: '$_progressPct% Completed',
+        contextCard: summaryCard,
+        secondaryButtonText: 'Keep Going',
+        primaryButtonText: 'Done & Save',
+        onConfirmed: _openTripCompleted,
+      );
+    }
   }
 
   @override
@@ -694,6 +1029,46 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                         estimatedTransportIdr: totalEstimatedTransit,
                         dayCount: _plans.length,
                         activeDayNumber: plan.day,
+                      ),
+                      const SizedBox(height: 12),
+                      Builder(
+                        builder: (context) {
+                          final nearest = _nearestUnvisitedStop();
+                          final tripKey = ActiveTripProgressService.tripToolKey(
+                            tripName: widget.tripName,
+                            isMulti: true,
+                          );
+                          return ListenableBuilder(
+                            listenable: ActiveTripProgressService.instance,
+                            builder: (context, _) {
+                              final progressService =
+                                  ActiveTripProgressService.instance;
+                              return FuntaLiveGpsOfflineBar(
+                                isGpsActive: _isGpsActive,
+                                isRequestingGps: _isRequestingGps,
+                                nearestStopName: nearest?.stop.name,
+                                nearestDistanceMeters: nearest?.distanceMeters,
+                                isOfflineCached:
+                                    progressService.isTripOfflineCached(tripKey),
+                                offlineCachedAt:
+                                    progressService.offlineCachedAt(tripKey),
+                                onEnableOrRefreshGps: _enableOrRefreshGps,
+                                onPromptNearbyCheckIn: nearest != null &&
+                                        nearest.distanceMeters <=
+                                            FuntaLocationService
+                                                .checkInRadiusMeters
+                                    ? () => _promptProximityCheckIn(
+                                          nearest.dayIdx,
+                                          nearest.stop,
+                                          nearest.distanceMeters,
+                                        )
+                                    : null,
+                                onSaveOffline: () =>
+                                    _saveOfflineBundle(silent: false),
+                              );
+                            },
+                          );
+                        },
                       ),
                       const SizedBox(height: 20),
                       Row(
@@ -1404,8 +1779,9 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     ? Icons.warning_amber_rounded
                     : Icons.update_rounded,
                 size: 16,
-                color:
-                    riskCount > 0 ? FuntaColors.amberInk : FuntaColors.primary,
+                color: riskCount > 0
+                    ? FuntaColors.amberInk
+                    : FuntaColors.primary,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -2088,36 +2464,104 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: FuntaColors.primaryFixed.withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.confirmation_number_outlined,
-                            size: 12,
-                            color: FuntaColors.onPrimaryFixedVariant,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _stopFee(stop.id) == 'Free'
-                                ? 'Free Entry'
-                                : 'Entry ${_stopFee(stop.id)}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: FuntaColors.onPrimaryFixedVariant,
+                    Builder(
+                      builder: (context) {
+                        final liveDistMeters =
+                            !isDone ? _distanceMetersToStop(stop) : null;
+                        final isNearby = liveDistMeters != null &&
+                            liveDistMeters <=
+                                FuntaLocationService.checkInRadiusMeters;
+                        return Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: FuntaColors.primaryFixed
+                                    .withValues(alpha: 0.75),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.confirmation_number_outlined,
+                                    size: 12,
+                                    color: FuntaColors.onPrimaryFixedVariant,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _stopFee(stop.id) == 'Free'
+                                        ? 'Free Entry'
+                                        : 'Entry ${_stopFee(stop.id)}',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: FuntaColors.onPrimaryFixedVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                            if (liveDistMeters != null)
+                              GestureDetector(
+                                onTap: isNearby
+                                    ? () => _promptProximityCheckIn(
+                                          _activeDayIdx,
+                                          stop,
+                                          liveDistMeters,
+                                        )
+                                    : null,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isNearby
+                                        ? FuntaColors.emeraldSurface
+                                        : FuntaColors.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isNearby
+                                            ? Icons.where_to_vote_rounded
+                                            : Icons.near_me_rounded,
+                                        size: 11,
+                                        color: isNearby
+                                            ? FuntaColors.emeraldInk
+                                            : FuntaColors.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isNearby
+                                            ? 'Near (~${FuntaLocationService.formatDistanceMeters(liveDistMeters)}) · Check In'
+                                            : FuntaLocationService
+                                                .formatDistanceMeters(
+                                                liveDistMeters,
+                                              ),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: isNearby
+                                              ? FuntaColors.emeraldInk
+                                              : FuntaColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
                     ActiveTripStopActions(

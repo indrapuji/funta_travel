@@ -1,7 +1,5 @@
 import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
-
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/common/funta_floating_bottom_bar.dart';
@@ -20,6 +18,8 @@ class SingleDayTripDraft {
   final TimeOfDay returnTime;
   final String transport;
   final String pace;
+  final double? originLat;
+  final double? originLng;
 
   const SingleDayTripDraft({
     required this.tripName,
@@ -31,6 +31,8 @@ class SingleDayTripDraft {
     required this.returnTime,
     required this.transport,
     required this.pace,
+    this.originLat,
+    this.originLng,
   });
 
   SingleDayTripDraft copyWith({
@@ -44,6 +46,9 @@ class SingleDayTripDraft {
     TimeOfDay? returnTime,
     String? transport,
     String? pace,
+    double? originLat,
+    double? originLng,
+    bool clearOriginCoords = false,
   }) {
     return SingleDayTripDraft(
       tripName: tripName ?? this.tripName,
@@ -55,6 +60,8 @@ class SingleDayTripDraft {
       returnTime: returnTime ?? this.returnTime,
       transport: transport ?? this.transport,
       pace: pace ?? this.pace,
+      originLat: clearOriginCoords ? null : (originLat ?? this.originLat),
+      originLng: clearOriginCoords ? null : (originLng ?? this.originLng),
     );
   }
 
@@ -71,6 +78,8 @@ class SingleDayTripDraft {
         'return_minute': returnTime.minute,
         'transport': transport,
         'pace': pace,
+        if (originLat != null) 'origin_lat': originLat,
+        if (originLng != null) 'origin_lng': originLng,
       };
 
   factory SingleDayTripDraft.fromJson(Map<String, dynamic> json) {
@@ -94,6 +103,8 @@ class SingleDayTripDraft {
       ),
       transport: (json['transport'] as String?) ?? 'Public Transportation',
       pace: (json['pace'] as String?) ?? 'Balanced',
+      originLat: (json['origin_lat'] as num?)?.toDouble(),
+      originLng: (json['origin_lng'] as num?)?.toDouble(),
     );
   }
 }
@@ -182,6 +193,8 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
   late TimeOfDay _returnTime;
   late String _transport;
   late String _pace;
+  double? _originLat;
+  double? _originLng;
 
   @override
   void initState() {
@@ -210,6 +223,16 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
         ? d.transport
         : _defaultTransport;
     _pace = (d != null && _isValidPace(d.pace)) ? d.pace : _defaultPace;
+    _originLat = d?.originLat;
+    _originLng = d?.originLng;
+    if (_originLat != null && _originLng != null) {
+      SmartLoopService.registerOriginCoords(
+        _hotelController.text,
+        _cityController.text,
+        lat: _originLat!,
+        lng: _originLng!,
+      );
+    }
 
     _normalizeTimeWindow();
   }
@@ -356,9 +379,21 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
       (c) => c.city == selected,
     );
     final prevCity = _cityShort;
+    final nextCoords = SmartLoopService.resolveOriginCoords(
+      match.defaultStay,
+      match.label,
+    );
+    SmartLoopService.registerOriginCoords(
+      match.defaultStay,
+      match.label,
+      lat: nextCoords.lat,
+      lng: nextCoords.lng,
+    );
     setState(() {
       _cityController.text = match.label;
       _hotelController.text = match.defaultStay;
+      _originLat = nextCoords.lat;
+      _originLng = nextCoords.lng;
       final currentName = _tripNameController.text.trim();
       if (currentName.isEmpty || currentName == '$prevCity Day Trip') {
         _tripNameController.text = '${match.city} Day Trip';
@@ -371,14 +406,35 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
       context: context,
       cityShort: _cityShort,
       currentHotel: _resolvedHotel,
+      initialLat: _originLat,
+      initialLng: _originLng,
     );
     if (selected == null || !mounted) return;
+    final updatedCoords =
+        SmartLoopService.lookupRegisteredOriginCoords(selected, _cityShort) ??
+            SmartLoopService.resolveOriginCoords(selected, _resolvedCity);
+    SmartLoopService.registerOriginCoords(
+      selected,
+      _resolvedCity,
+      lat: updatedCoords.lat,
+      lng: updatedCoords.lng,
+    );
     setState(() {
       _hotelController.text = selected;
+      _originLat = updatedCoords.lat;
+      _originLng = updatedCoords.lng;
     });
   }
 
   void _handleContinue() {
+    if (_originLat != null && _originLng != null) {
+      SmartLoopService.registerOriginCoords(
+        _resolvedHotel,
+        _resolvedCity,
+        lat: _originLat!,
+        lng: _originLng!,
+      );
+    }
     final draft = SingleDayTripDraft(
       tripName: _resolvedTripName,
       city: _resolvedCity,
@@ -388,6 +444,8 @@ class _SingleDayCreateTripScreenState extends State<SingleDayCreateTripScreen> {
       returnTime: _returnTime,
       transport: _transport,
       pace: _pace,
+      originLat: _originLat,
+      originLng: _originLng,
     );
     if (widget.onContinue != null) {
       widget.onContinue!.call(draft);

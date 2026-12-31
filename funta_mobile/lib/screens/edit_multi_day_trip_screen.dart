@@ -1,7 +1,5 @@
 import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
-
 import '../data/multi_day_guide_catalog.dart';
 import '../models/multi_day_models.dart';
 import '../services/multi_day_api_loader.dart';
@@ -9,6 +7,7 @@ import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
 import '../widgets/common/funta_bottom_sheet.dart';
+import '../widgets/common/funta_popup_dialog.dart';
 import '../widgets/common/funta_sticky_header.dart';
 import '../widgets/common/funta_toast.dart';
 import '../widgets/multi_day/multi_day_add_stops_sheet.dart';
@@ -687,10 +686,36 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     });
   }
 
-  void _removeStop(int dayIdx, int stopIdx) {
+  Future<void> _removeStop(int dayIdx, int stopIdx) async {
+    if (dayIdx < 0 || dayIdx >= _days.length) return;
+    final dayStops = _days[dayIdx].stops;
+    if (stopIdx < 0 || stopIdx >= dayStops.length) return;
+    final stop = dayStops[stopIdx];
+    final confirmed = await FuntaPopupDialog.showWarning(
+      context,
+      title: 'Remove stop from route?',
+      description:
+          '${stop.name} will be removed from Day ${dayIdx + 1} in ${widget.draft.tripName}.',
+      contextCard: FuntaPopupContextCard(
+        icon: Icons.location_off_rounded,
+        title: stop.name,
+        subtitle: stop.area.isNotEmpty
+            ? '${stop.area} · Day ${dayIdx + 1}'
+            : 'Day ${dayIdx + 1}',
+        pillText: 'Day ${dayIdx + 1}',
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
-      _days[dayIdx].stops.removeAt(stopIdx);
-      _reoptimizedDayIndices.remove(dayIdx);
+      if (dayIdx < _days.length) {
+        final stops = _days[dayIdx].stops;
+        if (stopIdx < stops.length && stops[stopIdx].id == stop.id) {
+          stops.removeAt(stopIdx);
+        } else {
+          stops.removeWhere((s) => s.id == stop.id);
+        }
+        _reoptimizedDayIndices.remove(dayIdx);
+      }
     });
   }
 
@@ -784,140 +809,22 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierColor: FuntaColors.inverseSurface.withValues(alpha: 0.60),
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 384),
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: FuntaColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: FuntaColors.shadowInk.withValues(alpha: 0.12),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: FuntaColors.primaryFixed,
-                        ),
-                        child: const Icon(
-                          Icons.bolt_rounded,
-                          size: 22,
-                          color: FuntaColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Re-optimize Entire Trip?',
-                              style: TextStyle(
-                                fontSize: 18,
-                                height: 24 / 18,
-                                fontWeight: FontWeight.w700,
-                                color: FuntaColors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'FUNTA will recalculate the fastest ${_currentTransportOption.shortLabel.toLowerCase()} circular routes from $_shortHotelName across all days.',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                height: 18 / 13,
-                                fontWeight: FontWeight.w500,
-                                color: FuntaColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Material(
-                          color: FuntaColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(999),
-                          child: InkWell(
-                            onTap: () => Navigator.of(dialogContext).pop(false),
-                            borderRadius: BorderRadius.circular(999),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: 10,
-                                horizontal: 16,
-                              ),
-                              child: Text(
-                                'Cancel',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 18 / 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Material(
-                          color: FuntaColors.primary,
-                          borderRadius: BorderRadius.circular(999),
-                          child: InkWell(
-                            onTap: () => Navigator.of(dialogContext).pop(true),
-                            borderRadius: BorderRadius.circular(999),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: 10,
-                                horizontal: 16,
-                              ),
-                              child: Text(
-                                'Re-optimize',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  height: 18 / 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: FuntaColors.onPrimary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+    final confirmed = await FuntaPopupDialog.showConfirm(
+      context,
+      title: 'Re-optimize Entire Trip?',
+      description:
+          'FUNTA will recalculate the fastest ${_currentTransportOption.shortLabel.toLowerCase()} circular routes from $_shortHotelName across all days.',
+      emblemIcon: Icons.bolt_rounded,
+      statusPillText: 'Confirmation',
+      contextCard: FuntaPopupContextCard(
+        icon: Icons.route_rounded,
+        title: widget.draft.tripName,
+        subtitle: '$totalStops Stops · From $_shortHotelName',
+        pillText: '${_days.length} Days',
+      ),
+      primaryButtonText: 'Re-optimize',
+      primaryButtonIcon: Icons.bolt_rounded,
+      secondaryButtonText: 'Cancel',
     );
 
     if (confirmed != true || !mounted) return;

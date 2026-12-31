@@ -17,8 +17,10 @@ For help getting started with Flutter development, view the
 samples, guidance on mobile development, and a full API reference.
 
 ## First time
+
 flutter create --platforms=android,ios,web .
 flutter pub get
+flutter build ios --config-only
 dart run flutter_launcher_icons
 flutter devices
 flutter run

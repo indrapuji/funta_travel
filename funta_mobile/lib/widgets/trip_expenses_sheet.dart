@@ -6,6 +6,7 @@ import '../theme/funta_theme.dart';
 import '../utils/funta_formatters.dart';
 import 'common/funta_bottom_sheet.dart';
 import 'common/funta_card.dart';
+import 'common/funta_popup_dialog.dart';
 
 const Color _kBudgetSafeColor = FuntaColors.emeraldInk;
 const Color _kChecklistBg = FuntaColors.tealSurface;
@@ -529,16 +530,41 @@ class _TripExpensesSheetState extends State<_TripExpensesSheet> {
                               ),
                             ),
                             IconButton(
-                              onPressed: () => service.removeTripExpense(
-                                widget.tripKey,
-                                entry.id,
-                              ),
+                              onPressed: () async {
+                                final titleLabel = entry.note.isNotEmpty
+                                    ? entry.note
+                                    : entry.category.label;
+                                final amountLabel = FuntaFormatters.formatRupiah(
+                                  entry.amountIdr,
+                                  freeLabel: 'Rp 0',
+                                );
+                                final confirmed =
+                                    await FuntaPopupDialog.showWarning(
+                                  context,
+                                  title: 'Delete expense entry?',
+                                  description:
+                                      '"$titleLabel" ($amountLabel) will be removed from your trip summary.',
+                                  contextCard: FuntaPopupContextCard(
+                                    icon: _categoryIcon(entry.category),
+                                    title: titleLabel,
+                                    subtitle: entry.dayNumber != null
+                                        ? '${entry.category.label} · Day ${entry.dayNumber}'
+                                        : entry.category.label,
+                                    pillText: amountLabel,
+                                  ),
+                                );
+                                if (confirmed != true || !mounted) return;
+                                service.removeTripExpense(
+                                  widget.tripKey,
+                                  entry.id,
+                                );
+                              },
                               icon: const Icon(
                                 Icons.delete_outline_rounded,
                                 size: 19,
                                 color: FuntaColors.outline,
                               ),
-                              tooltip: 'Hapus',
+                              tooltip: 'Delete',
                               visualDensity: VisualDensity.compact,
                             ),
                           ],

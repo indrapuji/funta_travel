@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../services/location_service.dart';
@@ -6,16 +7,24 @@ import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 import '../widgets/live_loop_map_card.dart';
 import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_toast.dart';
+import '../widgets/trip/proximity_checkin_dialog.dart';
 
 class SingleDayNavStop {
   final String id;
   final String? guideKey;
   final String name;
+  final String? area;
+  final String? imageAsset;
+  final String? duration;
 
   const SingleDayNavStop({
     required this.id,
     this.guideKey,
     required this.name,
+    this.area,
+    this.imageAsset,
+    this.duration,
   });
 }
 
@@ -101,10 +110,34 @@ const Map<String, ({Offset coord, String name})> _kNavDefaultCoords = {
 };
 
 const List<SingleDayNavStop> _kFallbackNavStops = [
-  SingleDayNavStop(id: 'monas', name: 'Monas (National Monument)'),
-  SingleDayNavStop(id: 'istiqlal', name: 'Istiqlal Mosque & Cathedral'),
-  SingleDayNavStop(id: 'kota-tua', name: 'Kota Tua & Cafe Batavia'),
-  SingleDayNavStop(id: 'grand-indo', name: 'Grand Indonesia & Bundaran HI'),
+  SingleDayNavStop(
+    id: 'monas',
+    name: 'Monas (National Monument)',
+    area: 'Central Jakarta',
+    imageAsset: 'assets/images/dest_monas_jakarta_1797582601392.jpg',
+    duration: '1h 45m',
+  ),
+  SingleDayNavStop(
+    id: 'istiqlal',
+    name: 'Istiqlal Mosque & Cathedral',
+    area: 'Lapangan Banteng',
+    imageAsset: 'assets/images/dest_istiqlal_jakarta_1797642274470.jpg',
+    duration: '1h 45m',
+  ),
+  SingleDayNavStop(
+    id: 'kota-tua',
+    name: 'Kota Tua & Cafe Batavia',
+    area: 'West Jakarta',
+    imageAsset: 'assets/images/dest_kota_tua_jakarta_1797582604860.jpg',
+    duration: '3h 00m',
+  ),
+  SingleDayNavStop(
+    id: 'grand-indo',
+    name: 'Grand Indonesia & Bundaran HI',
+    area: 'Thamrin · Central',
+    imageAsset: 'assets/images/dest_shopping_jakarta_1797695996807.jpg',
+    duration: '4h 00m',
+  ),
 ];
 
 const Map<String, String> _kNavStopFees = {
@@ -400,6 +433,7 @@ class SingleDayLiveNavigationScreen extends StatefulWidget {
   final String distLabel;
   final List<SingleDayNavStop> stops;
   final int initialLegIdx;
+  final Set<String>? initialVisitedIds;
   final bool isCustom;
   final VoidCallback? onBack;
   final void Function(String stopId)? onCheckInStop;
@@ -413,6 +447,7 @@ class SingleDayLiveNavigationScreen extends StatefulWidget {
     this.distLabel = '14.8 km',
     this.stops = _kFallbackNavStops,
     this.initialLegIdx = 0,
+    this.initialVisitedIds,
     this.isCustom = false,
     this.onBack,
     this.onCheckInStop,
@@ -427,11 +462,184 @@ class SingleDayLiveNavigationScreen extends StatefulWidget {
 class _SingleDayLiveNavigationScreenState
     extends State<SingleDayLiveNavigationScreen> {
   late int _activeLegIdx;
+  StreamSubscription<FuntaLivePosition>? _gpsSub;
+  FuntaLivePosition? _livePosition;
+  bool _isGpsActive = false;
+  bool _isRequestingGps = false;
+  bool _isShowingProximityDialog = false;
+  final Set<String> _visitedIds = <String>{};
+  final Set<String> _promptedProximityIds = <String>{};
 
   @override
   void initState() {
     super.initState();
     _activeLegIdx = widget.initialLegIdx < 0 ? 0 : widget.initialLegIdx;
+    if (widget.initialVisitedIds != null) {
+      _visitedIds.addAll(widget.initialVisitedIds!);
+    }
+    _initLiveGpsIfPermitted();
+  }
+
+  @override
+  void dispose() {
+    _gpsSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initLiveGpsIfPermitted() async {
+    final granted = await FuntaLocationService.instance.hasActivePermission();
+    if (!mounted || !granted) return;
+    _startLiveGpsStream(requestPermission: false);
+  }
+
+  void _startLiveGpsStream({required bool requestPermission}) {
+    _gpsSub?.cancel();
+    if (mounted) {
+      setState(() => _isGpsActive = true);
+    }
+    _gpsSub = FuntaLocationService.instance
+        .watchLivePosition(
+          distanceFilterMeters: 15,
+          requestPermissionIfNeeded: requestPermission,
+        )
+        .listen(
+          (pos) {
+            if (!mounted) return;
+            setState(() {
+              _livePosition = pos;
+              _isGpsActive = true;
+            });
+            _evaluateProximity(pos);
+          },
+          onDone: () {
+            if (!mounted) return;
+            setState(() {
+              _isGpsActive = _livePosition != null;
+            });
+          },
+        );
+  }
+
+  Future<void> _enableOrRefreshGps() async {
+    if (_isRequestingGps) return;
+    setState(() => _isRequestingGps = true);
+    final result = await FuntaLocationService.instance.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _isRequestingGps = false);
+    if (result.isSuccess && result.location != null) {
+      final live = FuntaLocationService.instance.lastLivePosition ??
+          FuntaLivePosition(
+            latitude: result.location!.latitude,
+            longitude: result.location!.longitude,
+            accuracyMeters: result.location!.accuracyMeters ?? 25.0,
+            timestamp: DateTime.now(),
+          );
+      setState(() {
+        _livePosition = live;
+        _isGpsActive = true;
+      });
+      _startLiveGpsStream(requestPermission: false);
+      _evaluateProximity(live);
+    } else {
+      showFuntaToast(context, result.message);
+    }
+  }
+
+  double? _distanceMetersToNode(_RouteNode node) {
+    final pos = _livePosition;
+    if (pos == null) return null;
+    final city = _inferredCity;
+    final coord = node.id == 'hotel'
+        ? SmartLoopService.resolveOriginCoords(widget.hotel, city)
+        : SmartLoopService.resolveStopCoords(
+            node.guideKey ?? node.id,
+            city: city,
+          );
+    return FuntaLocationService.distanceMeters(
+      pos.latitude,
+      pos.longitude,
+      coord.lat,
+      coord.lng,
+    );
+  }
+
+  void _evaluateProximity(FuntaLivePosition pos) {
+    final activeStops =
+        widget.stops.isNotEmpty ? widget.stops : _kFallbackNavStops;
+    final city = _inferredCity;
+
+    SingleDayNavStop? nearestStop;
+    double nearestDist = double.infinity;
+
+    for (final stop in activeStops) {
+      final coord = SmartLoopService.resolveStopCoords(
+        stop.guideKey ?? stop.id,
+        city: city,
+      );
+      final meters = FuntaLocationService.distanceMeters(
+        pos.latitude,
+        pos.longitude,
+        coord.lat,
+        coord.lng,
+      );
+      if (meters > FuntaLocationService.rearmRadiusMeters) {
+        _promptedProximityIds.remove(stop.id);
+      }
+      if (!_visitedIds.contains(stop.id) && meters < nearestDist) {
+        nearestDist = meters;
+        nearestStop = stop;
+      }
+    }
+
+    if (nearestStop != null &&
+        nearestDist <= FuntaLocationService.checkInRadiusMeters &&
+        !_isShowingProximityDialog &&
+        !_promptedProximityIds.contains(nearestStop.id)) {
+      unawaited(_promptProximityCheckIn(nearestStop, nearestDist));
+    }
+  }
+
+  Future<void> _promptProximityCheckIn(
+    SingleDayNavStop stop,
+    double distMeters,
+  ) async {
+    if (!mounted ||
+        _isShowingProximityDialog ||
+        _visitedIds.contains(stop.id)) {
+      return;
+    }
+    _isShowingProximityDialog = true;
+    _promptedProximityIds.add(stop.id);
+    final activeStops =
+        widget.stops.isNotEmpty ? widget.stops : _kFallbackNavStops;
+    final stopIdx = activeStops.indexWhere((s) => s.id == stop.id);
+    final resolvedStop = stopIdx >= 0 ? activeStops[stopIdx] : stop;
+    final resolvedArea = (resolvedStop.area ?? '').trim().isNotEmpty
+        ? resolvedStop.area!.trim()
+        : _inferredCity;
+    final confirmed = await showFuntaProximityCheckInDialog(
+      context,
+      stopName: resolvedStop.name,
+      area: resolvedArea,
+      distanceMeters: distMeters,
+      imageAsset: resolvedStop.imageAsset,
+      durationLabel: resolvedStop.duration,
+      stopNumber: stopIdx >= 0 ? stopIdx + 1 : null,
+      totalStops: activeStops.length,
+      dayNumber: 1,
+    );
+    _isShowingProximityDialog = false;
+    if (!mounted || !confirmed) return;
+    setState(() {
+      _visitedIds.add(stop.id);
+      final totalLegs =
+          (widget.stops.isNotEmpty ? widget.stops.length : _kFallbackNavStops.length) + 1;
+      if (_activeLegIdx + 1 < totalLegs) {
+        _activeLegIdx = _activeLegIdx + 1;
+      }
+    });
+    widget.onCheckInStop?.call(stop.id);
+    showFuntaToast(context, 'Check-in berhasil di ${stop.name}!');
   }
 
   String get _inferredCity => SmartLoopService.inferCityFromContext(
@@ -680,23 +888,107 @@ class _SingleDayLiveNavigationScreenState
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: FuntaColors.primaryFixed,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'GPS',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: FuntaColors.onPrimaryFixedVariant,
-                            ),
-                          ),
+                        Builder(
+                          builder: (context) {
+                            final targetDist = _distanceMetersToNode(cur.to);
+                            final isTargetStop =
+                                !cur.isReturn && cur.to.id != 'hotel';
+                            final isStopVisited = isTargetStop &&
+                                _visitedIds.contains(cur.to.id);
+                            final isNearby = isTargetStop &&
+                                !isStopVisited &&
+                                targetDist != null &&
+                                targetDist <=
+                                    FuntaLocationService.checkInRadiusMeters;
+                            final String badgeLabel;
+                            if (_isRequestingGps) {
+                              badgeLabel = 'GPS...';
+                            } else if (isNearby) {
+                              badgeLabel =
+                                  'Dekat · ${FuntaLocationService.formatDistanceMeters(targetDist)}';
+                            } else if (_isGpsActive && targetDist != null) {
+                              badgeLabel =
+                                  'GPS · ${FuntaLocationService.formatDistanceMeters(targetDist)}';
+                            } else if (_isGpsActive) {
+                              badgeLabel = 'GPS Live';
+                            } else {
+                              badgeLabel = 'GPS Off';
+                            }
+                            return Material(
+                              color: isNearby
+                                  ? FuntaColors.emeraldSurface
+                                  : (_isGpsActive
+                                      ? FuntaColors.primaryFixed
+                                      : FuntaColors.surfaceContainerLow),
+                              borderRadius: BorderRadius.circular(999),
+                              child: InkWell(
+                                onTap: () {
+                                  if (isNearby) {
+                                    final activeStops = widget.stops.isNotEmpty
+                                        ? widget.stops
+                                        : _kFallbackNavStops;
+                                    final matchedStop = activeStops
+                                        .cast<SingleDayNavStop?>()
+                                        .firstWhere(
+                                          (s) => s?.id == cur.to.id,
+                                          orElse: () => null,
+                                        );
+                                    _promptProximityCheckIn(
+                                      matchedStop ??
+                                          SingleDayNavStop(
+                                            id: cur.to.id,
+                                            guideKey: cur.to.guideKey,
+                                            name: cur.to.name,
+                                          ),
+                                      targetDist,
+                                    );
+                                  } else {
+                                    _enableOrRefreshGps();
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(999),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 5,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isNearby
+                                            ? Icons.where_to_vote_rounded
+                                            : (_isGpsActive
+                                                ? Icons.gps_fixed_rounded
+                                                : Icons.gps_not_fixed_rounded),
+                                        size: 13,
+                                        color: isNearby
+                                            ? FuntaColors.emeraldInk
+                                            : (_isGpsActive
+                                                ? FuntaColors.onPrimaryFixedVariant
+                                                : FuntaColors.onSurfaceVariant),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        badgeLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isNearby
+                                              ? FuntaColors.emeraldInk
+                                              : (_isGpsActive
+                                                  ? FuntaColors
+                                                      .onPrimaryFixedVariant
+                                                  : FuntaColors
+                                                      .onSurfaceVariant),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -713,14 +1005,49 @@ class _SingleDayLiveNavigationScreenState
                     children: [
                       _buildMapCard(nodes, legs, safeLegIdx, modeMeta),
                       const SizedBox(height: 16),
-                      _buildGuidanceCard(
-                        cur: cur,
-                        legsCount: legs.length,
-                        legIdx: safeLegIdx,
-                        modeMeta: modeMeta,
-                        showPublic: showPublic,
-                        guide: curGuide,
-                        entryFee: curEntryFee,
+                      Builder(
+                        builder: (context) {
+                          final liveDistMeters =
+                              _distanceMetersToNode(cur.to);
+                          final isNearby = !cur.isReturn &&
+                              cur.to.id != 'hotel' &&
+                              !_visitedIds.contains(cur.to.id) &&
+                              liveDistMeters != null &&
+                              liveDistMeters <=
+                                  FuntaLocationService.checkInRadiusMeters;
+                          return _buildGuidanceCard(
+                            cur: cur,
+                            legsCount: legs.length,
+                            legIdx: safeLegIdx,
+                            modeMeta: modeMeta,
+                            showPublic: showPublic,
+                            guide: curGuide,
+                            entryFee: curEntryFee,
+                            liveDistMeters: liveDistMeters,
+                            onPromptNearbyCheckIn: isNearby
+                                ? () {
+                                    final activeStops = widget.stops.isNotEmpty
+                                        ? widget.stops
+                                        : _kFallbackNavStops;
+                                    final matchedStop = activeStops
+                                        .cast<SingleDayNavStop?>()
+                                        .firstWhere(
+                                          (s) => s?.id == cur.to.id,
+                                          orElse: () => null,
+                                        );
+                                    _promptProximityCheckIn(
+                                      matchedStop ??
+                                          SingleDayNavStop(
+                                            id: cur.to.id,
+                                            guideKey: cur.to.guideKey,
+                                            name: cur.to.name,
+                                          ),
+                                      liveDistMeters,
+                                    );
+                                  }
+                                : null,
+                          );
+                        },
                       ),
                       const SizedBox(height: 16),
                       Row(
@@ -913,6 +1240,8 @@ class _SingleDayLiveNavigationScreenState
     required bool showPublic,
     required _NavTransitGuide guide,
     required String? entryFee,
+    double? liveDistMeters,
+    VoidCallback? onPromptNearbyCheckIn,
   }) {
     final rides = guide.rides;
     return Container(
@@ -1004,6 +1333,53 @@ class _SingleDayLiveNavigationScreenState
               ],
             ],
           ),
+          if (liveDistMeters != null) ...[
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: onPromptNearbyCheckIn,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: onPromptNearbyCheckIn != null
+                      ? FuntaColors.emeraldSurface
+                      : FuntaColors.surfaceContainerLowest
+                          .withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      onPromptNearbyCheckIn != null
+                          ? Icons.where_to_vote_rounded
+                          : Icons.my_location_rounded,
+                      size: 14,
+                      color: onPromptNearbyCheckIn != null
+                          ? FuntaColors.emeraldInk
+                          : FuntaColors.onPrimary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        onPromptNearbyCheckIn != null
+                            ? 'Sudah di sekitar tujuan (~${FuntaLocationService.formatDistanceMeters(liveDistMeters)}) · Tap Check In'
+                            : 'Jarak GPS ke tujuan: ${FuntaLocationService.formatDistanceMeters(liveDistMeters)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: onPromptNearbyCheckIn != null
+                              ? FuntaColors.emeraldInk
+                              : FuntaColors.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           if (showPublic && rides != null && rides.length > 1) ...[
             Text(

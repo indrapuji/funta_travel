@@ -47,10 +47,30 @@ class FuntaLocationResult {
       status == FuntaLocationStatus.permissionDeniedForever;
 }
 
+class FuntaLivePosition {
+  final double latitude;
+  final double longitude;
+  final double accuracyMeters;
+  final DateTime timestamp;
+
+  const FuntaLivePosition({
+    required this.latitude,
+    required this.longitude,
+    required this.accuracyMeters,
+    required this.timestamp,
+  });
+}
+
 class FuntaLocationService {
   FuntaLocationService._();
 
   static final FuntaLocationService instance = FuntaLocationService._();
+
+  /// Radius in meters to auto-trigger check-in confirmation when near a stop.
+  static const double checkInRadiusMeters = 250.0;
+
+  /// Distance in meters to re-arm proximity popup after user walks away.
+  static const double rearmRadiusMeters = 450.0;
 
   static const Map<String, ({double lat, double lng})> _supportedCities = {
     'Jakarta, Indonesia': (lat: -6.1944, lng: 106.8229),
@@ -61,8 +81,24 @@ class FuntaLocationService {
   };
 
   FuntaUserLocation? _lastLocation;
+  FuntaLivePosition? _lastLivePosition;
 
   FuntaUserLocation? get lastLocation => _lastLocation;
+  FuntaLivePosition? get lastLivePosition => _lastLivePosition;
+
+  /// Checks whether GPS service is enabled and permission is already granted
+  /// without triggering an OS permission dialog.
+  Future<bool> hasActivePermission() async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return false;
+      final perm = await Geolocator.checkPermission();
+      return perm == LocationPermission.always ||
+          perm == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Requests permission if needed and returns the device's current GPS location.
   Future<FuntaLocationResult> getCurrentLocation({
@@ -123,6 +159,12 @@ class FuntaLocationService {
         accuracyMeters: position.accuracy,
       );
       _lastLocation = resolved;
+      _lastLivePosition = FuntaLivePosition(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracyMeters: position.accuracy,
+        timestamp: DateTime.now(),
+      );
 
       return FuntaLocationResult(
         status: FuntaLocationStatus.success,
@@ -135,6 +177,117 @@ class FuntaLocationService {
         message: 'Failed to get current location. Please try again.',
       );
     }
+  }
+
+  /// Watches real-time GPS position updates while on an active trip or route.
+  /// Gracefully emits nothing and closes if location permissions are unavailable.
+  Stream<FuntaLivePosition> watchLivePosition({
+    int distanceFilterMeters = 20,
+    bool requestPermissionIfNeeded = false,
+  }) {
+    late StreamController<FuntaLivePosition> controller;
+    StreamSubscription<Position>? sub;
+    var disposed = false;
+
+    void emitPosition(double lat, double lng, double accuracy) {
+      if (disposed || controller.isClosed) return;
+      final live = FuntaLivePosition(
+        latitude: lat,
+        longitude: lng,
+        accuracyMeters: accuracy,
+        timestamp: DateTime.now(),
+      );
+      _lastLivePosition = live;
+      _lastLocation = _buildUserLocation(
+        latitude: lat,
+        longitude: lng,
+        accuracyMeters: accuracy,
+      );
+      controller.add(live);
+    }
+
+    Future<void> start() async {
+      try {
+        final enabled = await Geolocator.isLocationServiceEnabled();
+        if (!enabled || disposed) {
+          if (!controller.isClosed) await controller.close();
+          return;
+        }
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied &&
+            requestPermissionIfNeeded) {
+          permission = await Geolocator.requestPermission();
+        }
+        final granted = permission == LocationPermission.always ||
+            permission == LocationPermission.whileInUse;
+        if (!granted || disposed) {
+          if (!controller.isClosed) await controller.close();
+          return;
+        }
+
+        if (_lastLivePosition != null) {
+          controller.add(_lastLivePosition!);
+        } else if (_lastLocation != null) {
+          emitPosition(
+            _lastLocation!.latitude,
+            _lastLocation!.longitude,
+            _lastLocation!.accuracyMeters ?? 25.0,
+          );
+        }
+
+        try {
+          final lastKnown = await Geolocator.getLastKnownPosition();
+          if (lastKnown != null && !disposed) {
+            emitPosition(
+              lastKnown.latitude,
+              lastKnown.longitude,
+              lastKnown.accuracy,
+            );
+          }
+        } catch (_) {}
+
+        try {
+          final initial = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          if (!disposed) {
+            emitPosition(
+              initial.latitude,
+              initial.longitude,
+              initial.accuracy,
+            );
+          }
+        } catch (_) {}
+
+        if (disposed) return;
+        sub = Geolocator.getPositionStream(
+          locationSettings: LocationSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: distanceFilterMeters,
+          ),
+        ).listen(
+          (pos) => emitPosition(pos.latitude, pos.longitude, pos.accuracy),
+          onError: (_) {
+            // Keep previously known coordinates and stop silently on error.
+          },
+          cancelOnError: false,
+        );
+      } catch (_) {
+        if (!controller.isClosed) await controller.close();
+      }
+    }
+
+    controller = StreamController<FuntaLivePosition>(
+      onListen: start,
+      onCancel: () async {
+        disposed = true;
+        await sub?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
@@ -178,4 +331,19 @@ class FuntaLocationService {
     double lng2,
   ) =>
       FuntaGeo.haversineKm(lat1, lng1, lat2, lng2);
+
+  static double distanceMeters(
+    double fromLat,
+    double fromLng,
+    double toLat,
+    double toLng,
+  ) =>
+      FuntaGeo.haversineKm(fromLat, fromLng, toLat, toLng) * 1000.0;
+
+  static String formatDistanceMeters(double meters) {
+    if (meters < 1000) {
+      return '${meters.round()} m';
+    }
+    return '${(meters / 1000).toStringAsFixed(1)} km';
+  }
 }

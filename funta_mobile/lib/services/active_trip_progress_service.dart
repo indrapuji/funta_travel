@@ -26,6 +26,7 @@ class ActiveTripProgressService extends ChangeNotifier {
   static const String _expensesKey = 'trip_expenses_v1';
   static const String _checklistsKey = 'trip_checklists_v1';
   static const String _journalsKey = 'trip_journals_v1';
+  static const String _offlineBundlesKey = 'offline_trip_bundles_v1';
 
   MultiDayProgressSnapshot? _multiDay;
   SingleDayProgressSnapshot? _singleDay;
@@ -34,6 +35,7 @@ class ActiveTripProgressService extends ChangeNotifier {
   final Map<String, List<TripExpenseEntry>> _expensesByTripKey = {};
   final Map<String, List<TripChecklistItem>> _checklistsByTripKey = {};
   final Map<String, Map<String, StopJournalEntry>> _journalsByTripKey = {};
+  final Map<String, Map<String, dynamic>> _offlineBundlesByTripKey = {};
   String? _authToken;
   String? _syncedTripId;
   bool _isRestored = false;
@@ -155,6 +157,17 @@ class ActiveTripProgressService extends ChangeNotifier {
       });
     }
 
+    final offlineBundlesMap = await cache.readJsonMap(_offlineBundlesKey);
+    if (offlineBundlesMap != null) {
+      _offlineBundlesByTripKey.clear();
+      offlineBundlesMap.forEach((tripKey, rawBundle) {
+        if (rawBundle is Map) {
+          _offlineBundlesByTripKey[tripKey] =
+              Map<String, dynamic>.from(rawBundle);
+        }
+      });
+    }
+
     notifyListeners();
     _scheduleRetryTimerIfNeeded();
     if (_pendingSyncQueue.isNotEmpty) {
@@ -236,9 +249,8 @@ class ActiveTripProgressService extends ChangeNotifier {
     String? token,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final localId = trip.id.trim().isNotEmpty
-        ? trip.id.trim()
-        : 'offline_trip_$nowMs';
+    final localId =
+        trip.id.trim().isNotEmpty ? trip.id.trim() : 'offline_trip_$nowMs';
     final offlineTrip = trip.copyWith(id: localId);
     final tripJson = offlineTrip.toJson();
 
@@ -285,12 +297,12 @@ class ActiveTripProgressService extends ChangeNotifier {
 
     FuntaApiRepository.instance
         .updateTripProgress(
-          token: token,
-          tripId: targetId,
-          visitedStopIds: visitedStopIds,
-          activeDayIdx: activeDayIdx,
-          isCompleted: isCompleted,
-        )
+      token: token,
+      tripId: targetId,
+      visitedStopIds: visitedStopIds,
+      activeDayIdx: activeDayIdx,
+      isCompleted: isCompleted,
+    )
         .then((_) {
       _lastSyncedAt = DateTime.now();
     }).catchError((Object error) {
@@ -307,6 +319,7 @@ class ActiveTripProgressService extends ChangeNotifier {
           ),
         );
       }
+      return null;
     });
   }
 
@@ -330,7 +343,8 @@ class ActiveTripProgressService extends ChangeNotifier {
     final op = OfflineSyncOperation(
       type: 'trip_progress',
       targetId: tripId,
-      token: token ?? (existingIdx >= 0 ? _pendingSyncQueue[existingIdx].token : null),
+      token: token ??
+          (existingIdx >= 0 ? _pendingSyncQueue[existingIdx].token : null),
       payload: mergedPayload,
       queuedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
@@ -463,7 +477,10 @@ class ActiveTripProgressService extends ChangeNotifier {
   }
 
   static bool _shouldRetryStatus(int statusCode) =>
-      statusCode <= 0 || statusCode == 408 || statusCode == 429 || statusCode >= 500;
+      statusCode <= 0 ||
+      statusCode == 408 ||
+      statusCode == 429 ||
+      statusCode >= 500;
 
   void _scheduleRetryTimerIfNeeded() {
     if (_pendingSyncQueue.isEmpty) {
@@ -585,10 +602,8 @@ class ActiveTripProgressService extends ChangeNotifier {
     );
     unawaited(_persistMultiDay());
     notifyListeners();
-    final visitedIds = visitedMap.entries
-        .where((e) => e.value)
-        .map((e) => e.key)
-        .toList();
+    final visitedIds =
+        visitedMap.entries.where((e) => e.value).map((e) => e.key).toList();
     _syncProgressToApi(
       visitedStopIds: visitedIds,
       activeDayIdx: activeDayIdx,
@@ -688,7 +703,8 @@ class ActiveTripProgressService extends ChangeNotifier {
     final list = _expensesByTripKey[tripKey];
     if (list != null) {
       for (final entry in list) {
-        totals[entry.category] = (totals[entry.category] ?? 0) + entry.amountIdr;
+        totals[entry.category] =
+            (totals[entry.category] ?? 0) + entry.amountIdr;
       }
     }
     return totals;
@@ -874,5 +890,64 @@ class ActiveTripProgressService extends ChangeNotifier {
       };
     });
     await FuntaLocalCacheService.instance.writeJsonMap(_journalsKey, payload);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Offline Trip Pack Cache (Stops, Coordinates, Hours & Transit Summary)
+  // ---------------------------------------------------------------------------
+
+  bool isTripOfflineCached(String tripKey) =>
+      _offlineBundlesByTripKey.containsKey(tripKey);
+
+  DateTime? offlineCachedAt(String tripKey) {
+    final raw = _offlineBundlesByTripKey[tripKey];
+    final ms = (raw?['cached_at_ms'] as num?)?.toInt();
+    if (ms == null || ms <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Map<String, dynamic>? offlineTripBundleFor(String tripKey) {
+    final raw = _offlineBundlesByTripKey[tripKey];
+    return raw == null ? null : Map<String, dynamic>.from(raw);
+  }
+
+  Future<void> saveOfflineTripBundle({
+    required String tripKey,
+    required String tripName,
+    required String city,
+    required String hotel,
+    required String transport,
+    required bool isMulti,
+    required List<Map<String, dynamic>> stops,
+    String? distLabel,
+    int? totalEstimatedIdr,
+    String? departureTime,
+    String? returnTime,
+  }) async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final bundle = <String, dynamic>{
+      'trip_key': tripKey,
+      'trip_name': tripName,
+      'city': city,
+      'hotel': hotel,
+      'transport': transport,
+      'is_multi': isMulti,
+      if (distLabel != null) 'dist_label': distLabel,
+      if (totalEstimatedIdr != null) 'total_estimated_idr': totalEstimatedIdr,
+      if (departureTime != null) 'departure_time': departureTime,
+      if (returnTime != null) 'return_time': returnTime,
+      'stops': stops,
+      'cached_at_ms': nowMs,
+    };
+    _offlineBundlesByTripKey[tripKey] = bundle;
+    await FuntaLocalCacheService.instance.writeJsonMap(
+      _offlineBundlesKey,
+      _offlineBundlesByTripKey,
+    );
+    await FuntaLocalCacheService.instance.writeCachedPayload(
+      'offline_trip_pack_${FuntaLocalCacheService.safeCacheSegment(tripKey)}',
+      bundle,
+    );
+    notifyListeners();
   }
 }

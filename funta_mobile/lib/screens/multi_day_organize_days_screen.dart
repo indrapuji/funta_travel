@@ -7,6 +7,7 @@ import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
 import '../widgets/common/funta_bottom_sheet.dart';
 import '../widgets/common/funta_floating_bottom_bar.dart';
+import '../widgets/common/funta_popup_dialog.dart';
 import '../widgets/common/funta_toast.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import 'multi_day_optimize_routes_screen.dart';
@@ -228,9 +229,43 @@ class _MultiDayOrganizeDaysScreenState
     });
   }
 
-  void _removeStop(int dayIdx, int stopIdx) {
+  Future<void> _removeStop(int dayIdx, int stopIdx) async {
+    if (dayIdx < 0 || dayIdx >= _dayPlans.length) return;
+    final ids = _dayPlans[dayIdx].stopIds;
+    if (stopIdx < 0 || stopIdx >= ids.length) return;
+    final stopId = ids[stopIdx];
+    String stopName = 'Destinasi';
+    String stopSubtitle = 'Hari ${_dayPlans[dayIdx].day}';
+    for (final item in _catalog) {
+      if (item.id == stopId) {
+        stopName = item.name;
+        stopSubtitle =
+            '${MultiDayFormatters.formatDurationCompact(item.durationMin)} · Day ${_dayPlans[dayIdx].day}';
+        break;
+      }
+    }
+    final confirmed = await FuntaPopupDialog.showWarning(
+      context,
+      title: 'Remove stop from Day ${_dayPlans[dayIdx].day}?',
+      description:
+          '$stopName will be removed from your Day ${_dayPlans[dayIdx].day} schedule.',
+      contextCard: FuntaPopupContextCard(
+        icon: Icons.location_off_rounded,
+        title: stopName,
+        subtitle: stopSubtitle,
+        pillText: 'Day ${_dayPlans[dayIdx].day}',
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
-      _dayPlans[dayIdx].stopIds.removeAt(stopIdx);
+      if (dayIdx < _dayPlans.length) {
+        final targetIds = _dayPlans[dayIdx].stopIds;
+        if (stopIdx < targetIds.length && targetIds[stopIdx] == stopId) {
+          targetIds.removeAt(stopIdx);
+        } else {
+          targetIds.remove(stopId);
+        }
+      }
     });
   }
 

@@ -1,6 +1,5 @@
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
-
 import '../repositories/funta_api_repository.dart';
 import '../services/destination_coordinate_registry.dart';
 import '../services/smart_loop_service.dart';

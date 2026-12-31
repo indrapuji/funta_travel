@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../repositories/auth_trip_repository.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_popup_dialog.dart';
 
 class ResetNewPasswordScreen extends StatefulWidget {
   final String email;
@@ -114,69 +115,11 @@ class _ResetNewPasswordScreenState extends State<ResetNewPasswordScreen>
       if (!mounted) return;
       setState(() => _isSaving = false);
 
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          backgroundColor: FuntaColors.surfaceContainerLowest,
-          title: const Column(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Color(0xFFEEECFB),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 28,
-                  color: FuntaColors.primaryContainer,
-                ),
-              ),
-              SizedBox(height: 12),
-              Text(
-                'Password Updated',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: FuntaColors.onSurface,
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'Your password for ${widget.email} has been updated. Please log in with your new password.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.45,
-              color: FuntaColors.onSurfaceVariant,
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: FuntaColors.primaryContainer,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text(
-                  'Log In Now',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: FuntaColors.onPrimary,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      await FuntaPopupDialog.showSuccess(
+        context,
+        title: 'Password Updated',
+        description: 'Your password for ${widget.email} has been updated. Please log in with your new password.',
+        primaryButtonText: 'Log In Now',
       );
       if (!mounted) return;
       Navigator.of(context).pop(widget.email);

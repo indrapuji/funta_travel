@@ -41,7 +41,9 @@ class FuntaColors {
   static const Color outline = Color(0xFF777587);
   static const Color outlineVariant = Color(0xFFC7C4D8);
   static const Color error = Color(0xFFBA1A1A);
+  static const Color onError = Color(0xFFFFFFFF);
   static const Color errorContainer = Color(0xFFFFDAD6);
+  static const Color onErrorContainer = Color(0xFF93000A);
   static const Color inverseSurface = Color(0xFF2F2F42);
   static const Color inverseOnSurface = Color(0xFFF2EFFF);
 
@@ -75,6 +77,7 @@ class FuntaTheme {
         outline: FuntaColors.outline,
         outlineVariant: FuntaColors.outlineVariant,
         error: FuntaColors.error,
+        onError: FuntaColors.onError,
       ),
       textTheme: baseTextTheme.copyWith(
         headlineLarge: baseTextTheme.headlineLarge?.copyWith(

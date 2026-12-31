@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-
 import '../../theme/funta_theme.dart';
 
 /// Compact translucent stat tile used inside itinerary result hero cards.

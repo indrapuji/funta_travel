@@ -1,7 +1,5 @@
 import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
-
 import '../data/destinations_data.dart';
 import '../repositories/destination_repository.dart';
 import '../services/smart_loop_service.dart';

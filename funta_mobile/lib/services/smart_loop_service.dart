@@ -362,6 +362,12 @@ class SmartLoopService {
     return 'Thamrin Skyline Hotel, Jakarta';
   }
 
+  /// Returns the default center coordinate for a given city name.
+  static GeoCoord centerCoordForCity(String city) {
+    final cityKey = city.split(',').first.trim().toLowerCase();
+    return _cityCoords[cityKey] ?? _cityCoords['jakarta']!;
+  }
+
   /// Returns a verified hero/banner asset matching the active city.
   static String heroImageForCity(
     String? city, {
@@ -960,8 +966,45 @@ class SmartLoopService {
     );
   }
 
+  static final Map<String, GeoCoord> _customOriginCoords = {};
+  static GeoCoord? _activePlanOriginCoord;
+
+  static String _originRegistryKey(String hotel, String city) {
+    final normCity = city.split(',').first.trim().toLowerCase();
+    final normHotel = hotel.trim().toLowerCase();
+    return '$normCity::$normHotel';
+  }
+
+  /// Registers exact starting coordinates detected or selected during Plan Your Trip
+  /// so downstream screens reuse them without re-detecting GPS.
+  static void registerOriginCoords(
+    String hotel,
+    String city, {
+    required double lat,
+    required double lng,
+  }) {
+    final key = _originRegistryKey(hotel, city);
+    final coord = (lat: lat, lng: lng);
+    _customOriginCoords[key] = coord;
+    _activePlanOriginCoord = coord;
+  }
+
+  /// Looks up previously registered coordinates for [hotel]/[city], if any.
+  static GeoCoord? lookupRegisteredOriginCoords(String hotel, String city) {
+    return _customOriginCoords[_originRegistryKey(hotel, city)];
+  }
+
+  /// Returns the most recently selected/detected starting coordinates from Plan Your Trip.
+  static GeoCoord? get activePlanOriginCoord => _activePlanOriginCoord;
+
   /// Resolves real-world coordinates for the starting hotel/stay.
+  /// Checks coordinates registered from Plan Your Trip first so downstream screens
+  /// never need to re-detect GPS.
   static GeoCoord resolveOriginCoords(String hotel, String city) {
+    final registered = lookupRegisteredOriginCoords(hotel, city);
+    if (registered != null) {
+      return registered;
+    }
     final lowerHotel = hotel.toLowerCase();
     for (final entry in _hotelCoords.entries) {
       if (lowerHotel.contains(entry.key)) {
