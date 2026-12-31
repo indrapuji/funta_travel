@@ -40,7 +40,7 @@ class FuntaDestinationMapPreview extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFFEEF2F6),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFEBE8FF)),
+          border: Border.all(color: FuntaColors.surfaceBorder),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -79,12 +79,12 @@ class FuntaDestinationMapPreview extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF5B50F6),
+                    color: FuntaColors.primaryHover,
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF5B50F6).withValues(alpha: 0.42),
+                        color: FuntaColors.primaryHover.withValues(alpha: 0.42),
                         blurRadius: 14,
                         offset: const Offset(0, 5),
                       ),

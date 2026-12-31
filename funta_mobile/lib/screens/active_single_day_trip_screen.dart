@@ -14,6 +14,8 @@ import '../widgets/funta_smart_image.dart';
 import '../widgets/trip/active_trip_header.dart';
 import '../widgets/trip/active_trip_stop_actions.dart';
 import '../widgets/trip/trip_cost_summary_card.dart';
+import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_toast.dart';
 export '../data/active_single_day_trip_data.dart' show SingleDayStopItem;
 
 class ActiveSingleDayTripScreen extends StatefulWidget {
@@ -125,29 +127,25 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
       _justSaved = true;
     });
     _persistProgress();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Skipped ${removed.name}. Schedule updated live.'),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (!mounted) return;
-              setState(() {
-                final targetIdx = idx.clamp(0, _activeStops.length);
-                _activeStops.insert(targetIdx, removed);
-                if (wasVisited) {
-                  _visitedIds.add(removed.id);
-                }
-                _distLabel = prevDistLabel;
-              });
-              _persistProgress();
-            },
-          ),
-        ),
-      );
+    showFuntaToast(
+      context,
+      'Skipped ${removed.name}. Schedule updated live.',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          if (!mounted) return;
+          setState(() {
+            final targetIdx = idx.clamp(0, _activeStops.length);
+            _activeStops.insert(targetIdx, removed);
+            if (wasVisited) {
+              _visitedIds.add(removed.id);
+            }
+            _distLabel = prevDistLabel;
+          });
+          _persistProgress();
+        },
+      ),
+    );
   }
 
   void _swapStopWithOpenAlt(int idx, SmartScheduledStop? scheduledStop) {
@@ -212,36 +210,31 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
       _justSaved = true;
     });
     _persistProgress();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Swapped ${oldStop.name} → ${alt.name} (open live).'),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (!mounted) return;
-              setState(() {
-                final replaceIdx =
-                    _activeStops.indexWhere((s) => s.id == alt.id);
-                if (replaceIdx >= 0) {
-                  _activeStops[replaceIdx] = oldStop;
-                } else {
-                  _activeStops.insert(
-                      idx.clamp(0, _activeStops.length), oldStop);
-                }
-                _visitedIds.remove(alt.id);
-                if (wasVisited) {
-                  _visitedIds.add(oldStop.id);
-                }
-                _distLabel = prevDistLabel;
-              });
-              _persistProgress();
-            },
-          ),
-        ),
-      );
+    showFuntaToast(
+      context,
+      'Swapped ${oldStop.name} → ${alt.name} (open live).',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          if (!mounted) return;
+          setState(() {
+            final replaceIdx =
+                _activeStops.indexWhere((s) => s.id == alt.id);
+            if (replaceIdx >= 0) {
+              _activeStops[replaceIdx] = oldStop;
+            } else {
+              _activeStops.insert(idx.clamp(0, _activeStops.length), oldStop);
+            }
+            _visitedIds.remove(alt.id);
+            if (wasVisited) {
+              _visitedIds.add(oldStop.id);
+            }
+            _distLabel = prevDistLabel;
+          });
+          _persistProgress();
+        },
+      ),
+    );
   }
 
   void _persistProgress() {
@@ -270,8 +263,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
   int get _progressPct => (_progressRatio * 100).round();
 
-  ActiveTransportKey get _modeKey =>
-      ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
+  ActiveTransportKey get _modeKey => ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
 
   ActiveTransportMeta get _modeMeta => kActiveTransportMeta[_modeKey]!;
 
@@ -396,15 +388,10 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
   void _handleSaveExit() {
     setState(() => _justSaved = true);
     _persistProgress();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content:
-              Text('Progress saved. Resume anytime from Home or My Trips.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    showFuntaToast(
+      context,
+      'Progress saved. Resume anytime from Home or My Trips.',
+    );
     if (widget.onSaveExit != null) {
       widget.onSaveExit!();
     } else {
@@ -494,7 +481,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
               ActiveTripHeader(
                 title: modeMeta.headerTitle,
                 subtitle: '${widget.tripName} · Live',
-                onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
+                onBack: widget.onBack ??
+                    () => Navigator.of(context).maybePop(),
                 backTooltip: 'Back to Itinerary',
               ),
 
@@ -738,13 +726,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
       decoration: BoxDecoration(
         color: FuntaColors.primary,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14202033),
-            blurRadius: 32,
-            offset: Offset(0, 12),
-          ),
-        ],
+        boxShadow: FuntaShadows.hero,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1051,7 +1033,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: riskCount > 0
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+              ? FuntaColors.amberBorder.withValues(alpha: 0.45)
               : FuntaColors.outlineVariant.withValues(alpha: 0.25),
         ),
       ),
@@ -1066,7 +1048,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                     : Icons.update_rounded,
                 size: 16,
                 color: riskCount > 0
-                    ? const Color(0xFFB45309)
+                    ? FuntaColors.amberInk
                     : FuntaColors.primary,
               ),
               const SizedBox(width: 6),
@@ -1081,7 +1063,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: riskCount > 0
-                        ? const Color(0xFF92400E)
+                        ? FuntaColors.amberDarkInk
                         : FuntaColors.onSurface,
                   ),
                 ),
@@ -1151,7 +1133,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         color: const Color(0xFFFFFBF2),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+          color: FuntaColors.amberBorder.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
@@ -1160,13 +1142,13 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
             width: 32,
             height: 32,
             decoration: const BoxDecoration(
-              color: Color(0xFFFEF3C7),
+              color: FuntaColors.amberSurface,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.restaurant_rounded,
               size: 16,
-              color: Color(0xFFB45309),
+              color: FuntaColors.amberInk,
             ),
           ),
           const SizedBox(width: 10),
@@ -1179,7 +1161,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFFB45309),
+                    color: FuntaColors.amberInk,
                   ),
                 ),
                 Text(
@@ -1664,7 +1646,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: hasTimingAlert
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
+              ? FuntaColors.amberBorder.withValues(alpha: 0.6)
               : (isDone
                   ? FuntaColors.primary.withValues(alpha: 0.3)
                   : FuntaColors.outlineVariant.withValues(alpha: 0.2)),
@@ -1714,7 +1696,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: hasTimingAlert
-                        ? const Color(0xFFB45309)
+                        ? FuntaColors.amberInk
                         : (isDone
                             ? FuntaColors.primary
                             : FuntaColors.onSurface),
@@ -1727,7 +1709,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                   color: isDone
                       ? FuntaColors.primaryFixed
                       : (hasTimingAlert
-                          ? const Color(0xFFFEF3C7)
+                          ? FuntaColors.amberSurface
                           : FuntaColors.surfaceContainer),
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -1745,7 +1727,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                     color: isDone
                         ? FuntaColors.onPrimaryFixedVariant
                         : (hasTimingAlert
-                            ? const Color(0xFF92400E)
+                            ? FuntaColors.amberDarkInk
                             : FuntaColors.onSurfaceVariant),
                   ),
                 ),
@@ -1872,7 +1854,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
+                color: FuntaColors.amberSurface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -1880,7 +1862,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                   const Icon(
                     Icons.schedule_rounded,
                     size: 15,
-                    color: Color(0xFF92400E),
+                    color: FuntaColors.amberDarkInk,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -1890,7 +1872,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF92400E),
+                        color: FuntaColors.amberDarkInk,
                       ),
                     ),
                   ),
@@ -1898,7 +1880,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                   FilledButton(
                     onPressed: () => _swapStopWithOpenAlt(idx, scheduledStop),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFB45309),
+                      backgroundColor: FuntaColors.amberInk,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,

@@ -15,6 +15,7 @@ import 'login_screen.dart';
 import 'my_trips_screen.dart';
 import 'plan_first_trip_screen.dart';
 import 'profile_screen.dart';
+import '../widgets/common/funta_toast.dart';
 
 class MainShellScreen extends StatefulWidget {
   final String userName;
@@ -153,20 +154,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
-  }
-
   void _switchToTab(String tab, {String? location, String? category}) {
     if ((tab == 'profile' || tab == 'trips') && widget.isGuest) {
       _openLogin();
@@ -174,7 +161,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
     }
 
     if (_activeTab == tab && location == null && category == null) {
-      _showToast(
+      showFuntaToast(
+        context,
         tab == 'home'
             ? 'You are on the Home screen.'
             : tab == 'explore'
@@ -225,7 +213,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
             ..addAll(serverIds);
         });
       } catch (_) {
-        if (!mounted) return;
+        if (!context.mounted) return;
+        showFuntaToast(context, 'Failed to sync favorite place with server.');
         setState(() {
           if (wasFav) {
             _favoriteIds.add(id);
@@ -233,7 +222,6 @@ class _MainShellScreenState extends State<MainShellScreen> {
             _favoriteIds.remove(id);
           }
         });
-        _showToast('Failed to sync favorite place with server.');
       }
     }
 

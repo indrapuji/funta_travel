@@ -1,5 +1,7 @@
+import 'dart:math' as math;
+
 /// Centralized formatting utilities for currency (IDR), durations, numbers,
-/// and clock timestamps across Funta.
+/// hotel/place labels, and clock timestamps across Funta.
 abstract final class FuntaFormatters {
   const FuntaFormatters._();
 
@@ -55,12 +57,50 @@ abstract final class FuntaFormatters {
     return m > 0 ? '${h}h ${m}m' : '${h}h';
   }
 
-  /// Returns `45m`, `1h`, or `1h 30m` for stop duration steppers.
+  /// Returns `0h 45m`, `1h`, or `1h 30m` for stop duration steppers.
   static String formatDurationHourMin(int min) {
     final h = min ~/ 60;
     final m = min % 60;
     if (m == 0) return '${h}h';
     return '${h}h ${m}m';
+  }
+
+  /// Returns `45m`, `2h`, or `1.5h` for catalog cards.
+  static String formatDurationSmart(int minutes) {
+    if (minutes < 60) return '${minutes}m';
+    final hours = minutes / 60.0;
+    if (minutes % 60 == 0) {
+      return '${hours.toInt()}h';
+    }
+    return '${hours.toStringAsFixed(1)}h';
+  }
+
+  /// Returns `45m`, `1h 05m`, or `2h 00m` with zero-padded minutes when `>= 1h`.
+  static String formatDurationPadded(int mins) {
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    if (h <= 0) return '${m}m';
+    return '${h}h ${m.toString().padLeft(2, '0')}m';
+  }
+
+  /// Returns `12 min`, `1h`, or `1h 20m` from a duration in seconds.
+  static String formatSecondsShort(int totalSeconds) {
+    final totalMins = math.max(1, (totalSeconds / 60).round());
+    if (totalMins < 60) return '$totalMins min';
+    final hours = totalMins ~/ 60;
+    final mins = totalMins % 60;
+    return mins == 0 ? '${hours}h' : '${hours}h ${mins}m';
+  }
+
+  /// Extracts the primary hotel name before any comma-separated district/city suffix.
+  static String shortHotelName(
+    String hotel, {
+    String fallback = 'Thamrin Skyline Hotel',
+  }) {
+    final raw = hotel.trim();
+    if (raw.isEmpty) return fallback;
+    final first = raw.split(',').first.trim();
+    return first.isEmpty ? fallback : first;
   }
 
   /// Parses `HH:mm` into total minutes since midnight.

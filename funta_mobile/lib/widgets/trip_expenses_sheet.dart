@@ -7,8 +7,8 @@ import '../utils/funta_formatters.dart';
 import 'common/funta_bottom_sheet.dart';
 import 'common/funta_card.dart';
 
-const Color _kBudgetSafeColor = Color(0xFF047857);
-const Color _kChecklistBg = Color(0xFFCCFBF1);
+const Color _kBudgetSafeColor = FuntaColors.emeraldInk;
+const Color _kChecklistBg = FuntaColors.tealSurface;
 
 /// Opens the modal bottom sheet for recording and reviewing actual trip expenses.
 Future<void> showTripExpensesSheet(
@@ -94,7 +94,7 @@ class _TripExpensesSheetState extends State<_TripExpensesSheet> {
   Color _categoryColor(TripExpenseCategory category) => switch (category) {
         TripExpenseCategory.tickets => FuntaColors.primary,
         TripExpenseCategory.food => FuntaColors.tertiaryContainer,
-        TripExpenseCategory.transport => const Color(0xFF0D9488),
+        TripExpenseCategory.transport => FuntaColors.tealAccent,
         TripExpenseCategory.other => FuntaColors.secondary,
       };
 

@@ -1,15 +1,18 @@
-import 'dart:ui' show FontFeature, ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../repositories/destination_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/funta_formatters.dart';
+import '../widgets/common/funta_bottom_sheet.dart';
+import '../widgets/common/funta_floating_bottom_bar.dart';
+import '../widgets/common/funta_sticky_header.dart';
 import 'single_day_choose_destinations_screen.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/common/funta_toast.dart';
+import '../widgets/trip/destination_detail_modal.dart';
 import 'single_day_create_trip_screen.dart';
 
-const Color _kInverseSurface = Color(0xFF2F2F42);
 const int _kMinDurationMin = 30;
 const int _kMaxDurationMin = 240;
 const int _kDurationStep = 15;
@@ -64,20 +67,13 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
     );
   }
 
-  String get _shortHotelName {
-    final raw = widget.draft.hotel.trim();
-    final fallback =
-        SmartLoopService.defaultStayForCity(_inferredCity).split(',').first.trim();
-    if (raw.isEmpty) return fallback;
-    final first = raw.split(',').first.trim();
-    return first.isEmpty ? fallback : first;
-  }
-
-  String _formatDuration(int min) {
-    final h = min ~/ 60;
-    final m = min % 60;
-    return m > 0 ? '${h}h ${m}m' : '${h}h';
-  }
+  String get _shortHotelName => FuntaFormatters.shortHotelName(
+        widget.draft.hotel,
+        fallback: SmartLoopService.defaultStayForCity(_inferredCity)
+            .split(',')
+            .first
+            .trim(),
+      );
 
   List<SingleDayDestinationItem> _computeNearestLoop(
     List<SingleDayDestinationItem> source,
@@ -167,19 +163,16 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
 
   Future<void> _openConfirmDialog() async {
     if (_stops.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('Please keep at least 1 destination in your 1-day loop.'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showFuntaToast(
+        context,
+        'Please keep at least 1 destination in your 1-day loop.',
       );
       return;
     }
 
     final confirmed = await showDialog<bool>(
       context: context,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.60),
+      barrierColor: FuntaColors.inverseSurface.withValues(alpha: 0.60),
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -193,7 +186,7 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.12),
+                    color: FuntaColors.shadowInk.withValues(alpha: 0.12),
                     blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),
@@ -368,94 +361,15 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
   }
 
   Widget _buildStickyHeader() {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: FuntaColors.surface.withValues(alpha: 0.95),
-            border: Border(
-              bottom: BorderSide(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 448),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Transform.translate(
-                        offset: const Offset(-8, 0),
-                        child: Tooltip(
-                          message: 'Back to Itinerary',
-                          child: Material(
-                            color: Colors.transparent,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              onTap: () => Navigator.of(context).maybePop(),
-                              customBorder: const CircleBorder(),
-                              hoverColor: FuntaColors.surfaceContainerLow,
-                              child: const SizedBox(
-                                width: 40,
-                                height: 40,
-                                child: Icon(
-                                  Icons.arrow_back_rounded,
-                                  size: 22,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Edit 1-Day Trip',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                height: 22 / 16,
-                                fontWeight: FontWeight.w700,
-                                color: FuntaColors.onSurface,
-                              ),
-                            ),
-                            Text(
-                              widget.draft.tripName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                height: 14 / 11,
-                                letterSpacing: 0.22,
-                                fontWeight: FontWeight.w600,
-                                color: FuntaColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 40),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return FuntaStickyHeader(
+      title: 'Edit 1-Day Trip',
+      subtitle: widget.draft.tripName,
+      backTooltip: 'Back to Itinerary',
+      enableBlur: true,
+      maxWidth: 448,
+      backLeadingOffsetX: -8,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      actions: const [SizedBox(width: 40)],
     );
   }
 
@@ -470,7 +384,7 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -645,7 +559,7 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
           SizedBox(
             width: 52,
             child: Text(
-              _formatDuration(stop.durationMin),
+              FuntaFormatters.formatDurationHourMin(stop.durationMin),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 11,
@@ -727,65 +641,41 @@ class _EditSingleDayTripScreenState extends State<EditSingleDayTripScreen> {
   }
 
   Widget _buildStickyBottomBar() {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: FuntaColors.surface.withValues(alpha: 0.95),
-            border: Border(
-              top: BorderSide(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-              ),
+    return FuntaFloatingBottomBar(
+      child: Container(
+        width: double.infinity,
+        height: 52,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: FuntaColors.primary.withValues(alpha: 0.25),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
+          ],
+        ),
+        child: FilledButton(
+          onPressed: _openConfirmDialog,
+          style: FilledButton.styleFrom(
+            backgroundColor: FuntaColors.primary,
+            foregroundColor: FuntaColors.onPrimary,
+            shape: const StadiumBorder(),
           ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 448),
-                  child: Container(
-                    width: double.infinity,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: FuntaColors.primary.withValues(alpha: 0.25),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: FilledButton(
-                      onPressed: _openConfirmDialog,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: FuntaColors.primary,
-                        foregroundColor: FuntaColors.onPrimary,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.bolt_rounded, size: 20),
-                          SizedBox(width: 8),
-                          Text(
-                            'Re-optimize 1-Day Route',
-                            style: TextStyle(
-                              fontSize: 16,
-                              height: 20 / 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.bolt_rounded, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Re-optimize 1-Day Route',
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 20 / 16,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -903,177 +793,125 @@ class _AddSingleDayStopsSheetState extends State<_AddSingleDayStopsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.of(context).size.height * 0.82;
     return SafeArea(
       top: false,
       child: Center(
         heightFactor: 1.0,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 448, maxHeight: maxHeight),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLowest,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border(
-                top: BorderSide(
-                  color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+          constraints: const BoxConstraints(maxWidth: 448),
+          child: FuntaBottomSheetScaffold(
+            title: 'Add or Remove Destinations',
+            subtitle: '${widget.city} catalog (${_catalog.length})',
+            maxHeightFactor: 0.82,
+            onClose: () => Navigator.of(context).pop(),
+            footer: SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton(
+                onPressed: _applySelection,
+                style: FilledButton.styleFrom(
+                  backgroundColor: FuntaColors.primary,
+                  foregroundColor: FuntaColors.onPrimary,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  'Update Stops (${_selectedIds.length})',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Add or Remove Destinations',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: FuntaColors.onSurface,
-                            ),
-                          ),
-                          Text(
-                            '${widget.city} catalog (${_catalog.length})',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: FuntaColors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (_isLoading && _catalog.isEmpty)
-                  const Padding(
+            child: _isLoading && _catalog.isEmpty
+                ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 32),
                     child: Center(child: CircularProgressIndicator()),
                   )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _catalog.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final item = _catalog[i];
-                        final selected = _selectedIds.contains(item.id);
-                        return Material(
-                          color: selected
-                              ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
-                              : FuntaColors.surfaceContainerLow,
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                    shrinkWrap: true,
+                    itemCount: _catalog.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final item = _catalog[i];
+                      final selected = _selectedIds.contains(item.id);
+                      return Material(
+                        color: selected
+                            ? FuntaColors.primaryFixed.withValues(alpha: 0.45)
+                            : FuntaColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          onTap: () => _toggle(item.id),
                           borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            onTap: () => _toggle(item.id),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: FuntaSmartImage(
-                                      item.img,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: FuntaSmartImage(
+                                    item.img,
+                                    width: 44,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const SizedBox(
                                       width: 44,
                                       height: 44,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => Container(
-                                        width: 44,
-                                        height: 44,
-                                        color: FuntaColors.surfaceContainer,
-                                        child: const Icon(
-                                          Icons.place_outlined,
-                                          size: 20,
-                                          color: FuntaColors.primary,
+                                      child: FuntaDestinationImageFallback(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: FuntaColors.onSurface,
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          item.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: FuntaColors.onSurface,
-                                          ),
+                                      Text(
+                                        '${item.address} · Open ${item.hours}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: FuntaColors.onSurfaceVariant,
                                         ),
-                                        Text(
-                                          '${item.address} · Open ${item.hours}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w500,
-                                            color: FuntaColors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 8),
-                                  Icon(
-                                    selected
-                                        ? Icons.check_circle_rounded
-                                        : Icons.add_circle_outline_rounded,
-                                    color: selected
-                                        ? FuntaColors.primary
-                                        : FuntaColors.onSurfaceVariant,
-                                    size: 22,
-                                  ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  selected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.add_circle_outline_rounded,
+                                  color: selected
+                                      ? FuntaColors.primary
+                                      : FuntaColors.onSurfaceVariant,
+                                  size: 22,
+                                ),
+                              ],
                             ),
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _applySelection,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: FuntaColors.primary,
-                      foregroundColor: FuntaColors.onPrimary,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      'Update Stops (${_selectedIds.length})',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

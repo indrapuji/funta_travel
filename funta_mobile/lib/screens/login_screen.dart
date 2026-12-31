@@ -5,6 +5,7 @@ import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import 'forgot_password_screen.dart';
 import 'main_shell_screen.dart';
+import '../widgets/common/funta_toast.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -21,7 +22,6 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
-  static const Color _kInverseSurface = Color(0xFF2F2F42);
   static const String _kHeroAsset = 'assets/images/onboard_4.jpg';
 
   final _formKey = GlobalKey<FormState>();
@@ -229,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen>
         (screenHeight - sheetTop).clamp(0.0, double.infinity);
 
     return Scaffold(
-      backgroundColor: _kInverseSurface,
+      backgroundColor: FuntaColors.inverseSurface,
       body: Stack(
         children: [
           // Full-Bleed Local Indonesian Hero Backdrop
@@ -245,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen>
                   _kHeroAsset,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const ColoredBox(
-                    color: _kInverseSurface,
+                    color: FuntaColors.inverseSurface,
                   ),
                 ),
                 const DecoratedBox(
@@ -534,11 +534,10 @@ class _LoginScreenState extends State<LoginScreen>
                                     onPressed: _isLoading
                                         ? null
                                         : () async {
-                                            final scaffoldMessenger =
-                                                ScaffoldMessenger.of(context);
+                                            final navigator =
+                                                Navigator.of(context);
                                             final resetEmail =
-                                                await Navigator.of(context)
-                                                    .push<String>(
+                                                await navigator.push<String>(
                                               MaterialPageRoute(
                                                 builder: (_) =>
                                                     ForgotPasswordScreen(
@@ -548,8 +547,10 @@ class _LoginScreenState extends State<LoginScreen>
                                                 ),
                                               ),
                                             );
-                                            if (!mounted ||
-                                                resetEmail == null ||
+                                            if (!context.mounted) {
+                                              return;
+                                            }
+                                            if (resetEmail == null ||
                                                 resetEmail.isEmpty) {
                                               return;
                                             }
@@ -558,14 +559,12 @@ class _LoginScreenState extends State<LoginScreen>
                                               _passwordCtrl.clear();
                                               _errorMessage = null;
                                             });
-                                            scaffoldMessenger.showSnackBar(
-                                              const SnackBar(
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                                content: Text(
-                                                  'Password updated. Please log in with your new password.',
-                                                ),
-                                              ),
+                                            if (!context.mounted) {
+                                              return;
+                                            }
+                                            showFuntaToast(
+                                              context,
+                                              'Password updated. Please log in with your new password.',
                                             );
                                           },
                                     child: const Text(

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../models/destination_model.dart';
+import '../theme/funta_theme.dart';
+import '../utils/funta_geo.dart';
 
 const List<String> funtaReviewTags = [
   'Great View',
@@ -93,7 +95,7 @@ class FuntaReviewStore {
   static final Set<String> _helpfulVotes = {};
 
   static const List<({Color bg, Color text})> _avatarPalette = [
-    (bg: Color(0xFFE6E4FF), text: Color(0xFF4F44EB)),
+    (bg: Color(0xFFE6E4FF), text: FuntaColors.primaryBright),
     (bg: Color(0xFFFFEAD2), text: Color(0xFFA85C00)),
     (bg: Color(0xFFE0F5EA), text: Color(0xFF1A6B43)),
     (bg: Color(0xFFFDE7EE), text: Color(0xFFA61B4D)),
@@ -258,7 +260,7 @@ class FuntaReviewStore {
           author: 'Alya Rahma',
           initials: 'AR',
           avatarBg: const Color(0xFFE6E4FF),
-          avatarText: const Color(0xFF4F44EB),
+          avatarText: FuntaColors.primaryBright,
           visitedLabel: 'Visited Dec 2026',
           rating: 5,
           comment:
@@ -320,7 +322,7 @@ class FuntaReviewStore {
           author: 'Alya Rahma',
           initials: 'AR',
           avatarBg: const Color(0xFFE6E4FF),
-          avatarText: const Color(0xFF4F44EB),
+          avatarText: FuntaColors.primaryBright,
           visitedLabel: 'Visited Dec 2026',
           rating: 5,
           comment:
@@ -406,7 +408,7 @@ class FuntaReviewStore {
               target.longitude != null &&
               dest.latitude != null &&
               dest.longitude != null)
-          ? _haversineKm(
+          ? FuntaGeo.haversineKm(
               target.latitude!,
               target.longitude!,
               dest.latitude!,
@@ -448,24 +450,4 @@ class FuntaReviewStore {
     if (categories.contains('Nightlife')) return Icons.nightlife_outlined;
     return Icons.account_balance_outlined;
   }
-
-  static double _haversineKm(
-    double lat1,
-    double lon1,
-    double lat2,
-    double lon2,
-  ) {
-    const earthRadiusKm = 6371.0;
-    final dLat = _toRad(lat2 - lat1);
-    final dLon = _toRad(lon2 - lon1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_toRad(lat1)) *
-            math.cos(_toRad(lat2)) *
-            math.sin(dLon / 2) *
-            math.sin(dLon / 2);
-    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return earthRadiusKm * c;
-  }
-
-  static double _toRad(double deg) => deg * (math.pi / 180.0);
 }

@@ -20,7 +20,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
     with SingleTickerProviderStateMixin {
-  static const Color _kInverseSurface = Color(0xFF2F2F42);
   static const String _kHeroAsset = 'assets/images/onboard_4.jpg';
 
   final _formKey = GlobalKey<FormState>();
@@ -127,7 +126,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         (screenHeight - sheetTop).clamp(0.0, double.infinity);
 
     return Scaffold(
-      backgroundColor: _kInverseSurface,
+      backgroundColor: FuntaColors.inverseSurface,
       body: Stack(
         children: [
           Positioned(
@@ -142,7 +141,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                   _kHeroAsset,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>
-                      const ColoredBox(color: _kInverseSurface),
+                      const ColoredBox(color: FuntaColors.inverseSurface),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(

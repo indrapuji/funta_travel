@@ -4,10 +4,12 @@ import '../data/festivals_data.dart';
 import '../repositories/destination_repository.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_parallax_hero.dart';
 import '../widgets/destination_map_preview.dart';
 import 'explore_destinations_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'picked_for_you_screen.dart';
+import '../widgets/common/funta_toast.dart';
 
 class FestivalDetailsScreen extends StatefulWidget {
   final FuntaFestivalItem festival;
@@ -36,6 +38,7 @@ class FestivalDetailsScreen extends StatefulWidget {
 }
 
 class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
+  final ScrollController _scrollController = ScrollController();
   late final FuntaFestivalDetailContent _detail;
   late String _activeDayId;
   late bool _isSaved;
@@ -60,6 +63,12 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadLinkedDestination() async {
     try {
       final fetched = await DestinationRepository.instance
@@ -71,20 +80,6 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
     } catch (_) {
       // Fall back cleanly to stylized preview map if offline/unreachable.
     }
-  }
-
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
   }
 
   Future<void> _openVenueOnMap() async {
@@ -100,7 +95,7 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
         setState(() => _linkedDestination = target);
       } catch (_) {
         if (!mounted) return;
-        _showToast('Unable to open venue map right now.');
+        showFuntaToast(context, 'Unable to open venue map right now.');
         return;
       } finally {
         if (mounted) {
@@ -178,6 +173,7 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
+            controller: _scrollController,
             padding: EdgeInsets.only(bottom: 112 + bottomInset),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,18 +215,16 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
   }
 
   Widget _buildHero(double topInset) {
-    return Container(
+    return FuntaParallaxHero(
       height: 320 + topInset,
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+      scrollController: _scrollController,
+      scrollExtent: 280.0,
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      background: FuntaSmartImage(
+        widget.festival.imageAsset,
+        fit: BoxFit.cover,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FuntaSmartImage(widget.festival.imageAsset, fit: BoxFit.cover),
+      overlays: [
           Positioned(
             top: 0,
             left: 0,
@@ -294,7 +288,8 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
                       onTap: () {
                         setState(() => _isSaved = !_isSaved);
                         widget.onToggleSave?.call();
-                        _showToast(
+                        showFuntaToast(
+                          context,
                           _isSaved
                               ? 'Saved ${widget.festival.title} to your bookmarks'
                               : 'Removed ${widget.festival.title} from saved events',
@@ -314,7 +309,8 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
                       onTap: () {
                         setState(() => _isFavorite = !_isFavorite);
                         widget.onToggleFavorite?.call();
-                        _showToast(
+                        showFuntaToast(
+                          context,
                           _isFavorite
                               ? 'Loved ${widget.festival.title}'
                               : 'Removed ${widget.festival.title} from favorites',
@@ -382,8 +378,7 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
             ),
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildTitleSection() {
@@ -845,7 +840,8 @@ class _FestivalDetailsScreenState extends State<FestivalDetailsScreen> {
               onTap: () {
                 setState(() => _isAddedToTrip = !_isAddedToTrip);
                 widget.onToggleAddToTrip?.call();
-                _showToast(
+                showFuntaToast(
+                  context,
                   _isAddedToTrip
                       ? 'Added ${widget.festival.title} to your trip'
                       : 'Removed ${widget.festival.title} from trip',

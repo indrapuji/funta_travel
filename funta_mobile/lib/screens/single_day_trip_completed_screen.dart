@@ -6,6 +6,7 @@ import '../widgets/funta_smart_image.dart';
 import '../widgets/itinerary_share_sheet.dart';
 import '../widgets/stop_journal_sheet.dart';
 import 'plan_first_trip_screen.dart';
+import '../widgets/common/funta_card.dart';
 
 class SingleDayCompletedStop {
   final String id;
@@ -371,13 +372,7 @@ class _SingleDayTripCompletedScreenState
                         decoration: BoxDecoration(
                           color: FuntaColors.primary,
                           borderRadius: BorderRadius.circular(24),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14202033),
-                              blurRadius: 32,
-                              offset: Offset(0, 12),
-                            ),
-                          ],
+                          boxShadow: FuntaShadows.hero,
                         ),
                         child: Column(
                           children: [
@@ -587,13 +582,7 @@ class _SingleDayTripCompletedScreenState
                             color: FuntaColors.outlineVariant
                                 .withValues(alpha: 0.2),
                           ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x0F202033),
-                              blurRadius: 24,
-                              offset: Offset(0, 8),
-                            ),
-                          ],
+                          boxShadow: FuntaShadows.card,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,13 +726,7 @@ class _SingleDayTripCompletedScreenState
                             color: FuntaColors.outlineVariant
                                 .withValues(alpha: 0.5),
                           ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x0F202033),
-                              blurRadius: 24,
-                              offset: Offset(0, 8),
-                            ),
-                          ],
+                          boxShadow: FuntaShadows.card,
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
@@ -820,13 +803,7 @@ class _SingleDayTripCompletedScreenState
         border: Border.all(
           color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F202033),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ],
+        boxShadow: FuntaShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -865,13 +842,7 @@ class _SingleDayTripCompletedScreenState
         border: Border.all(
           color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F202033),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ],
+        boxShadow: FuntaShadows.card,
       ),
       child: Row(
         children: [

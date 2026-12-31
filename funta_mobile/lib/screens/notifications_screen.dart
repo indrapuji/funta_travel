@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_toast.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final VoidCallback? onExploreDestinations;
@@ -18,27 +19,13 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   int _unreadCount = 0;
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
-  }
-
   void _handleMarkAllRead() {
     if (_unreadCount == 0) {
-      _showToast('All notifications are already read.');
+      showFuntaToast(context, 'All notifications are already read.');
       return;
     }
     setState(() => _unreadCount = 0);
-    _showToast('Marked all notifications as read.');
+    showFuntaToast(context, 'Marked all notifications as read.');
   }
 
   void _handlePlanTrip() {
@@ -46,7 +33,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       widget.onPlanTrip!();
       return;
     }
-    _showToast('Plan screen is not included in this build.');
+    showFuntaToast(context, 'Plan screen is not included in this build.');
   }
 
   void _handleExploreDestinations() {

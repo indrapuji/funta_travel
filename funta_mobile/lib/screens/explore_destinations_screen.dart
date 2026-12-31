@@ -14,6 +14,7 @@ import 'destination_details_screen.dart';
 import 'explore_map_screen.dart';
 import 'login_screen.dart';
 import 'my_trips_screen.dart';
+import '../widgets/common/funta_toast.dart';
 
 class ExploreDestinationsScreen extends StatefulWidget {
   final String initialLocation;
@@ -190,22 +191,6 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
 
   String get _selectedCityName => _selectedLocation.split(',').first.trim();
 
-  void _showToast(String message, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          action: action,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          duration: Duration(milliseconds: action != null ? 3800 : 2200),
-        ),
-      );
-  }
-
   Future<FuntaUserLocation?> _locateCurrentPosition({
     bool showSuccessToast = true,
   }) async {
@@ -218,7 +203,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
     setState(() => _isLocating = false);
 
     if (!result.isSuccess || result.location == null) {
-      _showToast(
+      showFuntaToast(
+        context,
         result.message,
         action: result.canOpenSettings
             ? SnackBarAction(
@@ -240,7 +226,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
     final resolved = result.location!;
     setState(() => _userLocation = resolved);
     if (showSuccessToast) {
-      _showToast('Location detected near ${resolved.nearestCity}');
+      showFuntaToast(context, 'Location detected near ${resolved.nearestCity}');
     }
     return resolved;
   }
@@ -252,7 +238,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
       _selectedLocation = resolved.nearestLocation;
       _filters = _filters.copyWith(category: 'All');
     });
-    _showToast('Showing places near ${resolved.nearestCity}');
+    showFuntaToast(context, 'Showing places near ${resolved.nearestCity}');
     _fetchDestinations(page: 1, append: false);
   }
 
@@ -369,7 +355,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
     final modeNote = updated.transportMode != null
         ? ' · ${funtaTransportModeLabel(updated.transportMode!)} ETA'
         : '';
-    _showToast('Filters updated$modeNote');
+    showFuntaToast(context, 'Filters updated$modeNote');
     _fetchDestinations(page: 1, append: false);
   }
 
@@ -425,7 +411,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
     });
     widget.onToggleFavorite?.call(id);
     if (showMessage) {
-      _showToast(
+      showFuntaToast(
+        context,
         isNowFav ? 'Saved $name to favorites' : 'Removed $name from favorites',
       );
     }
@@ -444,7 +431,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
     });
     widget.onToggleBookmark?.call(id);
     if (showMessage) {
-      _showToast(
+      showFuntaToast(
+        context,
         isNowBookmarked
             ? 'Saved $name to bookmarks'
             : 'Removed $name from bookmarks',
@@ -465,7 +453,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
     });
     widget.onToggleTrip?.call(id);
     if (showMessage) {
-      _showToast(
+      showFuntaToast(
+        context,
         isNowAdded
             ? 'Added $name to your trip'
             : 'Removed $name from your trip',
@@ -520,7 +509,10 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
             _selectedLocation = loc;
             _filters = _filters.copyWith(category: 'All');
           });
-          _showToast('Showing curated places in ${loc.split(',').first}');
+          showFuntaToast(
+            context,
+            'Showing curated places in ${loc.split(',').first}',
+          );
           _fetchDestinations(page: 1, append: false);
         },
         onSelectCategory: (cat) {
@@ -591,7 +583,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
           }
           widget.onOpenProfileTab?.call();
         },
-        onShowToast: _showToast,
+        onShowToast: (message) => showFuntaToast(context, message),
       );
     }
 
@@ -644,7 +636,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                                       _filters =
                                           _filters.copyWith(category: 'All');
                                     });
-                                    _showToast(
+                                    showFuntaToast(
+                                      context,
                                       'Showing curated places in ${loc.split(',').first}',
                                     );
                                     _fetchDestinations(page: 1, append: false);
@@ -654,9 +647,9 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                             ),
                             const SizedBox(width: 8),
                             Material(
-                              color: const Color(0xFFF5F3FF),
+                              color: FuntaColors.surfaceSoft,
                               shape: const CircleBorder(
-                                side: BorderSide(color: Color(0xFFEBE8FF)),
+                                side: BorderSide(color: FuntaColors.surfaceBorder),
                               ),
                               child: InkWell(
                                 onTap: () => setState(() => _isMapView = true),
@@ -733,7 +726,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                                           border: Border.all(
                                             color: _filters.activeCount > 0
                                                 ? FuntaColors.primaryContainer
-                                                : const Color(0xFFEBE8FF),
+                                                : FuntaColors.surfaceBorder,
                                           ),
                                         ),
                                         child: Icon(
@@ -750,7 +743,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                               ),
                             ),
                             filled: true,
-                            fillColor: const Color(0xFFF5F3FF),
+                            fillColor: FuntaColors.surfaceSoft,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: 14,
@@ -784,7 +777,7 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                             return Material(
                               color: active
                                   ? FuntaColors.primaryContainer
-                                  : const Color(0xFFF5F3FF),
+                                  : FuntaColors.surfaceSoft,
                               borderRadius: BorderRadius.circular(999),
                               child: InkWell(
                                 onTap: () {
@@ -889,7 +882,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                                     if (_filters.activeCount > 0 ||
                                         _searchQuery.trim().isNotEmpty) {
                                       _resetFilters();
-                                      _showToast(
+                                      showFuntaToast(
+                                        context,
                                         'Showing all places in $cityName',
                                       );
                                     } else {
@@ -1022,8 +1016,9 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                   onHome:
                       widget.onBackHome ?? () => Navigator.of(context).pop(),
                   onExplore: () =>
-                      _showToast('You are exploring destinations.'),
-                  onPlan: () => _showToast(
+                      showFuntaToast(context, 'You are exploring destinations.'),
+                  onPlan: () => showFuntaToast(
+                    context,
                     'Trip planning flow is not included in this build.',
                   ),
                   onMyTrips: () {
@@ -1078,7 +1073,7 @@ class _ErrorStateCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFF8F7FF),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFEBE8FF)),
+        border: Border.all(color: FuntaColors.surfaceBorder),
       ),
       child: Column(
         children: [
@@ -1131,7 +1126,7 @@ class _EmptyStateCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFF8F7FF),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFEBE8FF)),
+        border: Border.all(color: FuntaColors.surfaceBorder),
       ),
       child: Column(
         children: [

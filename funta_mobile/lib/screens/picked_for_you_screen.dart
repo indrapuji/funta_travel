@@ -6,10 +6,12 @@ import '../services/picked_for_you_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
+import '../widgets/common/funta_card.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'active_single_day_trip_screen.dart';
 import 'live_route_navigation_screen.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/common/funta_toast.dart';
 import 'single_day_live_navigation_screen.dart';
 
 class PickedForYouScreen extends StatefulWidget {
@@ -607,16 +609,11 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Container(
+                          FuntaCard(
                             padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: FuntaColors.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: FuntaColors.outlineVariant
-                                    .withValues(alpha: 0.25),
-                              ),
-                            ),
+                            borderRadius: 16,
+                            color: FuntaColors.surfaceContainerLow,
+                            boxShadow: const [],
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -795,15 +792,11 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
 
   Widget _buildSheetStat(String label, String value) {
     return Expanded(
-      child: Container(
+      child: FuntaCard(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        decoration: BoxDecoration(
-          color: FuntaColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-          ),
-        ),
+        borderRadius: 16,
+        color: FuntaColors.surfaceContainerLow,
+        boxShadow: const [],
         child: Column(
           children: [
             Text(
@@ -960,17 +953,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       ),
     );
     setState(() => _isSaved = true);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Saved "${widget.tripName}" to My Trips'),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      );
+    showFuntaToast(context, 'Saved "${widget.tripName}" to My Trips');
   }
 
   void _handleStartTrip() {
@@ -1526,13 +1509,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                   ? FuntaColors.primary.withValues(alpha: 0.3)
                   : FuntaColors.outlineVariant.withValues(alpha: 0.5),
             ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0F202033),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-            ],
+            boxShadow: FuntaShadows.card,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1563,13 +1540,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
       decoration: BoxDecoration(
         color: FuntaColors.primary,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14202033),
-            blurRadius: 32,
-            offset: Offset(0, 12),
-          ),
-        ],
+        boxShadow: FuntaShadows.hero,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1611,7 +1582,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: hasWarning
-                      ? const Color(0xFFF59E0B).withValues(alpha: 0.25)
+                      ? FuntaColors.amberBorder.withValues(alpha: 0.25)
                       : FuntaColors.surfaceContainerLowest
                           .withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(999),
@@ -1784,13 +1755,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
         border: Border.all(
           color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F202033),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ],
+        boxShadow: FuntaShadows.card,
       ),
       child: Column(
         children: [
@@ -2018,7 +1983,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       final selected = i == _activeDayIdx;
                       final dotColor = hasClosed
                           ? const Color(0xFFEF4444)
-                          : const Color(0xFFF59E0B);
+                          : FuntaColors.amberBorder;
                       return GestureDetector(
                         onTap: () => setState(() => _activeDayIdx = i),
                         child: AnimatedContainer(
@@ -2126,10 +2091,10 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
   Widget _buildOpeningSyncBanner(SmartDaySchedule schedule) {
     final hasWarnings = schedule.warnings.isNotEmpty;
     final bg = hasWarnings
-        ? const Color(0xFFFEF3C7)
+        ? FuntaColors.amberSurface
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
     final fg = hasWarnings
-        ? const Color(0xFF92400E)
+        ? FuntaColors.amberDarkInk
         : FuntaColors.onPrimaryFixedVariant;
     final lines = <String>[
       if (schedule.wasDepartureAdjusted)
@@ -2180,10 +2145,10 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
 
   Widget _buildScheduleBufferNote(String note, {bool isWarning = false}) {
     final bg = isWarning
-        ? const Color(0xFFFEF3C7)
+        ? FuntaColors.amberSurface
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
     final fg = isWarning
-        ? const Color(0xFF92400E)
+        ? FuntaColors.amberDarkInk
         : FuntaColors.onPrimaryFixedVariant;
     return Padding(
       padding: const EdgeInsets.only(left: 40),
@@ -2251,7 +2216,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                   child: const Icon(
                     Icons.restaurant_rounded,
                     size: 13,
-                    color: Color(0xFFB45309),
+                    color: FuntaColors.amberInk,
                   ),
                 ),
                 Expanded(
@@ -2271,7 +2236,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                 color: const Color(0xFFFFFBF2),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                  color: FuntaColors.amberBorder.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
@@ -2285,7 +2250,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFB45309),
+                            color: FuntaColors.amberInk,
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -2307,7 +2272,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
+                      color: FuntaColors.amberSurface,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -2315,7 +2280,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF92400E),
+                        color: FuntaColors.amberDarkInk,
                       ),
                     ),
                   ),
@@ -3027,16 +2992,10 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
                     color: isClosedRisk
-                        ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
+                        ? FuntaColors.amberBorder.withValues(alpha: 0.55)
                         : FuntaColors.outlineVariant.withValues(alpha: 0.25),
                   ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0F202033),
-                      blurRadius: 24,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
+                  boxShadow: FuntaShadows.card,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3192,7 +3151,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: isClosedRisk
-                                            ? const Color(0xFFFEF3C7)
+                                            ? FuntaColors.amberSurface
                                             : FuntaColors.surfaceContainer,
                                         borderRadius:
                                             BorderRadius.circular(999),
@@ -3203,7 +3162,7 @@ class _PickedForYouScreenState extends State<PickedForYouScreen> {
                                           fontSize: 10,
                                           fontWeight: FontWeight.w600,
                                           color: isClosedRisk
-                                              ? const Color(0xFF92400E)
+                                              ? FuntaColors.amberDarkInk
                                               : FuntaColors.onSurfaceVariant,
                                         ),
                                       ),

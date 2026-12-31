@@ -4,6 +4,8 @@ import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import '../services/smart_loop_service.dart';
+import '../utils/funta_formatters.dart';
+import '../utils/funta_geo.dart';
 import 'mock_seed_data.dart';
 
 class MockRestServer {
@@ -430,7 +432,7 @@ class MockRestServer {
         final itemLng = (item['longitude'] as num?)?.toDouble();
         if (itemLat == null || itemLng == null) continue;
 
-        final distance = _haversineDistanceKm(lat, lng, itemLat, itemLng);
+        final distance = FuntaGeo.haversineKm(lat, lng, itemLat, itemLng);
         if (radiusKm != null && distance > radiusKm) {
           continue;
         }
@@ -462,13 +464,13 @@ class MockRestServer {
       const refLat = -6.1944;
       const refLng = 106.8229;
       filtered.sort((a, b) {
-        final distA = _haversineDistanceKm(
+        final distA = FuntaGeo.haversineKm(
           refLat,
           refLng,
           (a['latitude'] as num?)?.toDouble() ?? 0.0,
           (a['longitude'] as num?)?.toDouble() ?? 0.0,
         );
-        final distB = _haversineDistanceKm(
+        final distB = FuntaGeo.haversineKm(
           refLat,
           refLng,
           (b['latitude'] as num?)?.toDouble() ?? 0.0,
@@ -531,27 +533,6 @@ class MockRestServer {
       },
     );
   }
-
-  static double _haversineDistanceKm(
-    double lat1,
-    double lng1,
-    double lat2,
-    double lng2,
-  ) {
-    const earthRadiusKm = 6371.0;
-    final dLat = _degreesToRadians(lat2 - lat1);
-    final dLng = _degreesToRadians(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_degreesToRadians(lat1)) *
-            math.cos(_degreesToRadians(lat2)) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return earthRadiusKm * c;
-  }
-
-  static double _degreesToRadians(double degrees) =>
-      degrees * (math.pi / 180.0);
 
   static http.Response _handleLogin(http.Request request) {
     Map<String, dynamic> payload;
@@ -2185,7 +2166,7 @@ class MockRestServer {
     for (int i = 0; i < chain.length - 1; i++) {
       final from = chain[i];
       final to = chain[i + 1];
-      final legKm = _haversineDistanceKm(from.lat, from.lng, to.lat, to.lng) *
+      final legKm = FuntaGeo.haversineKm(from.lat, from.lng, to.lat, to.lng) *
           roadFactor;
       final legTraffic =
           SmartLoopService.estimateTrafficForMinute(clockMin, travelMode);
@@ -2209,7 +2190,7 @@ class MockRestServer {
         'distance_meters': (legKm * 1000).round(),
         'distance_km': double.parse(legKm.toStringAsFixed(2)),
         'duration_seconds': legSeconds,
-        'duration_text': _formatDuration(legSeconds),
+        'duration_text': FuntaFormatters.formatSecondsShort(legSeconds),
         'traffic_level': legTraffic.level,
         if (scheduledStop != null && scheduledStop.waitBeforeOpenMin > 0)
           'wait_before_open_min': scheduledStop.waitBeforeOpenMin,
@@ -2307,7 +2288,7 @@ class MockRestServer {
           'distance_meters': (totalKm * 1000).round(),
           'distance_km': double.parse(totalKm.toStringAsFixed(2)),
           'duration_seconds': totalSeconds,
-          'duration_text': _formatDuration(totalSeconds),
+          'duration_text': FuntaFormatters.formatSecondsShort(totalSeconds),
           'traffic_level': overallTraffic.level,
           'traffic_note': overallTraffic.note,
           'requested_departure_time': SmartLoopService.formatMinutesAsTime(
@@ -2377,14 +2358,6 @@ class MockRestServer {
     final lng = (source['longitude'] ?? source['lng']) as num?;
     if (lat == null || lng == null) return null;
     return (lat: lat.toDouble(), lng: lng.toDouble());
-  }
-
-  static String _formatDuration(int totalSeconds) {
-    final totalMins = math.max(1, (totalSeconds / 60).round());
-    if (totalMins < 60) return '$totalMins min';
-    final hours = totalMins ~/ 60;
-    final mins = totalMins % 60;
-    return mins == 0 ? '${hours}h' : '${hours}h ${mins}m';
   }
 
   static Map<String, dynamic>? _tryDecodeJsonObject(String body) {

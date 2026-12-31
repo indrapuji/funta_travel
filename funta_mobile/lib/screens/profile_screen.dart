@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/user_profile_models.dart';
 import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_bottom_sheet.dart';
 import '../widgets/home_bottom_nav.dart';
 import 'bookmarks_screen.dart';
 import 'edit_profile_screen.dart';
@@ -10,6 +11,7 @@ import 'favorite_places_screen.dart';
 import 'login_screen.dart';
 import 'my_trips_screen.dart';
 import 'travel_preferences_screen.dart';
+import '../widgets/common/funta_toast.dart';
 
 class ProfileScreen extends StatefulWidget {
   final UserProfileData profile;
@@ -104,20 +106,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _tripIds = Set<String>.from(widget.tripDestinationIds);
   }
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
-  }
-
   void _openEditProfile() {
     if (widget.isGuest) {
       Navigator.of(context).push(
@@ -134,7 +122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onSave: (updated) {
             setState(() => _profile = updated);
             widget.onProfileUpdated?.call(updated);
-            _showToast('Profile updated.');
+            showFuntaToast(context, 'Profile updated.');
           },
         ),
       ),
@@ -157,7 +145,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onSave: (updated) {
             setState(() => _preferences = updated);
             widget.onPreferencesUpdated?.call(updated);
-            _showToast('Travel preferences saved.');
+            showFuntaToast(context, 'Travel preferences saved.');
           },
         ),
       ),
@@ -284,90 +272,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showInfoSheet({required String title, required List<_FaqItem> items}) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: FuntaColors.surfaceContainerLowest,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-                InkWell(
-                  onTap: () => Navigator.of(ctx).pop(),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: FuntaBottomSheetScaffold(
+          title: title,
+          maxHeightFactor: 0.78,
+          onClose: () => Navigator.of(ctx).pop(),
+          footer: SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              style: FilledButton.styleFrom(
+                backgroundColor: FuntaColors.primaryContainer,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF3F1FF),
-                      shape: BoxShape.circle,
+                ),
+              ),
+              child: const Text(
+                'Got It',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (item.heading.isNotEmpty)
+                          Text(
+                            item.heading,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onSurface,
+                            ),
+                          ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.body,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: FuntaColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
-                    child: const Icon(Icons.close_rounded, size: 18),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            ...items.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (item.heading.isNotEmpty)
-                      Text(
-                        item.heading,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: FuntaColors.onSurface,
-                        ),
-                      ),
-                    const SizedBox(height: 3),
-                    Text(
-                      item.body,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        height: 1.45,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: FuntaColors.primaryContainer,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                child: const Text(
-                  'Got It',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -391,7 +357,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (widget.isGuest) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFBFAFF),
+        backgroundColor: FuntaColors.surfaceSnow,
         body: Center(
           child: CircularProgressIndicator(color: FuntaColors.primaryContainer),
         ),
@@ -545,7 +511,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       widget.onBackHome ?? () => Navigator.of(context).pop(),
                   onExplore: widget.onOpenExplore ?? () {},
                   onPlan: () =>
-                      _showToast('Plan screen is not included in this build.'),
+                      showFuntaToast(
+                        context,
+                        'Plan screen is not included in this build.',
+                      ),
                   onMyTrips: () {
                     if (widget.isGuest) {
                       Navigator.of(context).push(

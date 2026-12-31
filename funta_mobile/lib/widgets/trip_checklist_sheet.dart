@@ -5,10 +5,10 @@ import '../theme/funta_theme.dart';
 import 'common/funta_bottom_sheet.dart';
 import 'common/funta_card.dart';
 
-const Color _kBudgetSafeColor = Color(0xFF047857);
-const Color _kBudgetSafeBg = Color(0xFFD1FAE5);
-const Color _kChecklistAccent = Color(0xFF0D9488);
-const Color _kChecklistBg = Color(0xFFCCFBF1);
+const Color _kBudgetSafeColor = FuntaColors.emeraldInk;
+const Color _kBudgetSafeBg = FuntaColors.emeraldSurface;
+const Color _kChecklistAccent = FuntaColors.tealAccent;
+const Color _kChecklistBg = FuntaColors.tealSurface;
 
 /// Opens the modal bottom sheet for a trip's mode-aware prep checklist.
 Future<void> showTripChecklistSheet(

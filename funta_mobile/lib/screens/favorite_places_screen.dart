@@ -145,7 +145,7 @@ class _FavoritePlacesScreenState extends State<FavoritePlacesScreen> {
   Widget build(BuildContext context) {
     if (widget.isGuest) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFBFAFF),
+        backgroundColor: FuntaColors.surfaceSnow,
         body: Center(
           child: CircularProgressIndicator(color: FuntaColors.primaryContainer),
         ),
@@ -161,7 +161,7 @@ class _FavoritePlacesScreenState extends State<FavoritePlacesScreen> {
             .toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBFAFF),
+      backgroundColor: FuntaColors.surfaceSnow,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -204,7 +204,7 @@ class _FavoritePlacesScreenState extends State<FavoritePlacesScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFECFF),
+                      color: FuntaColors.surfaceContainer,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -243,13 +243,13 @@ class _FavoritePlacesScreenState extends State<FavoritePlacesScreen> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFFEFECFF)
+                            ? FuntaColors.surfaceContainer
                             : FuntaColors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: active
                               ? const Color(0xFFB7AFFF)
-                              : const Color(0xFFEBE8FF),
+                              : FuntaColors.surfaceBorder,
                         ),
                       ),
                       child: Text(
@@ -423,7 +423,7 @@ class _FavoritePlacesScreenState extends State<FavoritePlacesScreen> {
           decoration: BoxDecoration(
             color: FuntaColors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFF0EDFF)),
+            border: Border.all(color: FuntaColors.surfaceTintHigh),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -432,7 +432,7 @@ class _FavoritePlacesScreenState extends State<FavoritePlacesScreen> {
                 width: 48,
                 height: 48,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFEFECFF),
+                  color: FuntaColors.surfaceContainer,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -511,7 +511,7 @@ class _FavoritePlaceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF0EDFF)),
+        border: Border.all(color: FuntaColors.surfaceTintHigh),
         boxShadow: [
           BoxShadow(
             color: FuntaColors.onSurface.withValues(alpha: 0.06),
@@ -535,7 +535,7 @@ class _FavoritePlaceCard extends StatelessWidget {
                     destination.imageUrl,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(
-                      color: const Color(0xFFEEECFA),
+                      color: FuntaColors.surfaceContainerSoft,
                       alignment: Alignment.center,
                       child: const Icon(
                         Icons.landscape_outlined,
@@ -649,7 +649,7 @@ class _FavoritePlaceCard extends StatelessWidget {
                               const Icon(
                                 Icons.star_rounded,
                                 size: 15,
-                                color: Color(0xFFF59E0B),
+                                color: FuntaColors.amberBorder,
                               ),
                               const SizedBox(width: 3),
                               Text(
@@ -697,11 +697,11 @@ class _FavoritePlaceCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: isAddedToTrip
-                          ? const Color(0xFFEFECFF)
+                          ? FuntaColors.surfaceContainer
                           : FuntaColors.primaryContainer,
                       borderRadius: BorderRadius.circular(999),
                       border: isAddedToTrip
-                          ? Border.all(color: const Color(0xFFC8C2FF))
+                          ? Border.all(color: FuntaColors.primaryBorderSoft)
                           : null,
                     ),
                     child: Row(

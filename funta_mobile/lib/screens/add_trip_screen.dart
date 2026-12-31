@@ -223,7 +223,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
 
     if (widget.isGuest) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFBFAFF),
+        backgroundColor: FuntaColors.surfaceSnow,
         body: Center(
           child: CircularProgressIndicator(color: FuntaColors.primaryContainer),
         ),
@@ -231,7 +231,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBFAFF),
+      backgroundColor: FuntaColors.surfaceSnow,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -292,7 +292,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
                       decoration: BoxDecoration(
                         color: FuntaColors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFF0EDFF)),
+                        border: Border.all(color: FuntaColors.surfaceTintHigh),
                         boxShadow: [
                           BoxShadow(
                             color:
@@ -346,13 +346,13 @@ class _AddTripScreenState extends State<AddTripScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: selected
-                                        ? const Color(0xFFEFECFF)
+                                        ? FuntaColors.surfaceContainer
                                         : const Color(0xFFF8F7FF),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: selected
-                                          ? const Color(0xFFC8C2FF)
-                                          : const Color(0xFFEBE8FF),
+                                          ? FuntaColors.primaryBorderSoft
+                                          : FuntaColors.surfaceBorder,
                                     ),
                                   ),
                                   child: Text(
@@ -408,10 +408,10 @@ class _AddTripScreenState extends State<AddTripScreen> {
                                         horizontal: 8,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF5F3FF),
+                                        color: FuntaColors.surfaceSoft,
                                         borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
-                                          color: const Color(0xFFEBE8FF),
+                                          color: FuntaColors.surfaceBorder,
                                         ),
                                       ),
                                       child: Row(
@@ -467,7 +467,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
                       decoration: BoxDecoration(
                         color: FuntaColors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFF0EDFF)),
+                        border: Border.all(color: FuntaColors.surfaceTintHigh),
                         boxShadow: [
                           BoxShadow(
                             color:
@@ -517,13 +517,13 @@ class _AddTripScreenState extends State<AddTripScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: active
-                                        ? const Color(0xFFEFECFF)
+                                        ? FuntaColors.surfaceContainer
                                         : const Color(0xFFF8F7FF),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: active
-                                          ? const Color(0xFFC8C2FF)
-                                          : const Color(0xFFEBE8FF),
+                                          ? FuntaColors.primaryBorderSoft
+                                          : FuntaColors.surfaceBorder,
                                     ),
                                   ),
                                   child: Text(
@@ -551,7 +551,7 @@ class _AddTripScreenState extends State<AddTripScreen> {
               padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
               decoration: const BoxDecoration(
                 color: FuntaColors.surfaceContainerLowest,
-                border: Border(top: BorderSide(color: Color(0xFFF0EDFF))),
+                border: Border(top: BorderSide(color: FuntaColors.surfaceTintHigh)),
               ),
               child: Row(
                 children: [
@@ -559,8 +559,8 @@ class _AddTripScreenState extends State<AddTripScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(96, 48),
-                      backgroundColor: const Color(0xFFF5F3FF),
-                      side: const BorderSide(color: Color(0xFFEBE8FF)),
+                      backgroundColor: FuntaColors.surfaceSoft,
+                      side: const BorderSide(color: FuntaColors.surfaceBorder),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -729,7 +729,7 @@ class _TripInputField extends StatelessWidget {
               color: FuntaColors.outline,
             ),
             filled: true,
-            fillColor: const Color(0xFFF5F3FF),
+            fillColor: FuntaColors.surfaceSoft,
             prefixIcon: prefixIcon != null
                 ? Icon(prefixIcon,
                     size: 18, color: FuntaColors.onSurfaceVariant)
@@ -741,7 +741,7 @@ class _TripInputField extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFEBE8FF)),
+              borderSide: const BorderSide(color: FuntaColors.surfaceBorder),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),

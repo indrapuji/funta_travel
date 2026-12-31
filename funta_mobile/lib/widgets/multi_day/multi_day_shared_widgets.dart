@@ -1,9 +1,9 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/funta_theme.dart';
+import '../common/funta_sticky_header.dart';
 import '../funta_smart_image.dart';
+import '../trip/destination_detail_modal.dart';
 
 /// Shared blurred sticky top bar used across Multi-Day screens.
 class MultiDayStickyHeader extends StatelessWidget {
@@ -30,106 +30,28 @@ class MultiDayStickyHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: FuntaColors.surfaceContainerLowest.withValues(alpha: 0.96),
-            border: Border(
-              bottom: BorderSide(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: Padding(
-                  padding: padding,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Transform.translate(
-                            offset: const Offset(-6, 0),
-                            child: Tooltip(
-                              message: backTooltip,
-                              child: Material(
-                                color: Colors.transparent,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  onTap: onBack,
-                                  customBorder: const CircleBorder(),
-                                  hoverColor: FuntaColors.surfaceContainerLow,
-                                  child: const SizedBox(
-                                    width: 40,
-                                    height: 40,
-                                    child: Icon(
-                                      Icons.arrow_back_rounded,
-                                      size: 22,
-                                      color: FuntaColors.onSurface,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    height: 22 / 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: FuntaColors.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    height: 15 / 11.5,
-                                    letterSpacing: 0.15,
-                                    fontWeight: FontWeight.w600,
-                                    color: FuntaColors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (trailing != null)
-                            trailing!
-                          else
-                            const SizedBox(width: 40),
-                        ],
-                      ),
-                      if (bottom != null) ...[
-                        const SizedBox(height: 10),
-                        bottom!,
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return FuntaStickyHeader(
+      title: title,
+      subtitle: subtitle,
+      onBack: onBack,
+      backTooltip: backTooltip,
+      enableBlur: true,
+      maxWidth: maxWidth,
+      padding: padding,
+      backLeadingOffsetX: -6,
+      titleBottomSpacing: 1,
+      subtitleFontSize: 11.5,
+      backgroundColor: FuntaColors.surfaceContainerLowest.withValues(alpha: 0.96),
+      actions: [trailing ?? const SizedBox(width: 40)],
+      bottom: bottom != null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                bottom!,
+              ],
+            )
+          : null,
     );
   }
 }
@@ -280,13 +202,7 @@ class MultiDayStopThumb extends StatelessWidget {
         child: FuntaSmartImage(
           imageAsset,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
-            color: FuntaColors.surfaceContainer,
-            child: const Icon(
-              Icons.place_outlined,
-              color: FuntaColors.primary,
-            ),
-          ),
+          errorBuilder: (_, __, ___) => const FuntaDestinationImageFallback(),
         ),
       ),
     );

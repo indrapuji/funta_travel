@@ -236,8 +236,9 @@ class ActiveTripProgressService extends ChangeNotifier {
     String? token,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final localId =
-        trip.id.trim().isNotEmpty ? trip.id.trim() : 'offline_trip_$nowMs';
+    final localId = trip.id.trim().isNotEmpty
+        ? trip.id.trim()
+        : 'offline_trip_$nowMs';
     final offlineTrip = trip.copyWith(id: localId);
     final tripJson = offlineTrip.toJson();
 
@@ -284,12 +285,12 @@ class ActiveTripProgressService extends ChangeNotifier {
 
     FuntaApiRepository.instance
         .updateTripProgress(
-      token: token,
-      tripId: targetId,
-      visitedStopIds: visitedStopIds,
-      activeDayIdx: activeDayIdx,
-      isCompleted: isCompleted,
-    )
+          token: token,
+          tripId: targetId,
+          visitedStopIds: visitedStopIds,
+          activeDayIdx: activeDayIdx,
+          isCompleted: isCompleted,
+        )
         .then((_) {
       _lastSyncedAt = DateTime.now();
     }).catchError((Object error) {
@@ -329,8 +330,7 @@ class ActiveTripProgressService extends ChangeNotifier {
     final op = OfflineSyncOperation(
       type: 'trip_progress',
       targetId: tripId,
-      token: token ??
-          (existingIdx >= 0 ? _pendingSyncQueue[existingIdx].token : null),
+      token: token ?? (existingIdx >= 0 ? _pendingSyncQueue[existingIdx].token : null),
       payload: mergedPayload,
       queuedAtMs: DateTime.now().millisecondsSinceEpoch,
     );
@@ -463,10 +463,7 @@ class ActiveTripProgressService extends ChangeNotifier {
   }
 
   static bool _shouldRetryStatus(int statusCode) =>
-      statusCode <= 0 ||
-      statusCode == 408 ||
-      statusCode == 429 ||
-      statusCode >= 500;
+      statusCode <= 0 || statusCode == 408 || statusCode == 429 || statusCode >= 500;
 
   void _scheduleRetryTimerIfNeeded() {
     if (_pendingSyncQueue.isEmpty) {
@@ -588,8 +585,10 @@ class ActiveTripProgressService extends ChangeNotifier {
     );
     unawaited(_persistMultiDay());
     notifyListeners();
-    final visitedIds =
-        visitedMap.entries.where((e) => e.value).map((e) => e.key).toList();
+    final visitedIds = visitedMap.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toList();
     _syncProgressToApi(
       visitedStopIds: visitedIds,
       activeDayIdx: activeDayIdx,
@@ -689,8 +688,7 @@ class ActiveTripProgressService extends ChangeNotifier {
     final list = _expensesByTripKey[tripKey];
     if (list != null) {
       for (final entry in list) {
-        totals[entry.category] =
-            (totals[entry.category] ?? 0) + entry.amountIdr;
+        totals[entry.category] = (totals[entry.category] ?? 0) + entry.amountIdr;
       }
     }
     return totals;

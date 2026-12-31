@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/api_config.dart';
 import '../repositories/auth_trip_repository.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_toast.dart';
 import 'reset_new_password_screen.dart';
 
 class VerifyResetOtpScreen extends StatefulWidget {
@@ -26,7 +27,6 @@ class VerifyResetOtpScreen extends StatefulWidget {
 
 class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen>
     with SingleTickerProviderStateMixin {
-  static const Color _kInverseSurface = Color(0xFF2F2F42);
   static const String _kHeroAsset = 'assets/images/onboard_4.jpg';
   static const int _otpLength = 6;
   static const int _resendCooldownSeconds = 60;
@@ -185,13 +185,10 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen>
         _currentDemoOtp = FuntaApiConfig.useRealApi ? null : result.demoOtp;
       });
       _startResendTimer();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('A new verification code was sent to ${widget.email}.'),
-          ),
-        );
+      showFuntaToast(
+        context,
+        'A new verification code was sent to ${widget.email}.',
+      );
     } on AuthTripApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -277,7 +274,7 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen>
         (screenHeight - sheetTop).clamp(0.0, double.infinity);
 
     return Scaffold(
-      backgroundColor: _kInverseSurface,
+      backgroundColor: FuntaColors.inverseSurface,
       body: Stack(
         children: [
           Positioned(
@@ -292,7 +289,7 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen>
                   _kHeroAsset,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>
-                      const ColoredBox(color: _kInverseSurface),
+                      const ColoredBox(color: FuntaColors.inverseSurface),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(

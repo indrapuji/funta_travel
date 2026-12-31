@@ -46,9 +46,9 @@ class FuntaLocationPickerPill extends StatelessWidget {
                           const EdgeInsets.symmetric(horizontal: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: Color(0xFFEBE8FF)),
+                        side: const BorderSide(color: FuntaColors.surfaceBorder),
                       ),
-                      tileColor: const Color(0xFFF5F3FF),
+                      tileColor: FuntaColors.surfaceSoft,
                       leading: const Icon(
                         Icons.my_location_rounded,
                         size: 19,
@@ -85,7 +85,7 @@ class FuntaLocationPickerPill extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       tileColor:
-                          active ? const Color(0xFFF5F3FF) : Colors.transparent,
+                          active ? FuntaColors.surfaceSoft : Colors.transparent,
                       leading: const Icon(
                         Icons.location_on_rounded,
                         size: 19,

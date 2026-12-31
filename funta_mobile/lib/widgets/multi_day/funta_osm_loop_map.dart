@@ -212,7 +212,7 @@ class _FuntaOsmLoopMapState extends State<FuntaOsmLoopMap> {
                 ]
               : [
                   BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.16),
+                    color: FuntaColors.shadowInk.withValues(alpha: 0.16),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -315,11 +315,11 @@ class _FuntaOsmLoopMapState extends State<FuntaOsmLoopMap> {
         height: 30,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const Color(0xFFB45309),
+          color: FuntaColors.amberInk,
           border: Border.all(color: Colors.white, width: 2.4),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF202033).withValues(alpha: 0.22),
+              color: FuntaColors.shadowInk.withValues(alpha: 0.22),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -438,7 +438,7 @@ class _FuntaOsmLoopMapState extends State<FuntaOsmLoopMap> {
           color: FuntaColors.surfaceContainerLowest,
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF202033).withValues(alpha: 0.14),
+              color: FuntaColors.shadowInk.withValues(alpha: 0.14),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),

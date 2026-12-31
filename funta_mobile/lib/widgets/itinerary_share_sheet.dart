@@ -409,7 +409,7 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
                     decoration: BoxDecoration(
                       color: _isErrorStatus
                           ? FuntaColors.errorContainer
-                          : const Color(0xFFD1FAE5),
+                          : FuntaColors.emeraldSurface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -419,7 +419,7 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
                         fontWeight: FontWeight.w600,
                         color: _isErrorStatus
                             ? FuntaColors.error
-                            : const Color(0xFF047857),
+                            : FuntaColors.emeraldInk,
                       ),
                     ),
                   ),

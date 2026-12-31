@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature, ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/single_day_itinerary_data.dart';
@@ -11,15 +9,21 @@ import 'active_single_day_trip_screen.dart';
 import 'edit_single_day_trip_screen.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
+import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_floating_bottom_bar.dart';
+import '../widgets/common/funta_sticky_header.dart';
 import '../widgets/funta_smart_image.dart';
 import '../widgets/itinerary_share_sheet.dart';
 import '../widgets/trip/trip_cost_summary_card.dart';
 import 'single_day_route_map_screen.dart';
+import '../widgets/common/funta_toast.dart';
+import '../widgets/trip/destination_detail_modal.dart';
+import '../widgets/trip/trip_result_widgets.dart';
 
-const Color _kOnPrimaryFixed = Color(0xFF0E006A);
-const Color _kSecondaryFixed = Color(0xFFE4DFFF);
-const Color _kOnSecondaryFixedVariant = Color(0xFF3F2FAF);
-const Color _kSurfaceContainerHigh = Color(0xFFE8E5FF);
+const Color _kOnPrimaryFixed = FuntaColors.onPrimaryFixed;
+const Color _kSecondaryFixed = FuntaColors.secondaryFixed;
+const Color _kOnSecondaryFixedVariant = FuntaColors.onSecondaryFixedVariant;
+const Color _kSurfaceContainerHigh = FuntaColors.surfaceContainerHigh;
 
 class SingleDayItineraryResultScreen extends StatefulWidget {
   final SingleDayTripDraft draft;
@@ -115,7 +119,8 @@ class _SingleDayItineraryResultScreenState
     });
   }
 
-  SmartDaySchedule _computeSchedule() => SingleDayItineraryService.computeSchedule(
+  SmartDaySchedule _computeSchedule() =>
+      SingleDayItineraryService.computeSchedule(
         draft: _draft,
         stops: _stops,
         city: _inferredCity,
@@ -152,7 +157,8 @@ class _SingleDayItineraryResultScreenState
   int get _departStartMin =>
       _draft.departureTime.hour * 60 + _draft.departureTime.minute;
 
-  String get _departStr => SingleDayItineraryService.fmtTimeMin(_departStartMin);
+  String get _departStr =>
+      SingleDayItineraryService.fmtTimeMin(_departStartMin);
 
   SingleDayTransitGuide _transitGuideForLeg({
     required String fromId,
@@ -292,12 +298,7 @@ class _SingleDayItineraryResultScreenState
     setState(() {
       _isSaved = true;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('"${_draft.tripName}" saved to your trips.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showFuntaToast(context, '"${_draft.tripName}" saved to your trips.');
   }
 
   void _handleSaveAndStart(String returnTimeStr) {
@@ -550,22 +551,18 @@ class _SingleDayItineraryResultScreenState
                                 Expanded(
                                   child: _modalMetricTile(
                                     'DURATION',
-                                    SingleDayItineraryService.fmtDurationMin(stop.durationMin),
+                                    SingleDayItineraryService.fmtDurationMin(
+                                        stop.durationMin),
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
-                            Container(
+                            FuntaCard(
                               padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: FuntaColors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: FuntaColors.outlineVariant
-                                      .withValues(alpha: 0.25),
-                                ),
-                              ),
+                              borderRadius: 16,
+                              color: FuntaColors.surfaceContainerLow,
+                              boxShadow: null,
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -695,15 +692,11 @@ class _SingleDayItineraryResultScreenState
   }
 
   Widget _modalMetricTile(String label, String value) {
-    return Container(
+    return FuntaCard(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
+      borderRadius: 16,
+      color: FuntaColors.surfaceContainerLow,
+      boxShadow: null,
       child: Column(
         children: [
           Text(
@@ -761,164 +754,95 @@ class _SingleDayItineraryResultScreenState
           Column(
             children: [
               // Sticky Frosted Header
-              ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: FuntaColors.surface.withValues(alpha: 0.95),
-                      border: Border(
-                        bottom: BorderSide(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.25),
-                        ),
-                      ),
-                    ),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 448),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: widget.onBack ??
-                                        () => Navigator.of(context).maybePop(),
-                                    icon: const Icon(
-                                      Icons.arrow_back_rounded,
-                                      color: FuntaColors.onSurface,
-                                      size: 22,
-                                    ),
-                                    tooltip: 'Back to Optimize',
+              FuntaStickyHeader(
+                title: _modeMeta.headerTitle,
+                subtitle:
+                    '${_draft.tripName} · ${_modeMeta.headerSubtitleSuffix}',
+                subtitleColor: FuntaColors.primary,
+                onBack: widget.onBack,
+                backTooltip: 'Back to Optimize',
+                enableBlur: true,
+                maxWidth: 448,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                actions: [
+                  SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        showItineraryShareSheet(
+                          context,
+                          tripName: _draft.tripName,
+                          hotel: _draft.hotel,
+                          transport: _draft.transport,
+                          isMulti: false,
+                          totalDistanceLabel:
+                              '${_totalDistKm.toStringAsFixed(1)} km',
+                          estimatedTicketsIdr: cost.tickets,
+                          estimatedTransportIdr: cost.transit,
+                          departureTime: effectiveDepartStr,
+                          returnTime: returnTimeStr,
+                          days: [
+                            ShareItineraryDay(
+                              dayNumber: 1,
+                              distLabel:
+                                  '${_totalDistKm.toStringAsFixed(1)} km',
+                              stops: [
+                                for (int i = 0; i < _stops.length; i++)
+                                  ShareItineraryStop(
+                                    name: _stops[i].name,
+                                    area: _stops[i].area,
+                                    timeRange: i < stopWindows.length
+                                        ? stopWindows[i]
+                                        : '',
+                                    costLabel: _stops[i].fee,
                                   ),
-                                ),
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          _modeMeta.headerTitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            height: 1.3,
-                                            fontWeight: FontWeight.w700,
-                                            color: FuntaColors.onSurface,
-                                          ),
-                                        ),
-                                        Text(
-                                          '${_draft.tripName} · ${_modeMeta.headerSubtitleSuffix}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: FuntaColors.primary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: () {
-                                      showItineraryShareSheet(
-                                        context,
-                                        tripName: _draft.tripName,
-                                        hotel: _draft.hotel,
-                                        transport: _draft.transport,
-                                        isMulti: false,
-                                        totalDistanceLabel:
-                                            '${_totalDistKm.toStringAsFixed(1)} km',
-                                        estimatedTicketsIdr: cost.tickets,
-                                        estimatedTransportIdr: cost.transit,
-                                        departureTime: effectiveDepartStr,
-                                        returnTime: returnTimeStr,
-                                        days: [
-                                          ShareItineraryDay(
-                                            dayNumber: 1,
-                                            distLabel:
-                                                '${_totalDistKm.toStringAsFixed(1)} km',
-                                            stops: [
-                                              for (int i = 0;
-                                                  i < _stops.length;
-                                                  i++)
-                                                ShareItineraryStop(
-                                                  name: _stops[i].name,
-                                                  area: _stops[i].area,
-                                                  timeRange: i <
-                                                          stopWindows.length
-                                                      ? stopWindows[i]
-                                                      : '',
-                                                  costLabel: _stops[i].fee,
-                                                ),
-                                            ],
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                    icon: const Icon(
-                                      Icons.share_rounded,
-                                      color: FuntaColors.primary,
-                                      size: 20,
-                                    ),
-                                    tooltip: 'Bagikan Itinerary',
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _handleEditTrip,
-                                    icon: const Icon(
-                                      Icons.edit_rounded,
-                                      color: FuntaColors.primary,
-                                      size: 20,
-                                    ),
-                                    tooltip: 'Edit Trip',
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _handleClose,
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      color: FuntaColors.onSurfaceVariant,
-                                      size: 22,
-                                    ),
-                                    tooltip: 'Close to My Trips',
-                                  ),
-                                ),
                               ],
                             ),
-                          ),
-                        ),
+                          ],
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.share_rounded,
+                        color: FuntaColors.primary,
+                        size: 20,
                       ),
+                      tooltip: 'Bagikan Itinerary',
                     ),
                   ),
-                ),
+                  SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: _handleEditTrip,
+                      icon: const Icon(
+                        Icons.edit_rounded,
+                        color: FuntaColors.primary,
+                        size: 20,
+                      ),
+                      tooltip: 'Edit Trip',
+                    ),
+                  ),
+                  SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: _handleClose,
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: FuntaColors.onSurfaceVariant,
+                        size: 22,
+                      ),
+                      tooltip: 'Close to My Trips',
+                    ),
+                  ),
+                ],
               ),
 
               // Scrollable Content
@@ -1009,7 +933,7 @@ class _SingleDayItineraryResultScreenState
                                         fontSize: 11.5,
                                         height: 1.4,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFFB45309),
+                                        color: FuntaColors.amberInk,
                                       ),
                                     ),
                                   ],
@@ -1023,7 +947,7 @@ class _SingleDayItineraryResultScreenState
                                         fontSize: 11.5,
                                         height: 1.4,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFFB45309),
+                                        color: FuntaColors.amberInk,
                                       ),
                                     ),
                                   ],
@@ -1073,7 +997,7 @@ class _SingleDayItineraryResultScreenState
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.14),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.14),
             blurRadius: 32,
             offset: const Offset(0, 12),
           ),
@@ -1170,59 +1094,26 @@ class _SingleDayItineraryResultScreenState
           Row(
             children: [
               Expanded(
-                child: _heroStatTile(
-                  '${_stops.length} Stops',
-                  _modeMeta.heroStopsSubtitle,
-                ),
+                child: TripHeroStatTile(
+                    value: '${_stops.length} Stops',
+                    label: _modeMeta.heroStopsSubtitle,
+                    backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _heroStatTile(
-                  '${_totalDistKm.toStringAsFixed(1)} km',
-                  'Loop Distance',
-                ),
+                child: TripHeroStatTile(
+                    value: '${_totalDistKm.toStringAsFixed(1)} km',
+                    label: 'Loop Distance',
+                    backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _heroStatTile(transitValue, _modeMeta.heroTravelLabel),
+                child: TripHeroStatTile(
+                    value: transitValue,
+                    label: _modeMeta.heroTravelLabel,
+                    backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _heroStatTile(String value, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: _kOnPrimaryFixed.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: FuntaColors.onPrimary,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: FuntaColors.onPrimary,
-            ),
           ),
         ],
       ),
@@ -1566,17 +1457,16 @@ class _SingleDayItineraryResultScreenState
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _miniBadge(
-                      guide.price,
-                      FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
-                      FuntaColors.onTertiaryFixed,
-                    ),
+                    TripMiniBadge(
+                        text: guide.price,
+                        backgroundColor:
+                            FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                        foregroundColor: FuntaColors.onTertiaryFixed),
                     const SizedBox(width: 4),
-                    _miniBadge(
-                      timeText,
-                      FuntaColors.primaryFixed,
-                      FuntaColors.onPrimaryFixedVariant,
-                    ),
+                    TripMiniBadge(
+                        text: timeText,
+                        backgroundColor: FuntaColors.primaryFixed,
+                        foregroundColor: FuntaColors.onPrimaryFixedVariant),
                   ],
                 ),
               ],
@@ -1670,15 +1560,14 @@ class _SingleDayItineraryResultScreenState
                       ),
                     ),
                     const SizedBox(width: 6),
-                    _miniBadge(
-                      guide.rides![rIdx].fare,
-                      guide.rides![rIdx].fare == 'Included'
-                          ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
-                          : FuntaColors.tertiaryFixed.withValues(alpha: 0.7),
-                      guide.rides![rIdx].fare == 'Included'
-                          ? FuntaColors.onPrimaryFixedVariant
-                          : FuntaColors.onTertiaryFixed,
-                    ),
+                    TripMiniBadge(
+                        text: guide.rides![rIdx].fare,
+                        backgroundColor: guide.rides![rIdx].fare == 'Included'
+                            ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
+                            : FuntaColors.tertiaryFixed.withValues(alpha: 0.7),
+                        foregroundColor: guide.rides![rIdx].fare == 'Included'
+                            ? FuntaColors.onPrimaryFixedVariant
+                            : FuntaColors.onTertiaryFixed),
                   ],
                 ),
               ),
@@ -1719,17 +1608,16 @@ class _SingleDayItineraryResultScreenState
                   ),
                 ),
                 const SizedBox(width: 6),
-                _miniBadge(
-                  guide.price,
-                  FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
-                  FuntaColors.onTertiaryFixed,
-                ),
+                TripMiniBadge(
+                    text: guide.price,
+                    backgroundColor:
+                        FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                    foregroundColor: FuntaColors.onTertiaryFixed),
                 const SizedBox(width: 4),
-                _miniBadge(
-                  timeText,
-                  FuntaColors.primaryFixed,
-                  FuntaColors.onPrimaryFixedVariant,
-                ),
+                TripMiniBadge(
+                    text: timeText,
+                    backgroundColor: FuntaColors.primaryFixed,
+                    foregroundColor: FuntaColors.onPrimaryFixedVariant),
               ],
             ),
             const SizedBox(height: 3),
@@ -1772,17 +1660,16 @@ class _SingleDayItineraryResultScreenState
                   ),
                 ),
                 const SizedBox(width: 6),
-                _miniBadge(
-                  modeGuide.price,
-                  FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
-                  FuntaColors.onTertiaryFixed,
-                ),
+                TripMiniBadge(
+                    text: modeGuide.price,
+                    backgroundColor:
+                        FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                    foregroundColor: FuntaColors.onTertiaryFixed),
                 const SizedBox(width: 4),
-                _miniBadge(
-                  timeText,
-                  FuntaColors.primaryFixed,
-                  FuntaColors.onPrimaryFixedVariant,
-                ),
+                TripMiniBadge(
+                    text: timeText,
+                    backgroundColor: FuntaColors.primaryFixed,
+                    foregroundColor: FuntaColors.onPrimaryFixedVariant),
               ],
             ),
             const SizedBox(height: 3),
@@ -1843,25 +1730,6 @@ class _SingleDayItineraryResultScreenState
     );
   }
 
-  Widget _miniBadge(String text, Color bg, Color fg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: fg,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-    );
-  }
-
   Widget _buildLunchBreakTimelineCard(SmartDaySchedule schedule) {
     final startMin = schedule.lunchStartMin ?? (12 * 60);
     final endMin = startMin + schedule.lunchDurationMin;
@@ -1900,7 +1768,7 @@ class _SingleDayItineraryResultScreenState
                   child: const Icon(
                     Icons.restaurant_rounded,
                     size: 13,
-                    color: Color(0xFFB45309),
+                    color: FuntaColors.amberInk,
                   ),
                 ),
                 Expanded(
@@ -1920,7 +1788,7 @@ class _SingleDayItineraryResultScreenState
                 color: const Color(0xFFFFFBF2),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                  color: FuntaColors.amberBorder.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
@@ -1934,7 +1802,7 @@ class _SingleDayItineraryResultScreenState
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFB45309),
+                            color: FuntaColors.amberInk,
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -1952,11 +1820,10 @@ class _SingleDayItineraryResultScreenState
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _miniBadge(
-                    '${schedule.lunchDurationMin}m',
-                    const Color(0xFFFEF3C7),
-                    const Color(0xFF92400E),
-                  ),
+                  TripMiniBadge(
+                      text: '${schedule.lunchDurationMin}m',
+                      backgroundColor: FuntaColors.amberSurface,
+                      foregroundColor: FuntaColors.amberDarkInk),
                 ],
               ),
             ),
@@ -1968,10 +1835,10 @@ class _SingleDayItineraryResultScreenState
 
   Widget _buildScheduleBufferNote(String note, {bool isWarning = false}) {
     final bg = isWarning
-        ? const Color(0xFFFEF3C7)
+        ? FuntaColors.amberSurface
         : FuntaColors.primaryFixed.withValues(alpha: 0.55);
     final fg = isWarning
-        ? const Color(0xFF92400E)
+        ? FuntaColors.amberDarkInk
         : FuntaColors.onPrimaryFixedVariant;
     return Padding(
       padding: const EdgeInsets.only(left: 40),
@@ -1985,7 +1852,9 @@ class _SingleDayItineraryResultScreenState
         child: Row(
           children: [
             Icon(
-              isWarning ? Icons.schedule_rounded : Icons.access_time_filled_rounded,
+              isWarning
+                  ? Icons.schedule_rounded
+                  : Icons.access_time_filled_rounded,
               size: 14,
               color: fg,
             ),
@@ -2091,7 +1960,7 @@ class _SingleDayItineraryResultScreenState
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF202033).withValues(alpha: 0.06),
+                        color: FuntaColors.shadowInk.withValues(alpha: 0.06),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -2121,11 +1990,13 @@ class _SingleDayItineraryResultScreenState
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                _miniBadge(
-                                  SingleDayItineraryService.fmtDurationMin(displayDur),
-                                  FuntaColors.surfaceContainer,
-                                  FuntaColors.onSurfaceVariant,
-                                ),
+                                TripMiniBadge(
+                                    text: SingleDayItineraryService
+                                        .fmtDurationMin(displayDur),
+                                    backgroundColor:
+                                        FuntaColors.surfaceContainer,
+                                    foregroundColor:
+                                        FuntaColors.onSurfaceVariant),
                               ],
                             ),
                           ),
@@ -2287,163 +2158,90 @@ class _SingleDayItineraryResultScreenState
   }
 
   Widget _buildBottomBar(String returnTimeStr) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: FuntaColors.surface.withValues(alpha: 0.95),
-            border: Border(
-              top: BorderSide(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 448),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${_stops.length} stops · ${_totalDistKm.toStringAsFixed(1)} km · ${_draft.transport}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                                color: FuntaColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _isSaved ? 'Saved' : _modeMeta.readyLabel,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: FuntaColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _outlinedFooterPill(
-                            icon: Icons.map_rounded,
-                            label: 'Map',
-                            onTap: _openMapView,
-                          ),
-                          const SizedBox(width: 8),
-                          _outlinedFooterPill(
-                            icon: _isSaved
-                                ? Icons.bookmark_added_rounded
-                                : Icons.bookmark_add_rounded,
-                            label: _isSaved ? 'Saved' : 'Save',
-                            onTap: _handleSaveTrip,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: SizedBox(
-                              height: 48,
-                              child: FilledButton(
-                                onPressed: () =>
-                                    _handleSaveAndStart(returnTimeStr),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: FuntaColors.primaryContainer,
-                                  foregroundColor:
-                                      FuntaColors.onPrimaryContainer,
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        'Save & Start',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(width: 6),
-                                    Icon(Icons.check_circle_rounded, size: 19),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+    return FuntaFloatingBottomBar(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${_stops.length} stops · ${_totalDistKm.toStringAsFixed(1)} km · ${_draft.transport}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: FuntaColors.onSurfaceVariant,
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _outlinedFooterPill({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: FuntaColors.surfaceContainerLowest,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: FuntaColors.outlineVariant.withValues(alpha: 0.5),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: FuntaColors.primary),
-              const SizedBox(width: 5),
+              const SizedBox(width: 8),
               Text(
-                label,
+                _isSaved ? 'Saved' : _modeMeta.readyLabel,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.onSurface,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: FuntaColors.primary,
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              TripOutlinedFooterPill(
+                icon: Icons.map_rounded,
+                label: 'Map',
+                onTap: _openMapView,
+              ),
+              const SizedBox(width: 8),
+              TripOutlinedFooterPill(
+                icon: _isSaved
+                    ? Icons.bookmark_added_rounded
+                    : Icons.bookmark_add_rounded,
+                label: _isSaved ? 'Saved' : 'Save',
+                onTap: _handleSaveTrip,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => _handleSaveAndStart(returnTimeStr),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: FuntaColors.primaryContainer,
+                      foregroundColor: FuntaColors.onPrimaryContainer,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Save & Start',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 6),
+                        Icon(Icons.check_circle_rounded, size: 19),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _imageFallback() {
-    return Container(
-      color: FuntaColors.surfaceContainer,
-      child: const Icon(
-        Icons.place_outlined,
-        color: FuntaColors.primary,
-      ),
-    );
-  }
+  Widget _imageFallback() => const FuntaDestinationImageFallback();
 }

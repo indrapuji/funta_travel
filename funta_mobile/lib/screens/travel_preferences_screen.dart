@@ -3,6 +3,7 @@ import '../data/destinations_data.dart';
 import '../models/user_profile_models.dart';
 import '../repositories/profile_favorite_repository.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_toast.dart';
 import 'main_shell_screen.dart';
 
 class TravelPreferencesScreen extends StatefulWidget {
@@ -124,25 +125,14 @@ class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
       } on ProfileApiException catch (e) {
         if (!mounted) return;
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(e.message),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+        showFuntaToast(context, e.message);
       } catch (_) {
         if (!mounted) return;
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text('Failed to save preferences. Please try again.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+        showFuntaToast(
+          context,
+          'Failed to save preferences. Please try again.',
+        );
       }
       return;
     }
@@ -157,7 +147,7 @@ class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
 
     if (widget.isGuest) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFBFAFF),
+        backgroundColor: FuntaColors.surfaceSnow,
         body: Center(
           child: CircularProgressIndicator(color: FuntaColors.primaryContainer),
         ),
@@ -165,7 +155,7 @@ class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBFAFF),
+      backgroundColor: FuntaColors.surfaceSnow,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -302,13 +292,13 @@ class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: active
-                                        ? const Color(0xFFEFECFF)
+                                        ? FuntaColors.surfaceContainer
                                         : const Color(0xFFF8F7FF),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: active
-                                          ? const Color(0xFFC8C2FF)
-                                          : const Color(0xFFEBE8FF),
+                                          ? FuntaColors.primaryBorderSoft
+                                          : FuntaColors.surfaceBorder,
                                     ),
                                   ),
                                   child: Row(
@@ -473,7 +463,7 @@ class _TravelPreferencesScreenState extends State<TravelPreferencesScreen> {
               padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
               decoration: const BoxDecoration(
                 color: FuntaColors.surfaceContainerLowest,
-                border: Border(top: BorderSide(color: Color(0xFFF0EDFF))),
+                border: Border(top: BorderSide(color: FuntaColors.surfaceTintHigh)),
               ),
               child: SizedBox(
                 width: double.infinity,
@@ -529,7 +519,7 @@ class _SectionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: FuntaColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF0EDFF)),
+        border: Border.all(color: FuntaColors.surfaceTintHigh),
         boxShadow: [
           BoxShadow(
             color: FuntaColors.onSurface.withValues(alpha: 0.04),
@@ -566,7 +556,7 @@ class _SegmentedRow<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
+        color: FuntaColors.surfaceSoft,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -581,10 +571,10 @@ class _SegmentedRow<T> extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 decoration: BoxDecoration(
-                  color: active ? const Color(0xFFEFECFF) : Colors.transparent,
+                  color: active ? FuntaColors.surfaceContainer : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                   border: active
-                      ? Border.all(color: const Color(0xFFC8C2FF))
+                      ? Border.all(color: FuntaColors.primaryBorderSoft)
                       : null,
                 ),
                 child: Text(
@@ -636,10 +626,10 @@ class _TransportTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
-            color: active ? const Color(0xFFEFECFF) : const Color(0xFFFAF9FF),
+            color: active ? FuntaColors.surfaceContainer : const Color(0xFFFAF9FF),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: active ? const Color(0xFFC8C2FF) : const Color(0xFFEBE8FF),
+              color: active ? FuntaColors.primaryBorderSoft : FuntaColors.surfaceBorder,
             ),
           ),
           child: Column(

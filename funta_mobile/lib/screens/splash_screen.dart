@@ -6,7 +6,6 @@ import 'login_screen.dart';
 import 'main_shell_screen.dart';
 import 'onboarding_screen.dart';
 
-const Color _kInverseSurface = Color(0xFF2F2F42);
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -88,7 +87,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _kInverseSurface,
+      backgroundColor: FuntaColors.inverseSurface,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -105,7 +104,7 @@ class _SplashScreenState extends State<SplashScreen>
               width: double.infinity,
               height: double.infinity,
               errorBuilder: (_, __, ___) =>
-                  const ColoredBox(color: _kInverseSurface),
+                  const ColoredBox(color: FuntaColors.inverseSurface),
             ),
 
             // Deep atmospheric scrim
@@ -162,7 +161,7 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF0E006A)
+                                  color: FuntaColors.onPrimaryFixed
                                       .withValues(alpha: 0.35),
                                   blurRadius: 32,
                                   offset: const Offset(0, 12),

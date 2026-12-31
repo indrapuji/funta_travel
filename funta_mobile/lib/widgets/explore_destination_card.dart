@@ -92,7 +92,7 @@ class FuntaExploreTrendingCard extends StatelessWidget {
           width: double.infinity,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFEEECFA)),
+            border: Border.all(color: FuntaColors.surfaceContainerSoft),
             boxShadow: [
               BoxShadow(
                 color: FuntaColors.onSurface.withValues(alpha: 0.06),
@@ -167,7 +167,7 @@ class FuntaExploreTrendingCard extends StatelessWidget {
                             horizontal: 11, vertical: 4),
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFFEFECFF).withValues(alpha: 0.95),
+                              FuntaColors.surfaceContainer.withValues(alpha: 0.95),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -237,7 +237,7 @@ class FuntaExploreTrendingCard extends StatelessWidget {
                             horizontal: 15, vertical: 9),
                         decoration: BoxDecoration(
                           color: isAddedToTrip
-                              ? const Color(0xFFEFECFF)
+                              ? FuntaColors.surfaceContainer
                               : FuntaColors.primaryContainer,
                           borderRadius: BorderRadius.circular(999),
                           border: isAddedToTrip
@@ -329,7 +329,7 @@ class FuntaExploreDestinationCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFEEECFA)),
+            border: Border.all(color: FuntaColors.surfaceContainerSoft),
             boxShadow: [
               BoxShadow(
                 color: FuntaColors.onSurface.withValues(alpha: 0.05),
@@ -434,7 +434,7 @@ class FuntaExploreDestinationCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFECFF),
+                          color: FuntaColors.surfaceContainer,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(

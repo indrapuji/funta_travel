@@ -57,7 +57,6 @@ const List<_OnboardingSlideData> _onboardingSlides = [
   ),
 ];
 
-const Color _kInverseSurface = Color(0xFF2F2F42);
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -135,7 +134,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final activeSlide = _onboardingSlides[_currentPage];
 
     return Scaffold(
-      backgroundColor: _kInverseSurface,
+      backgroundColor: FuntaColors.inverseSurface,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -158,7 +157,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       end: Alignment.bottomCenter,
                       colors: [
                         FuntaColors.primary.withValues(alpha: 0.72),
-                        _kInverseSurface,
+                        FuntaColors.inverseSurface,
                       ],
                     ),
                   ),

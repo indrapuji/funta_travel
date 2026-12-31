@@ -1,5 +1,3 @@
-import 'dart:ui' show FontFeature, ImageFilter;
-
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 
@@ -7,29 +5,14 @@ import '../repositories/funta_api_repository.dart';
 import '../services/destination_coordinate_registry.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/funta_formatters.dart';
+import '../widgets/common/funta_floating_bottom_bar.dart';
+import '../widgets/common/funta_sticky_header.dart';
 import '../widgets/multi_day/funta_osm_loop_map.dart';
+import '../widgets/trip/trip_route_option_sheets.dart';
 import 'single_day_choose_destinations_screen.dart';
 import 'single_day_create_trip_screen.dart';
 import 'single_day_itinerary_result_screen.dart';
-
-String _fmtDur(int min) {
-  final h = min ~/ 60;
-  final m = min % 60;
-  if (h == 0) return '${m}m';
-  return m > 0 ? '${h}h ${m}m' : '${h}h 00m';
-}
-
-String _formatWithCommas(int value) {
-  final s = value.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) {
-      buf.write(',');
-    }
-    buf.write(s[i]);
-  }
-  return buf.toString();
-}
 
 enum _OptimizeTransportMode { driving, transit, cycling, walking }
 
@@ -121,7 +104,8 @@ class _TransportOptimizeConfig {
             : 'Prioritizes calm $cityShort bike lanes • Flat +${stopCount * 3}m elevation • Secure bike racks at all $stopCount stops';
       case _OptimizeTransportMode.walking:
         final steps = ((distKm * 1333.33) / 100).round() * 100;
-        final formattedSteps = _formatWithCommas(steps < 1000 ? 1000 : steps);
+        final formattedSteps =
+            FuntaFormatters.formatWithCommas(steps < 1000 ? 1000 : steps);
         return isJakarta
             ? 'Connects shaded sidewalks & Thamrin skybridges • ~$formattedSteps steps total • Zero transport fare'
             : 'Connects shaded $cityShort sidewalks & pedestrian crossings • ~$formattedSteps steps total • Zero transport fare';
@@ -531,190 +515,58 @@ class _SingleDayOptimizeRouteScreenState
 
   void _openEndDestinationPicker() {
     final presets = SmartLoopService.cityEndpointPresets(_cityShort);
-    showModalBottomSheet<void>(
+    showTripEndpointPickerSheet(
       context: context,
-      backgroundColor: FuntaColors.surfaceContainerLowest,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Choose Loop Finish Point',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Return to your hotel or end near a station/airport for departure.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.hotel_rounded,
-                      color: FuntaColors.primary),
-                  title: Text(
-                    'Same Hotel ($_hotelShort)',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                  subtitle: const Text('Circular round-trip',
-                      style: TextStyle(fontSize: 12)),
-                  trailing: !_hasCustomEnd
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: FuntaColors.primary)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(sheetCtx);
-                    setState(() {
-                      _draft = _draft.copyWith(clearEndLocation: true);
-                    });
-                    _runSmartLoopOptimization(fromButton: false);
-                  },
-                ),
-                const Divider(height: 8),
-                for (final preset in presets)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.flag_rounded,
-                        color: Color(0xFFB45309)),
-                    title: Text(
-                      preset.label,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    subtitle: const Text('Point-to-point finish',
-                        style: TextStyle(fontSize: 12)),
-                    trailing: _draft.endLocation == preset.label
-                        ? const Icon(Icons.check_circle_rounded,
-                            color: FuntaColors.primary)
-                        : null,
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      setState(() {
-                        _draft = _draft.copyWith(endLocation: preset.label);
-                      });
-                      _runSmartLoopOptimization(fromButton: false);
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
+      title: 'Choose Loop Finish Point',
+      subtitle:
+          'Return to your hotel or end near a station/airport for departure.',
+      hotelShort: _hotelShort,
+      hotelSubtitle: 'Circular round-trip',
+      hasCustomEnd: _hasCustomEnd,
+      currentEndLocation: _draft.endLocation,
+      presets: presets,
+      presetSubtitle: 'Point-to-point finish',
+      onSelectHotel: () {
+        setState(() {
+          _draft = _draft.copyWith(clearEndLocation: true);
+        });
+        _runSmartLoopOptimization(fromButton: false);
+      },
+      onSelectPreset: (label) {
+        setState(() {
+          _draft = _draft.copyWith(endLocation: label);
+        });
+        _runSmartLoopOptimization(fromButton: false);
       },
     );
   }
 
-  void _openPinStopSheet(SingleDayDestinationItem stop) {
+  Future<void> _openPinStopSheet(SingleDayDestinationItem stop) async {
     final isPinnedStart = _pinnedStartId == stop.id;
     final isPinnedEnd = _pinnedEndId == stop.id;
-    showModalBottomSheet<void>(
+    final action = await showTripPinStopSheet(
       context: context,
-      backgroundColor: FuntaColors.surfaceContainerLowest,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  stop.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Lock this stop position while Smart Loop optimizes all other stops.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: FuntaColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.wb_sunny_rounded,
-                      color: FuntaColors.primary),
-                  title: const Text('Pin as First Stop',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  trailing: isPinnedStart
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: FuntaColors.primary)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(sheetCtx);
-                    setState(() {
-                      _pinnedStartId = isPinnedStart ? null : stop.id;
-                      if (_pinnedEndId == stop.id) _pinnedEndId = null;
-                    });
-                    _runSmartLoopOptimization(fromButton: false);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.nights_stay_rounded,
-                      color: Color(0xFFB45309)),
-                  title: const Text('Pin as Last / Sunset Stop',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  trailing: isPinnedEnd
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: FuntaColors.primary)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(sheetCtx);
-                    setState(() {
-                      _pinnedEndId = isPinnedEnd ? null : stop.id;
-                      if (_pinnedStartId == stop.id) _pinnedStartId = null;
-                    });
-                    _runSmartLoopOptimization(fromButton: false);
-                  },
-                ),
-                if (isPinnedStart || isPinnedEnd)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.auto_fix_high_rounded,
-                        color: FuntaColors.onSurfaceVariant),
-                    title: const Text('Auto Order (Unpin)',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 14)),
-                    onTap: () {
-                      Navigator.pop(sheetCtx);
-                      setState(() {
-                        if (_pinnedStartId == stop.id) _pinnedStartId = null;
-                        if (_pinnedEndId == stop.id) _pinnedEndId = null;
-                      });
-                      _runSmartLoopOptimization(fromButton: false);
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+      title: stop.name,
+      subtitle:
+          'Lock this stop position while Smart Loop optimizes all other stops.',
+      isPinnedStart: isPinnedStart,
+      isPinnedEnd: isPinnedEnd,
     );
+    if (action == null || !mounted) return;
+    setState(() {
+      switch (action) {
+        case TripStopPinAction.pinStart:
+          _pinnedStartId = isPinnedStart ? null : stop.id;
+          if (_pinnedEndId == stop.id) _pinnedEndId = null;
+        case TripStopPinAction.pinEnd:
+          _pinnedEndId = isPinnedEnd ? null : stop.id;
+          if (_pinnedStartId == stop.id) _pinnedStartId = null;
+        case TripStopPinAction.unpin:
+          if (_pinnedStartId == stop.id) _pinnedStartId = null;
+          if (_pinnedEndId == stop.id) _pinnedEndId = null;
+      }
+    });
+    _runSmartLoopOptimization(fromButton: false);
   }
 
   void _handleOptimizePressed() {
@@ -749,104 +601,39 @@ class _SingleDayOptimizeRouteScreenState
           Column(
             children: [
               // Sticky Frosted Header
-              ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: FuntaColors.surface.withValues(alpha: 0.95),
-                      border: Border(
-                        bottom: BorderSide(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.25),
-                        ),
-                      ),
+              FuntaStickyHeader(
+                title: 'Optimize Your Route',
+                subtitle:
+                    '${_hasCustomEnd ? 'Point-to-Point' : 'Circular'} 1-Day Loop · ${_modeCfg.headerSuffix}',
+                onBack: widget.onBack,
+                backTooltip: 'Back to Destinations',
+                enableBlur: true,
+                maxWidth: 448,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                actions: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 448),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: widget.onBack ??
-                                        () => Navigator.of(context).maybePop(),
-                                    icon: const Icon(
-                                      Icons.arrow_back_rounded,
-                                      color: FuntaColors.onSurface,
-                                      size: 22,
-                                    ),
-                                    tooltip: 'Back to Destinations',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      const Text(
-                                        'Optimize Your Route',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          height: 1.3,
-                                          fontWeight: FontWeight.w700,
-                                          color: FuntaColors.onSurface,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${_hasCustomEnd ? 'Point-to-Point' : 'Circular'} 1-Day Loop · ${_modeCfg.headerSuffix}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: FuntaColors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: FuntaColors.primaryFixed,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: const Text(
-                                    '3 / 4',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.onPrimaryFixedVariant,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                    decoration: BoxDecoration(
+                      color: FuntaColors.primaryFixed,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      '3 / 4',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: FuntaColors.onPrimaryFixedVariant,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
 
               // Main Content
@@ -876,58 +663,32 @@ class _SingleDayOptimizeRouteScreenState
             left: 0,
             right: 0,
             bottom: 0,
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: FuntaColors.surface.withValues(alpha: 0.95),
-                    border: Border(
-                      top: BorderSide(
-                        color:
-                            FuntaColors.outlineVariant.withValues(alpha: 0.25),
-                      ),
-                    ),
+            child: FuntaFloatingBottomBar(
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: _handleViewItinerary,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FuntaColors.primary,
+                    foregroundColor: FuntaColors.onPrimary,
+                    elevation: 6,
+                    shadowColor: FuntaColors.primary.withValues(alpha: 0.25),
+                    shape: const StadiumBorder(),
                   ),
-                  child: SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 448),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 52,
-                            child: FilledButton(
-                              onPressed: _handleViewItinerary,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: FuntaColors.primary,
-                                foregroundColor: FuntaColors.onPrimary,
-                                elevation: 6,
-                                shadowColor:
-                                    FuntaColors.primary.withValues(alpha: 0.25),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'View 1-Day Itinerary',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward_rounded, size: 20),
-                                ],
-                              ),
-                            ),
-                          ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'View 1-Day Itinerary',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
+                      SizedBox(width: 8),
+                      Icon(Icons.arrow_forward_rounded, size: 20),
+                    ],
                   ),
                 ),
               ),
@@ -949,7 +710,7 @@ class _SingleDayOptimizeRouteScreenState
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1039,7 +800,7 @@ class _SingleDayOptimizeRouteScreenState
                               : Icons.loop_rounded,
                           size: 15,
                           color: _hasCustomEnd
-                              ? const Color(0xFFB45309)
+                              ? FuntaColors.amberInk
                               : FuntaColors.primary,
                         ),
                         const SizedBox(width: 6),
@@ -1117,7 +878,7 @@ class _SingleDayOptimizeRouteScreenState
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1236,7 +997,7 @@ class _SingleDayOptimizeRouteScreenState
               Expanded(
                 child: _metricTile(
                   label: _modeCfg.travelMetricLabel,
-                  value: _fmtDur(_transitMin),
+                  value: FuntaFormatters.formatDurationLong(_transitMin),
                   valueColor: FuntaColors.onSurface,
                 ),
               ),
@@ -1244,7 +1005,7 @@ class _SingleDayOptimizeRouteScreenState
               Expanded(
                 child: _metricTile(
                   label: 'Visit',
-                  value: _fmtDur(_visitMin),
+                  value: FuntaFormatters.formatDurationLong(_visitMin),
                   valueColor: FuntaColors.onSurface,
                 ),
               ),
@@ -1368,7 +1129,7 @@ class _SingleDayOptimizeRouteScreenState
                             fontSize: 11,
                             height: 1.4,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFB45309),
+                            color: FuntaColors.amberInk,
                           ),
                         ),
                       ],
@@ -1401,14 +1162,14 @@ class _SingleDayOptimizeRouteScreenState
           color: isStart
               ? FuntaColors.primaryFixed
               : (isEnd
-                  ? const Color(0xFFFEF3C7)
+                  ? FuntaColors.amberSurface
                   : FuntaColors.surfaceContainerLow),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isStart
                 ? FuntaColors.primary
                 : (isEnd
-                    ? const Color(0xFFB45309)
+                    ? FuntaColors.amberInk
                     : FuntaColors.outlineVariant.withValues(alpha: 0.25)),
           ),
         ),
@@ -1430,7 +1191,7 @@ class _SingleDayOptimizeRouteScreenState
               Icon(
                 Icons.push_pin_rounded,
                 size: 12,
-                color: isStart ? FuntaColors.primary : const Color(0xFFB45309),
+                color: isStart ? FuntaColors.primary : FuntaColors.amberInk,
               ),
               const SizedBox(width: 2),
               Text(
@@ -1438,8 +1199,7 @@ class _SingleDayOptimizeRouteScreenState
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  color:
-                      isStart ? FuntaColors.primary : const Color(0xFFB45309),
+                  color: isStart ? FuntaColors.primary : FuntaColors.amberInk,
                 ),
               ),
             ],
@@ -1463,14 +1223,14 @@ class _SingleDayOptimizeRouteScreenState
           const Row(
             children: [
               Icon(Icons.auto_fix_high_rounded,
-                  size: 16, color: Color(0xFFB45309)),
+                  size: 16, color: FuntaColors.amberInk),
               SizedBox(width: 6),
               Text(
                 'Smart Alternative Available',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF92400E),
+                  color: FuntaColors.amberDarkInk,
                 ),
               ),
             ],
@@ -1498,7 +1258,7 @@ class _SingleDayOptimizeRouteScreenState
                     FilledButton(
                       onPressed: () => _applyStopReplacement(item),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFB45309),
+                        backgroundColor: FuntaColors.amberInk,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(horizontal: 12),

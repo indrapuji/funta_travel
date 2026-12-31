@@ -612,7 +612,7 @@ class _MultiDayMapViewScreenState extends State<MultiDayMapViewScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.12),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.12),
             blurRadius: 28,
             offset: const Offset(0, 10),
           ),

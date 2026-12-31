@@ -15,6 +15,8 @@ import '../widgets/trip/trip_cost_summary_card.dart';
 import 'live_route_navigation_screen.dart';
 import 'plan_first_trip_screen.dart';
 import 'trip_completed_screen.dart';
+import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_toast.dart';
 
 export '../models/multi_day_models.dart' show ActiveTripStop, ActiveTripDayPlan;
 
@@ -158,38 +160,33 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       _hasSavedUpdate = true;
     });
     _persistProgress();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content:
-              Text('Skipped ${removed.name}. Day ${plan.day} updated live.'),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (!mounted) return;
-              final cur = _activePlans[dayIdx];
-              final restored = List<ActiveTripStop>.from(cur.stops);
-              restored.insert(idx.clamp(0, restored.length), removed);
-              final restoredMetrics = _recalcDayMetrics(restored);
-              setState(() {
-                _activePlans[dayIdx] = ActiveTripDayPlan(
-                  day: cur.day,
-                  theme: cur.theme,
-                  distKm: restoredMetrics.distKm,
-                  transitMin: restoredMetrics.transitMin,
-                  stops: restored,
-                );
-                if (wasVisited) {
-                  _visitedMap[visitedKey] = true;
-                }
-              });
-              _persistProgress();
-            },
-          ),
-        ),
-      );
+    showFuntaToast(
+      context,
+      'Skipped ${removed.name}. Day ${plan.day} updated live.',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          if (!mounted) return;
+          final cur = _activePlans[dayIdx];
+          final restored = List<ActiveTripStop>.from(cur.stops);
+          restored.insert(idx.clamp(0, restored.length), removed);
+          final restoredMetrics = _recalcDayMetrics(restored);
+          setState(() {
+            _activePlans[dayIdx] = ActiveTripDayPlan(
+              day: cur.day,
+              theme: cur.theme,
+              distKm: restoredMetrics.distKm,
+              transitMin: restoredMetrics.transitMin,
+              stops: restored,
+            );
+            if (wasVisited) {
+              _visitedMap[visitedKey] = true;
+            }
+          });
+          _persistProgress();
+        },
+      ),
+    );
   }
 
   void _swapDayStopWithOpenAlt(int idx, SmartScheduledStop? scheduledStop) {
@@ -246,42 +243,38 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       _hasSavedUpdate = true;
     });
     _persistProgress();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Swapped ${oldStop.name} → ${alt.name} (open live).'),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (!mounted) return;
-              final cur = _activePlans[dayIdx];
-              final restored = List<ActiveTripStop>.from(cur.stops);
-              final replaceIdx = restored.indexWhere((s) => s.id == alt.id);
-              if (replaceIdx >= 0) {
-                restored[replaceIdx] = oldStop;
-              } else {
-                restored.insert(idx.clamp(0, restored.length), oldStop);
-              }
-              setState(() {
-                _activePlans[dayIdx] = ActiveTripDayPlan(
-                  day: cur.day,
-                  theme: cur.theme,
-                  distKm: plan.distKm,
-                  transitMin: plan.transitMin,
-                  stops: restored,
-                );
-                _visitedMap.remove('$dayIdx-${alt.id}');
-                if (wasVisited) {
-                  _visitedMap[visitedKey] = true;
-                }
-              });
-              _persistProgress();
-            },
-          ),
-        ),
-      );
+    showFuntaToast(
+      context,
+      'Swapped ${oldStop.name} → ${alt.name} (open live).',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          if (!mounted) return;
+          final cur = _activePlans[dayIdx];
+          final restored = List<ActiveTripStop>.from(cur.stops);
+          final replaceIdx = restored.indexWhere((s) => s.id == alt.id);
+          if (replaceIdx >= 0) {
+            restored[replaceIdx] = oldStop;
+          } else {
+            restored.insert(idx.clamp(0, restored.length), oldStop);
+          }
+          setState(() {
+            _activePlans[dayIdx] = ActiveTripDayPlan(
+              day: cur.day,
+              theme: cur.theme,
+              distKm: plan.distKm,
+              transitMin: plan.transitMin,
+              stops: restored,
+            );
+            _visitedMap.remove('$dayIdx-${alt.id}');
+            if (wasVisited) {
+              _visitedMap[visitedKey] = true;
+            }
+          });
+          _persistProgress();
+        },
+      ),
+    );
   }
 
   void _persistProgress() {
@@ -359,21 +352,6 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     return stops.every((s) => _visitedMap['$dayIdx-${s.id}'] == true);
   }
 
-  void _showToast(String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          duration: const Duration(milliseconds: 2000),
-        ),
-      );
-  }
-
   void _handleBack() {
     if (widget.onBack != null) {
       widget.onBack!();
@@ -390,8 +368,10 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       _hasSavedUpdate = true;
     });
     _persistProgress();
-    _showToast(
+    showFuntaToast(
+      context,
       nextDone ? 'Checked in at ${stop.name}' : 'Marked ${stop.name} upcoming',
+      duration: const Duration(milliseconds: 2000),
     );
   }
 
@@ -405,10 +385,12 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       _hasSavedUpdate = true;
     });
     _persistProgress();
-    _showToast(
+    showFuntaToast(
+      context,
       allDone
           ? 'Reset Day ${_activePlan.day} stops'
           : 'Completed all Day ${_activePlan.day} stops!',
+      duration: const Duration(milliseconds: 2000),
     );
   }
 
@@ -449,7 +431,11 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
     if (widget.onSaveExit != null) {
       widget.onSaveExit!();
     } else {
-      _showToast('Progress saved! Resume anytime from Home or My Trips.');
+      showFuntaToast(
+        context,
+        'Progress saved! Resume anytime from Home or My Trips.',
+        duration: const Duration(milliseconds: 2000),
+      );
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
@@ -479,7 +465,11 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
               _hasSavedUpdate = true;
             });
             _persistProgress();
-            _showToast('Checked in stop!');
+            showFuntaToast(
+              context,
+              'Checked in stop!',
+              duration: const Duration(milliseconds: 2000),
+            );
           },
           onBack: () => Navigator.of(routeCtx).pop(),
           onFinishTrip: () {
@@ -1004,13 +994,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
       decoration: BoxDecoration(
         color: FuntaColors.primary,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14202033),
-            blurRadius: 32,
-            offset: Offset(0, 12),
-          ),
-        ],
+        boxShadow: FuntaShadows.hero,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1406,7 +1390,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: riskCount > 0
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+              ? FuntaColors.amberBorder.withValues(alpha: 0.45)
               : FuntaColors.outlineVariant.withValues(alpha: 0.25),
         ),
       ),
@@ -1420,9 +1404,8 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     ? Icons.warning_amber_rounded
                     : Icons.update_rounded,
                 size: 16,
-                color: riskCount > 0
-                    ? const Color(0xFFB45309)
-                    : FuntaColors.primary,
+                color:
+                    riskCount > 0 ? FuntaColors.amberInk : FuntaColors.primary,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1436,7 +1419,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: riskCount > 0
-                        ? const Color(0xFF92400E)
+                        ? FuntaColors.amberDarkInk
                         : FuntaColors.onSurface,
                   ),
                 ),
@@ -1506,7 +1489,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         color: const Color(0xFFFFFBF2),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+          color: FuntaColors.amberBorder.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
@@ -1515,13 +1498,13 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             width: 32,
             height: 32,
             decoration: const BoxDecoration(
-              color: Color(0xFFFEF3C7),
+              color: FuntaColors.amberSurface,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.restaurant_rounded,
               size: 16,
-              color: Color(0xFFB45309),
+              color: FuntaColors.amberInk,
             ),
           ),
           const SizedBox(width: 10),
@@ -1534,7 +1517,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFFB45309),
+                    color: FuntaColors.amberInk,
                   ),
                 ),
                 Text(
@@ -1975,7 +1958,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: hasTimingAlert
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.6)
+              ? FuntaColors.amberBorder.withValues(alpha: 0.6)
               : (isDone
                   ? FuntaColors.primary.withValues(alpha: 0.3)
                   : FuntaColors.outlineVariant.withValues(alpha: 0.2)),
@@ -2027,7 +2010,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: hasTimingAlert
-                        ? const Color(0xFFB45309)
+                        ? FuntaColors.amberInk
                         : (isDone
                             ? FuntaColors.primary
                             : FuntaColors.onSurface),
@@ -2041,7 +2024,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   color: isDone
                       ? FuntaColors.primaryFixed
                       : (hasTimingAlert
-                          ? const Color(0xFFFEF3C7)
+                          ? FuntaColors.amberSurface
                           : FuntaColors.surfaceContainer),
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -2059,7 +2042,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     color: isDone
                         ? FuntaColors.onPrimaryFixedVariant
                         : (hasTimingAlert
-                            ? const Color(0xFF92400E)
+                            ? FuntaColors.amberDarkInk
                             : FuntaColors.onSurfaceVariant),
                   ),
                 ),
@@ -2165,7 +2148,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
+                color: FuntaColors.amberSurface,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -2173,7 +2156,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                   const Icon(
                     Icons.schedule_rounded,
                     size: 15,
-                    color: Color(0xFF92400E),
+                    color: FuntaColors.amberDarkInk,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -2183,7 +2166,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF92400E),
+                        color: FuntaColors.amberDarkInk,
                       ),
                     ),
                   ),
@@ -2192,7 +2175,7 @@ class _ActiveMultiDayTripScreenState extends State<ActiveMultiDayTripScreen> {
                     onPressed: () =>
                         _swapDayStopWithOpenAlt(idx, scheduledStop),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFB45309),
+                      backgroundColor: FuntaColors.amberInk,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,

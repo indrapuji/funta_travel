@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/destination_coordinate_registry.dart';
 import '../services/smart_loop_service.dart';
+import '../widgets/common/funta_toast.dart';
 
 /// Maps Funta transport labels to Google Maps Directions URL `travelmode` values.
 String googleMapsTravelMode(String transport) {
@@ -196,25 +197,11 @@ Future<void> _launchGoogleMapsUri(
       mode: LaunchMode.externalApplication,
     );
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Could not open Google Maps.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      showFuntaToast(context, 'Could not open Google Maps.');
     }
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Could not open Google Maps.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      showFuntaToast(context, 'Could not open Google Maps.');
     }
   }
 }

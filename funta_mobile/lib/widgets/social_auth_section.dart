@@ -84,7 +84,7 @@ class FuntaSocialAuthSection extends StatelessWidget {
       height: 52,
       child: TextButton.icon(
         style: TextButton.styleFrom(
-          backgroundColor: const Color(0xFFF5F3FF),
+          backgroundColor: FuntaColors.surfaceSoft,
           foregroundColor: FuntaColors.onSurface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),

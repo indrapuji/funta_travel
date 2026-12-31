@@ -3,6 +3,7 @@ import '../network/mock_rest_server.dart';
 import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import 'login_screen.dart';
+import '../widgets/common/funta_toast.dart';
 import 'main_shell_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -14,7 +15,6 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen>
     with SingleTickerProviderStateMixin {
-  static const Color _kInverseSurface = Color(0xFF2F2F42);
   static const String _kHeroAsset = 'assets/images/onboard_1.jpg';
 
   final _formKey = GlobalKey<FormState>();
@@ -131,12 +131,9 @@ class _RegisterScreenState extends State<RegisterScreen>
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_agreedTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Please agree to the Terms of Service and Privacy Policy.',
-          ),
-        ),
+      showFuntaToast(
+        context,
+        'Please agree to the Terms of Service and Privacy Policy.',
       );
       return;
     }
@@ -245,7 +242,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         (screenHeight - sheetTop).clamp(0.0, double.infinity);
 
     return Scaffold(
-      backgroundColor: _kInverseSurface,
+      backgroundColor: FuntaColors.inverseSurface,
       body: Stack(
         children: [
           // Full-Bleed Local Indonesian Hero Backdrop
@@ -261,7 +258,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                   _kHeroAsset,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const ColoredBox(
-                    color: _kInverseSurface,
+                    color: FuntaColors.inverseSurface,
                   ),
                 ),
                 const DecoratedBox(

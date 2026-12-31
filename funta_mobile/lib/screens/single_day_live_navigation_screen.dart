@@ -5,6 +5,7 @@ import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/google_maps_route_launcher.dart';
 import '../widgets/live_loop_map_card.dart';
+import '../widgets/common/funta_card.dart';
 
 class SingleDayNavStop {
   final String id;
@@ -919,13 +920,7 @@ class _SingleDayLiveNavigationScreenState
       decoration: BoxDecoration(
         color: FuntaColors.primary,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14202033),
-            blurRadius: 32,
-            offset: Offset(0, 12),
-          ),
-        ],
+        boxShadow: FuntaShadows.hero,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

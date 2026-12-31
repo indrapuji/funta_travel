@@ -8,9 +8,9 @@ import 'common/funta_card.dart';
 import 'trip_checklist_sheet.dart';
 import 'trip_expenses_sheet.dart';
 
-const Color _kBudgetSafeColor = Color(0xFF047857);
-const Color _kChecklistAccent = Color(0xFF0D9488);
-const Color _kChecklistBg = Color(0xFFCCFBF1);
+const Color _kBudgetSafeColor = FuntaColors.emeraldInk;
+const Color _kChecklistAccent = FuntaColors.tealAccent;
+const Color _kChecklistBg = FuntaColors.tealSurface;
 
 /// Compact two-card tool bar for active trips:
 /// 1) Actual Expense Tracker (Actual vs Estimated)

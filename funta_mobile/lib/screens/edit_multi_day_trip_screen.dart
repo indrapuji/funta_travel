@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -10,11 +9,12 @@ import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
 import '../widgets/common/funta_bottom_sheet.dart';
+import '../widgets/common/funta_sticky_header.dart';
+import '../widgets/common/funta_toast.dart';
 import '../widgets/multi_day/multi_day_add_stops_sheet.dart';
 
 export '../models/multi_day_models.dart' show EditMultiDayTripResult;
 
-const Color _kInverseSurface = Color(0xFF2F2F42);
 const int _kMinDurationMin = 30;
 const int _kMaxDurationMin = 240;
 const int _kDurationStep = 15;
@@ -163,8 +163,8 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
     super.dispose();
   }
 
-  String _normalizeTime(String raw) =>
-      MultiDayFormatters.formatTimeHHmm(MultiDayFormatters.parseTimeMinutes(raw));
+  String _normalizeTime(String raw) => MultiDayFormatters.formatTimeHHmm(
+      MultiDayFormatters.parseTimeMinutes(raw));
 
   String _normalizeTransport(String raw) {
     return switch (resolveMultiDayTransportKey(raw)) {
@@ -276,7 +276,7 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.45),
+      barrierColor: FuntaColors.inverseSurface.withValues(alpha: 0.45),
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
@@ -594,7 +594,7 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.45),
+      barrierColor: FuntaColors.inverseSurface.withValues(alpha: 0.45),
       builder: (sheetContext) {
         return SafeArea(
           top: false,
@@ -716,14 +716,10 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       _reoptimizedDayIndices.remove(toDayIdx);
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Moved "${movedStop.name}" to Day ${_days[toDayIdx].day}.',
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
+    showFuntaToast(
+      context,
+      'Moved "${movedStop.name}" to Day ${_days[toDayIdx].day}.',
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -781,20 +777,16 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
   Future<void> _openConfirmDialog() async {
     final totalStops = _days.fold<int>(0, (sum, d) => sum + d.stops.length);
     if (totalStops == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Please keep at least 1 destination in your multi-day trip.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showFuntaToast(
+        context,
+        'Please keep at least 1 destination in your multi-day trip.',
       );
       return;
     }
 
     final confirmed = await showDialog<bool>(
       context: context,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.60),
+      barrierColor: FuntaColors.inverseSurface.withValues(alpha: 0.60),
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
@@ -808,7 +800,7 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.12),
+                    color: FuntaColors.shadowInk.withValues(alpha: 0.12),
                     blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),
@@ -1006,117 +998,41 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
   }
 
   Widget _buildStickyHeader() {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: FuntaColors.surface.withValues(alpha: 0.95),
-            border: Border(
-              bottom: BorderSide(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 448),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Transform.translate(
-                        offset: const Offset(-8, 0),
-                        child: Tooltip(
-                          message: 'Back to Itinerary',
-                          child: Material(
-                            color: Colors.transparent,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              onTap: () => Navigator.of(context).maybePop(),
-                              customBorder: const CircleBorder(),
-                              hoverColor: FuntaColors.surfaceContainerLow,
-                              child: const SizedBox(
-                                width: 40,
-                                height: 40,
-                                child: Icon(
-                                  Icons.arrow_back_rounded,
-                                  size: 22,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'Edit Trip',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                height: 22 / 16,
-                                fontWeight: FontWeight.w700,
-                                color: FuntaColors.onSurface,
-                              ),
-                            ),
-                            Text(
-                              '${widget.draft.tripName} · ${_currentTransportOption.shortLabel}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                height: 14 / 11,
-                                letterSpacing: 0.22,
-                                fontWeight: FontWeight.w600,
-                                color: FuntaColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Transform.translate(
-                        offset: const Offset(8, 0),
-                        child: Tooltip(
-                          message: 'Trip Settings',
-                          child: Material(
-                            color: Colors.transparent,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              onTap: _openTripSettingsSheet,
-                              customBorder: const CircleBorder(),
-                              hoverColor: FuntaColors.surfaceContainerLow,
-                              child: const SizedBox(
-                                width: 40,
-                                height: 40,
-                                child: Icon(
-                                  Icons.tune_rounded,
-                                  size: 20,
-                                  color: FuntaColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+    return FuntaStickyHeader(
+      title: 'Edit Trip',
+      subtitle:
+          '${widget.draft.tripName} · ${_currentTransportOption.shortLabel}',
+      backTooltip: 'Back to Itinerary',
+      enableBlur: true,
+      maxWidth: 448,
+      backLeadingOffsetX: -8,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      actions: [
+        Transform.translate(
+          offset: const Offset(8, 0),
+          child: Tooltip(
+            message: 'Trip Settings',
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                onTap: _openTripSettingsSheet,
+                customBorder: const CircleBorder(),
+                hoverColor: FuntaColors.surfaceContainerLow,
+                child: const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: FuntaColors.onSurfaceVariant,
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1133,7 +1049,7 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1263,9 +1179,8 @@ class _EditMultiDayTripScreenState extends State<EditMultiDayTripScreen> {
       color: FuntaColors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        onLongPress: _days.length > 1
-            ? () => _openMoveStopSheet(dayIdx, stopIdx)
-            : null,
+        onLongPress:
+            _days.length > 1 ? () => _openMoveStopSheet(dayIdx, stopIdx) : null,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

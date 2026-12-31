@@ -57,7 +57,7 @@ class _FuntaTextFieldState extends State<FuntaTextField> {
               )
             : null,
         filled: true,
-        fillColor: const Color(0xFFF5F3FF),
+        fillColor: FuntaColors.surfaceSoft,
         contentPadding: EdgeInsets.symmetric(
           horizontal: 16,
           vertical: widget.verticalPadding,

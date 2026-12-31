@@ -8,6 +8,9 @@ import 'festival_details_screen.dart';
 import 'my_trips_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'picked_for_you_screen.dart';
+import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_sticky_header.dart';
+import '../widgets/common/funta_toast.dart';
 
 class FestivalsEventsScreen extends StatefulWidget {
   final String initialCity;
@@ -72,20 +75,6 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
     super.dispose();
   }
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
-  }
-
   void _openSpot(FuntaFestivalItem festival) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -141,7 +130,8 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
       });
     }
     setState(() {});
-    _showToast(
+    showFuntaToast(
+      context,
       alreadyAdded
           ? 'Removed ${festival.title} from trip'
           : 'Added ${festival.title} to your trip',
@@ -244,7 +234,10 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
                   }
                 },
                 onPlan: () =>
-                    _showToast('Plan screen is not included in this build.'),
+                    showFuntaToast(
+                      context,
+                      'Plan screen is not included in this build.',
+                    ),
                 onMyTrips: () {
                   if (widget.onOpenMyTrips != null) {
                     Navigator.of(context).pop();
@@ -274,97 +267,56 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
   }
 
   Widget _buildStickyHeader() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLowest.withValues(alpha: 0.96),
-        border: const Border(
-          bottom: BorderSide(color: FuntaColors.surfaceContainer),
-        ),
+    return FuntaStickyHeader(
+      title: 'Festivals & Events',
+      subtitle: '2026–2027 · 5 major Indonesian cities',
+      onBack: () => Navigator.of(context).pop(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
+      backgroundColor: FuntaColors.surfaceContainerLowest.withValues(alpha: 0.96),
+      borderColor: FuntaColors.surfaceContainer,
+      textAlign: TextAlign.start,
+      titleCrossAxisAlignment: CrossAxisAlignment.start,
+      subtitleFontSize: 12.5,
+      titleStyle: const TextStyle(
+        fontSize: 20,
+        height: 1.25,
+        letterSpacing: -0.3,
+        fontWeight: FontWeight.w800,
+        color: FuntaColors.onSurface,
       ),
-      child: Column(
+      actions: [
+        InkWell(
+          onTap: () {
+            setState(() {
+              _isSearchOpen = !_isSearchOpen;
+              if (!_isSearchOpen) {
+                _searchCtrl.clear();
+                _searchQuery = '';
+              }
+            });
+          },
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: _isSearchOpen
+                  ? FuntaColors.primaryFixed
+                  : FuntaColors.surfaceContainerLow,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              _isSearchOpen ? Icons.close_rounded : Icons.search_rounded,
+              size: 20,
+              color:
+                  _isSearchOpen ? FuntaColors.primary : FuntaColors.onSurface,
+            ),
+          ),
+        ),
+      ],
+      bottom: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              InkWell(
-                onTap: () => Navigator.of(context).pop(),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(
-                    color: FuntaColors.surfaceContainerLow,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    size: 20,
-                    color: FuntaColors.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Festivals & Events',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 20,
-                        height: 1.25,
-                        letterSpacing: -0.3,
-                        fontWeight: FontWeight.w800,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      '2026–2027 · 5 major Indonesian cities',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: () {
-                  setState(() {
-                    _isSearchOpen = !_isSearchOpen;
-                    if (!_isSearchOpen) {
-                      _searchCtrl.clear();
-                      _searchQuery = '';
-                    }
-                  });
-                },
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: _isSearchOpen
-                        ? FuntaColors.primaryFixed
-                        : FuntaColors.surfaceContainerLow,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _isSearchOpen ? Icons.close_rounded : Icons.search_rounded,
-                    size: 20,
-                    color: _isSearchOpen
-                        ? FuntaColors.primary
-                        : FuntaColors.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
           if (_isSearchOpen) ...[
             const SizedBox(height: 12),
             TextField(
@@ -465,13 +417,7 @@ class _FestivalsEventsScreenState extends State<FestivalsEventsScreen> {
         color: FuntaColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: FuntaColors.surfaceContainer),
-        boxShadow: [
-          BoxShadow(
-            color: FuntaColors.onSurface.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: FuntaShadows.soft,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

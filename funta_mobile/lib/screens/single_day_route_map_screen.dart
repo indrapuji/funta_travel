@@ -1,15 +1,16 @@
-import 'dart:ui' show FontFeature, ImageFilter;
-
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/funta_formatters.dart';
 import '../utils/google_maps_route_launcher.dart';
+import '../widgets/common/funta_sticky_header.dart';
 import 'edit_single_day_trip_screen.dart';
 import 'single_day_choose_destinations_screen.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/trip/destination_detail_modal.dart';
 import 'single_day_create_trip_screen.dart';
 
 class SingleDayMapCoordMeta {
@@ -209,16 +210,13 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
     );
   }
 
-  String get _shortHotelName {
-    final raw = _draft.hotel.trim();
-    final fallbackStay = SmartLoopService.defaultStayForCity(_inferredCity)
-        .split(',')
-        .first
-        .trim();
-    if (raw.isEmpty) return fallbackStay;
-    final first = raw.split(',').first.trim();
-    return first.isEmpty ? fallbackStay : first;
-  }
+  String get _shortHotelName => FuntaFormatters.shortHotelName(
+        _draft.hotel,
+        fallback: SmartLoopService.defaultStayForCity(_inferredCity)
+            .split(',')
+            .first
+            .trim(),
+      );
 
   String get _hotelArea {
     final parts = _draft.hotel.split(',');
@@ -301,8 +299,9 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
         return;
       }
       final bounds = LatLngBounds.fromPoints(points);
-      final samePoint = bounds.southWest.latitude == bounds.northEast.latitude &&
-          bounds.southWest.longitude == bounds.northEast.longitude;
+      final samePoint =
+          bounds.southWest.latitude == bounds.northEast.latitude &&
+              bounds.southWest.longitude == bounds.northEast.longitude;
       if (samePoint) {
         _mapController.move(points.first, 14.0);
         return;
@@ -426,8 +425,8 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
                             minZoom: _kMinZoom,
                             maxZoom: _kMaxZoom,
                             interactionOptions: const InteractionOptions(
-                              flags: InteractiveFlag.all &
-                                  ~InteractiveFlag.rotate,
+                              flags:
+                                  InteractiveFlag.all & ~InteractiveFlag.rotate,
                             ),
                             onMapReady: () {
                               _mapReady = true;
@@ -473,7 +472,7 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
                                     child: Container(
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: const Color(0xFFB45309),
+                                        color: FuntaColors.amberInk,
                                         border: Border.all(
                                           color: Colors.white,
                                           width: 2.2,
@@ -526,114 +525,53 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
   }
 
   Widget _buildStickyHeader(int stopCount) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: FuntaColors.surface.withValues(alpha: 0.95),
-            border: Border(
-              bottom: BorderSide(
-                color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 448),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Transform.translate(
-                            offset: const Offset(-8, 0),
-                            child: _headerIconButton(
-                              icon: Icons.arrow_back_rounded,
-                              color: FuntaColors.onSurface,
-                              tooltip: 'Back to Itinerary',
-                              onTap: _handleBack,
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  '1-Day Route Map',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    height: 22 / 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: FuntaColors.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  '${_draft.city} · $_shortHotelName',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    height: 14 / 11,
-                                    letterSpacing: 0.22,
-                                    fontWeight: FontWeight.w600,
-                                    color: FuntaColors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Transform.translate(
-                            offset: const Offset(8, 0),
-                            child: _headerIconButton(
-                              icon: Icons.edit_rounded,
-                              color: FuntaColors.primary,
-                              tooltip: 'Edit Trip',
-                              onTap: _handleEdit,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: FuntaColors.primary,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'Circular 1-Day Loop · $stopCount Stop${stopCount == 1 ? '' : 's'}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            height: 14 / 11,
-                            letterSpacing: 0.22,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.onPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+    return FuntaStickyHeader(
+      title: '1-Day Route Map',
+      subtitle: '${_draft.city} · $_shortHotelName',
+      onBack: _handleBack,
+      backTooltip: 'Back to Itinerary',
+      enableBlur: true,
+      maxWidth: 448,
+      backLeadingOffsetX: -8,
+      titleBottomSpacing: 1,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      actions: [
+        Transform.translate(
+          offset: const Offset(8, 0),
+          child: _headerIconButton(
+            icon: Icons.edit_rounded,
+            color: FuntaColors.primary,
+            tooltip: 'Edit Trip',
+            onTap: _handleEdit,
           ),
         ),
+      ],
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: FuntaColors.primary,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'Circular 1-Day Loop · $stopCount Stop${stopCount == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 11,
+                height: 14 / 11,
+                letterSpacing: 0.22,
+                fontWeight: FontWeight.w700,
+                color: FuntaColors.onPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -746,8 +684,8 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
                           ]
                         : [
                             BoxShadow(
-                              color: const Color(0xFF202033)
-                                  .withValues(alpha: 0.16),
+                              color:
+                                  FuntaColors.shadowInk.withValues(alpha: 0.16),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -873,7 +811,7 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
           color: FuntaColors.surfaceContainerLowest,
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF202033).withValues(alpha: 0.14),
+              color: FuntaColors.shadowInk.withValues(alpha: 0.14),
               blurRadius: 32,
               offset: const Offset(0, 12),
             ),
@@ -918,7 +856,7 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.14),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.14),
             blurRadius: 32,
             offset: const Offset(0, 12),
           ),
@@ -934,13 +872,8 @@ class _SingleDayRouteMapScreenState extends State<SingleDayRouteMapScreen> {
               child: FuntaSmartImage(
                 imageAsset,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: FuntaColors.surfaceContainer,
-                  child: const Icon(
-                    Icons.place_outlined,
-                    color: FuntaColors.primary,
-                  ),
-                ),
+                errorBuilder: (_, __, ___) =>
+                    const FuntaDestinationImageFallback(),
               ),
             ),
           ),

@@ -5,6 +5,7 @@ import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/common/funta_toast.dart';
 
 enum _ReviewFilter { all, withPhotos, fiveStars }
 
@@ -64,19 +65,6 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
     super.dispose();
   }
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
-  }
-
   void _scrollToComposer({bool focusInput = false}) {
     final ctx = _composerKey.currentContext;
     if (ctx != null) {
@@ -96,23 +84,23 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
   void _handleAddPhoto() {
     final fallbackAsset = widget.destination.imageAsset;
     if (fallbackAsset == null || fallbackAsset.isEmpty) {
-      _showToast('No photo available to attach right now.');
+      showFuntaToast(context, 'No photo available to attach right now.');
       return;
     }
     if (_attachedPhotos.length >= 2) {
-      _showToast('You can attach up to 2 photos per review.');
+      showFuntaToast(context, 'You can attach up to 2 photos per review.');
       return;
     }
     setState(() {
       _attachedPhotos.add(fallbackAsset);
     });
-    _showToast('Photo attached to your review.');
+    showFuntaToast(context, 'Photo attached to your review.');
   }
 
   Future<void> _handleSubmitReview() async {
     final text = _commentCtrl.text.trim();
     if (text.length < 4) {
-      _showToast('Please write a short review before submitting.');
+      showFuntaToast(context, 'Please write a short review before submitting.');
       _commentFocus.requestFocus();
       return;
     }
@@ -165,7 +153,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
       author: author,
       initials: initials,
       avatarBg: const Color(0xFFE6E4FF),
-      avatarText: const Color(0xFF4F44EB),
+      avatarText: FuntaColors.primaryBright,
       visitedLabel: visitedLabel,
       rating: _selectedRating,
       comment: text,
@@ -183,7 +171,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
       _filter = _ReviewFilter.all;
     });
     _commentFocus.unfocus();
-    _showToast('Thanks! Your review has been published.');
+    showFuntaToast(context, 'Thanks! Your review has been published.');
   }
 
   void _openPhotoPreview(String assetPath) {
@@ -346,7 +334,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                       vertical: 20,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF5F3FF),
+                      color: FuntaColors.surfaceSoft,
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: IntrinsicHeight(
@@ -610,7 +598,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: active
-                                      ? const Color(0xFFEFECFF)
+                                      ? FuntaColors.surfaceContainer
                                       : const Color(0xFFF6F4FF),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
@@ -625,7 +613,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: active
-                                        ? const Color(0xFF4F44EB)
+                                        ? FuntaColors.primaryBright
                                         : FuntaColors.onSurfaceVariant,
                                   ),
                                 ),
@@ -651,7 +639,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                               color: FuntaColors.outline,
                             ),
                             filled: true,
-                            fillColor: const Color(0xFFF5F3FF),
+                            fillColor: FuntaColors.surfaceSoft,
                             contentPadding: const EdgeInsets.all(14),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -735,7 +723,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                     Icon(
                                       Icons.add_a_photo_outlined,
                                       size: 18,
-                                      color: Color(0xFF4F44EB),
+                                      color: FuntaColors.primaryBright,
                                     ),
                                     SizedBox(width: 6),
                                     Text(
@@ -743,7 +731,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                       style: TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF4F44EB),
+                                        color: FuntaColors.primaryBright,
                                       ),
                                     ),
                                   ],
@@ -854,7 +842,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFF6F4FF),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFEBE8FF)),
+                        border: Border.all(color: FuntaColors.surfaceBorder),
                       ),
                       child: const Text(
                         'No reviews match this filter yet.',
@@ -1038,7 +1026,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: isHelpful
-                                            ? const Color(0xFFEFECFF)
+                                            ? FuntaColors.surfaceContainer
                                             : const Color(0xFFF8F7FC),
                                         borderRadius:
                                             BorderRadius.circular(999),
@@ -1055,7 +1043,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                             Icons.thumb_up_outlined,
                                             size: 13.5,
                                             color: isHelpful
-                                                ? const Color(0xFF4F44EB)
+                                                ? FuntaColors.primaryBright
                                                 : FuntaColors.onSurfaceVariant,
                                           ),
                                           const SizedBox(width: 5),
@@ -1065,7 +1053,7 @@ class _DestinationReviewsScreenState extends State<DestinationReviewsScreen> {
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w600,
                                               color: isHelpful
-                                                  ? const Color(0xFF4F44EB)
+                                                  ? FuntaColors.primaryBright
                                                   : FuntaColors
                                                       .onSurfaceVariant,
                                             ),

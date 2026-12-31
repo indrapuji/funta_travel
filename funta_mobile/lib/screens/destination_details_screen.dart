@@ -3,10 +3,12 @@ import '../data/reviews_data.dart';
 import '../repositories/destination_repository.dart';
 import '../repositories/funta_api_repository.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_parallax_hero.dart';
 import '../widgets/destination_map_preview.dart';
 import 'destination_reviews_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'explore_destinations_screen.dart';
+import '../widgets/common/funta_toast.dart';
 
 class DestinationDetailsScreen extends StatefulWidget {
   final FuntaDestinationItem destination;
@@ -35,7 +37,6 @@ class DestinationDetailsScreen extends StatefulWidget {
 
 class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
   final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<double> _heroParallax = ValueNotifier<double>(0.0);
   late bool _isFavorite;
   late bool _isBookmarked;
   late bool _isAddedToTrip;
@@ -47,24 +48,13 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
     _isFavorite = widget.initialIsFavorite;
     _isBookmarked = widget.initialIsBookmarked;
     _isAddedToTrip = widget.initialIsAddedToTrip;
-    _scrollController.addListener(_onHeroScroll);
     _loadNearbyPlaces();
     _loadApiReviews();
   }
 
-  void _onHeroScroll() {
-    if (!_scrollController.hasClients) return;
-    final next = (_scrollController.offset / 260.0).clamp(0.0, 1.0);
-    if ((next - _heroParallax.value).abs() > 0.001) {
-      _heroParallax.value = next;
-    }
-  }
-
   @override
   void dispose() {
-    _scrollController.removeListener(_onHeroScroll);
     _scrollController.dispose();
-    _heroParallax.dispose();
     super.dispose();
   }
 
@@ -101,20 +91,6 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
     } catch (_) {
       // Leave nearby section hidden cleanly if catalog fetch fails.
     }
-  }
-
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
   }
 
   Future<void> _openReviews({bool autoFocusComposer = false}) async {
@@ -246,46 +222,14 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Hero Image Banner with scroll-driven parallax
-                Container(
+                FuntaParallaxHero(
                   height: 300 + topInset,
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: FuntaColors.surfaceContainerLow,
-                    borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(28),
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ValueListenableBuilder<double>(
-                        valueListenable: _heroParallax,
-                        builder: (context, progress, heroChild) {
-                          return Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Transform.translate(
-                                offset: Offset(0, 64 * progress),
-                                child: Transform.scale(
-                                  scale: 1.0 + (0.08 * progress),
-                                  alignment: Alignment.center,
-                                  child: heroChild,
-                                ),
-                              ),
-                              if (progress > 0)
-                                ColoredBox(
-                                  color: Colors.black
-                                      .withValues(alpha: 0.22 * progress),
-                                ),
-                            ],
-                          );
-                        },
-                        child: dest.imageAsset != null
-                            ? FuntaSmartImage(dest.imageAsset,
-                                fit: BoxFit.cover)
-                            : _buildHeroFallback(),
-                      ),
+                  scrollController: _scrollController,
+                  scrollExtent: 260.0,
+                  background: dest.imageAsset != null
+                      ? FuntaSmartImage(dest.imageAsset, fit: BoxFit.cover)
+                      : _buildHeroFallback(),
+                  overlays: [
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -328,7 +272,8 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                                     setState(
                                         () => _isBookmarked = !_isBookmarked);
                                     widget.onToggleBookmark?.call();
-                                    _showToast(
+                                    showFuntaToast(
+                                      context,
                                       _isBookmarked
                                           ? 'Saved ${dest.title} to bookmarks'
                                           : 'Removed ${dest.title} from bookmarks',
@@ -349,7 +294,8 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                                   onTap: () {
                                     setState(() => _isFavorite = !_isFavorite);
                                     widget.onToggleFavorite?.call();
-                                    _showToast(
+                                    showFuntaToast(
+                                      context,
                                       _isFavorite
                                           ? 'Saved ${dest.title} to favorites'
                                           : 'Removed ${dest.title} from favorites',
@@ -419,7 +365,6 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                       ),
                     ],
                   ),
-                ),
 
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -433,7 +378,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEFECFF),
+                          color: FuntaColors.surfaceContainer,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -558,7 +503,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                               color: const Color(0xFFF6F4FF),
                               borderRadius: BorderRadius.circular(999),
                               border:
-                                  Border.all(color: const Color(0xFFEBE8FF)),
+                                  Border.all(color: FuntaColors.surfaceBorder),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -766,7 +711,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                                   width: 186,
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF5F3FF),
+                                    color: FuntaColors.surfaceSoft,
                                     borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
                                         color: const Color(0xFFECE9FB)),
@@ -886,7 +831,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F3FF),
+                          color: FuntaColors.surfaceSoft,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -1160,7 +1105,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                 color:
                     FuntaColors.surfaceContainerLowest.withValues(alpha: 0.96),
                 border: const Border(
-                  top: BorderSide(color: Color(0xFFEEECFA)),
+                  top: BorderSide(color: FuntaColors.surfaceContainerSoft),
                 ),
               ),
               child: Row(
@@ -1203,7 +1148,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                                   ],
                                 ),
                           color:
-                              _isAddedToTrip ? const Color(0xFFEFECFF) : null,
+                              _isAddedToTrip ? FuntaColors.surfaceContainer : null,
                           borderRadius: BorderRadius.circular(16),
                           border: _isAddedToTrip
                               ? Border.all(color: FuntaColors.primaryFixedDim)
@@ -1225,7 +1170,8 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen> {
                             onTap: () {
                               setState(() => _isAddedToTrip = !_isAddedToTrip);
                               widget.onToggleAddToTrip?.call();
-                              _showToast(
+                              showFuntaToast(
+                                context,
                                 _isAddedToTrip
                                     ? 'Added ${dest.title} to your trip'
                                     : 'Removed ${dest.title} from your trip',
@@ -1328,7 +1274,7 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
+        color: FuntaColors.surfaceSoft,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

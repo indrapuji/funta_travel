@@ -15,8 +15,8 @@ const List<String> _kJournalMoodTags = [
   'Wajib Balik',
 ];
 
-const Color _kJournalAmber = Color(0xFFB45309);
-const Color _kJournalAmberBg = Color(0xFFFEF3C7);
+const Color _kJournalAmber = FuntaColors.amberInk;
+const Color _kJournalAmberBg = FuntaColors.amberSurface;
 
 /// Opens the modal bottom sheet to write or edit a stop's journal note,
 /// personal star rating, memory tag, and optional memory photo link.
@@ -310,7 +310,7 @@ class _StopJournalSheetState extends State<_StopJournalSheet> {
                                         : Icons.star_outline_rounded,
                                     size: 32,
                                     color: star <= _rating
-                                        ? const Color(0xFFF59E0B)
+                                        ? FuntaColors.amberBorder
                                         : FuntaColors.outlineVariant,
                                   ),
                                 ),
@@ -625,7 +625,7 @@ class _JournalRecapTile extends StatelessWidget {
                           const Icon(
                             Icons.star_rounded,
                             size: 14,
-                            color: Color(0xFFF59E0B),
+                            color: FuntaColors.amberBorder,
                           ),
                           const SizedBox(width: 2),
                           Text(

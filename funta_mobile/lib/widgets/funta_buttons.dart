@@ -84,7 +84,7 @@ class FuntaPillButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onTap,
-    this.backgroundColor = const Color(0xFFEFECFF),
+    this.backgroundColor = FuntaColors.surfaceContainer,
     this.textColor = FuntaColors.primaryContainer,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
     this.fontSize = 13,

@@ -7,6 +7,7 @@ import '../../theme/funta_theme.dart';
 import '../../utils/multi_day_formatters.dart';
 import '../common/funta_card.dart';
 import '../funta_smart_image.dart';
+import '../trip/destination_detail_modal.dart';
 
 /// Modal bottom sheet showing entry fee, open hours, duration, highlights, and
 /// ticket tips for a stop inside the Multi-Day itinerary result screen.
@@ -92,13 +93,8 @@ class MultiDayStopDetailSheet extends StatelessWidget {
                       FuntaSmartImage(
                         stop.imageAsset,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: FuntaColors.surfaceContainer,
-                          child: const Icon(
-                            Icons.place_outlined,
-                            color: FuntaColors.primary,
-                          ),
-                        ),
+                        errorBuilder: (_, __, ___) =>
+                            const FuntaDestinationImageFallback(),
                       ),
                       Positioned(
                         top: 12,

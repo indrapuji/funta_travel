@@ -155,7 +155,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     if (widget.isGuest) {
       return const Scaffold(
-        backgroundColor: Color(0xFFFBFAFF),
+        backgroundColor: FuntaColors.surfaceSnow,
         body: Center(
           child: CircularProgressIndicator(color: FuntaColors.primaryContainer),
         ),
@@ -163,7 +163,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBFAFF),
+      backgroundColor: FuntaColors.surfaceSnow,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -284,7 +284,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decoration: BoxDecoration(
                         color: FuntaColors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFF0EDFF)),
+                        border: Border.all(color: FuntaColors.surfaceTintHigh),
                         boxShadow: [
                           BoxShadow(
                             color:
@@ -345,7 +345,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decoration: BoxDecoration(
                         color: FuntaColors.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFF0EDFF)),
+                        border: Border.all(color: FuntaColors.surfaceTintHigh),
                         boxShadow: [
                           BoxShadow(
                             color:
@@ -395,13 +395,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: active
-                                        ? const Color(0xFFEFECFF)
+                                        ? FuntaColors.surfaceContainer
                                         : const Color(0xFFF8F7FF),
                                     borderRadius: BorderRadius.circular(999),
                                     border: Border.all(
                                       color: active
-                                          ? const Color(0xFFC8C2FF)
-                                          : const Color(0xFFEBE8FF),
+                                          ? FuntaColors.primaryBorderSoft
+                                          : FuntaColors.surfaceBorder,
                                     ),
                                   ),
                                   child: Text(
@@ -429,7 +429,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + bottomInset),
               decoration: const BoxDecoration(
                 color: FuntaColors.surfaceContainerLowest,
-                border: Border(top: BorderSide(color: Color(0xFFF0EDFF))),
+                border: Border(top: BorderSide(color: FuntaColors.surfaceTintHigh)),
               ),
               child: Row(
                 children: [
@@ -437,8 +437,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(96, 48),
-                      backgroundColor: const Color(0xFFF5F3FF),
-                      side: const BorderSide(color: Color(0xFFEBE8FF)),
+                      backgroundColor: FuntaColors.surfaceSoft,
+                      side: const BorderSide(color: FuntaColors.surfaceBorder),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -566,7 +566,7 @@ class _ProfileInputField extends StatelessWidget {
           ),
           decoration: InputDecoration(
             filled: true,
-            fillColor: const Color(0xFFF5F3FF),
+            fillColor: FuntaColors.surfaceSoft,
             prefixIcon: prefixIcon != null
                 ? Icon(prefixIcon,
                     size: 18, color: FuntaColors.onSurfaceVariant)
@@ -577,7 +577,7 @@ class _ProfileInputField extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFEBE8FF)),
+              borderSide: const BorderSide(color: FuntaColors.surfaceBorder),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),

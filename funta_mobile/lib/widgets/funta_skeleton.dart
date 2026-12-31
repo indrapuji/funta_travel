@@ -187,7 +187,7 @@ class _TrendingCardSkeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFEEECFA)),
+        border: Border.all(color: FuntaColors.surfaceContainerSoft),
       ),
       clipBehavior: Clip.antiAlias,
       child: const Column(
@@ -228,7 +228,7 @@ class _ExploreGridCardSkeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEEECFA)),
+        border: Border.all(color: FuntaColors.surfaceContainerSoft),
       ),
       clipBehavior: Clip.antiAlias,
       child: const Column(
@@ -277,7 +277,7 @@ class FuntaHomeDestinationsSkeleton extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFEEECFA)),
+              border: Border.all(color: FuntaColors.surfaceContainerSoft),
             ),
             clipBehavior: Clip.antiAlias,
             child: const Column(
@@ -415,7 +415,7 @@ class FuntaFavoritePlacesSkeleton extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFF0EDFF)),
+            border: Border.all(color: FuntaColors.surfaceTintHigh),
           ),
           clipBehavior: Clip.antiAlias,
           child: const Column(

@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../models/destination_model.dart';
 export '../models/destination_model.dart';
 import '../services/destination_coordinate_registry.dart';
 import '../services/local_cache_service.dart';
+import '../utils/funta_geo.dart';
 
 class DestinationApiException implements Exception {
   final int statusCode;
@@ -108,7 +110,11 @@ class DestinationRepository {
           category: category,
           search: search,
           sort: sort,
+          duration: duration,
           minRating: minRating,
+          lat: lat,
+          lng: lng,
+          radiusKm: radiusKm,
           page: page,
           limit: limit,
         );
@@ -156,7 +162,11 @@ class DestinationRepository {
         category: category,
         search: search,
         sort: sort,
+        duration: duration,
         minRating: minRating,
+        lat: lat,
+        lng: lng,
+        radiusKm: radiusKm,
         page: page,
         limit: limit,
       );
@@ -185,9 +195,9 @@ class DestinationRepository {
         if (response.statusCode < 500) {
           throw apiError;
         }
-        final cachedMap = await cache.readCachedDestinationById(id);
-        if (cachedMap != null) {
-          final destination = DestinationModel.fromJson(cachedMap);
+        final offlineMap = await _readOfflineDestinationMapById(cache, id);
+        if (offlineMap != null) {
+          final destination = DestinationModel.fromJson(offlineMap);
           DestinationCoordinateRegistry.registerDestination(destination);
           return destination;
         }
@@ -211,14 +221,47 @@ class DestinationRepository {
     } on DestinationApiException {
       rethrow;
     } catch (_) {
-      final cachedMap = await cache.readCachedDestinationById(id);
-      if (cachedMap != null) {
-        final destination = DestinationModel.fromJson(cachedMap);
+      final offlineMap = await _readOfflineDestinationMapById(cache, id);
+      if (offlineMap != null) {
+        final destination = DestinationModel.fromJson(offlineMap);
         DestinationCoordinateRegistry.registerDestination(destination);
         return destination;
       }
       rethrow;
     }
+  }
+
+  static const String _bundledDbAsset = 'assets/mock/destinations_db.json';
+  static List<Map<String, dynamic>>? _bundledDestinationsCache;
+
+  Future<List<Map<String, dynamic>>> _loadBundledDestinations() async {
+    final cached = _bundledDestinationsCache;
+    if (cached != null && cached.isNotEmpty) return cached;
+    try {
+      final raw = await rootBundle.loadString(_bundledDbAsset);
+      final decoded = jsonDecode(raw);
+      final List<dynamic> list = decoded is Map<String, dynamic>
+          ? ((decoded['destinations'] as List?) ?? const [])
+          : (decoded is List ? decoded : const []);
+      final maps = list.whereType<Map<String, dynamic>>().toList();
+      _bundledDestinationsCache = maps;
+      return maps;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, dynamic>?> _readOfflineDestinationMapById(
+    FuntaLocalCacheService cache,
+    String id,
+  ) async {
+    final cached = await cache.readCachedDestinationById(id);
+    if (cached != null) return cached;
+    final bundled = await _loadBundledDestinations();
+    for (final item in bundled) {
+      if (item['id'] == id) return item;
+    }
+    return null;
   }
 
   Future<PaginatedDestinationsResponse?> _readOfflineDestinationsFallback({
@@ -228,7 +271,11 @@ class DestinationRepository {
     required String category,
     required String search,
     required String sort,
+    required String duration,
     required double? minRating,
+    required double? lat,
+    required double? lng,
+    required double? radiusKm,
     required int page,
     required int limit,
   }) async {
@@ -257,14 +304,45 @@ class DestinationRepository {
       }
     }
 
-    final catalogMaps = await cache.readDestinationCatalog();
+    var catalogMaps = await cache.readDestinationCatalog();
+    if (catalogMaps.isEmpty) {
+      catalogMaps = await _loadBundledDestinations();
+    }
     if (catalogMaps.isEmpty) return null;
 
-    final cityNorm = city.trim().toLowerCase();
+    final cityNorm = city.split(',').first.trim().toLowerCase();
     final catNorm = category.trim().toLowerCase();
     final searchNorm = search.trim().toLowerCase();
+    final durNorm = duration.trim().toLowerCase();
 
-    var filtered = catalogMaps.map(DestinationModel.fromJson).where((d) {
+    var filtered = catalogMaps.map((raw) {
+      final model = DestinationModel.fromJson(raw);
+      if (lat != null && lng != null && model.distanceKm == null) {
+        final km = FuntaGeo.haversineKm(
+          lat,
+          lng,
+          model.latitude,
+          model.longitude,
+        );
+        return DestinationModel(
+          id: model.id,
+          name: model.name,
+          city: model.city,
+          district: model.district,
+          category: model.category,
+          latitude: model.latitude,
+          longitude: model.longitude,
+          rating: model.rating,
+          ticketPriceIdr: model.ticketPriceIdr,
+          estimatedVisitMins: model.estimatedVisitMins,
+          openHours: model.openHours,
+          description: model.description,
+          imageUrl: model.imageUrl,
+          distanceKm: km,
+        );
+      }
+      return model;
+    }).where((d) {
       if (cityNorm.isNotEmpty && cityNorm != 'all') {
         if (!d.city.toLowerCase().contains(cityNorm)) return false;
       }
@@ -277,7 +355,21 @@ class DestinationRepository {
                 .toLowerCase();
         if (!haystack.contains(searchNorm)) return false;
       }
+      if (durNorm == 'short' && d.estimatedVisitMins >= 90) {
+        return false;
+      } else if (durNorm == 'medium' &&
+          (d.estimatedVisitMins < 90 || d.estimatedVisitMins > 180)) {
+        return false;
+      } else if (durNorm == 'long' && d.estimatedVisitMins <= 180) {
+        return false;
+      }
       if (minRating != null && minRating > 0 && d.rating < minRating) {
+        return false;
+      }
+      if (radiusKm != null &&
+          radiusKm > 0 &&
+          d.distanceKm != null &&
+          d.distanceKm! > radiusKm) {
         return false;
       }
       return true;
@@ -289,6 +381,10 @@ class DestinationRepository {
       filtered.sort(
         (a, b) => (a.distanceKm ?? 9999).compareTo(b.distanceKm ?? 9999),
       );
+    } else if (sort == 'price_asc') {
+      filtered.sort((a, b) => a.ticketPriceIdr.compareTo(b.ticketPriceIdr));
+    } else {
+      filtered.sort((a, b) => b.rating.compareTo(a.rating));
     }
 
     final total = filtered.length;

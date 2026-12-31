@@ -5,13 +5,11 @@ import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
+import '../widgets/trip/destination_detail_modal.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
-import '../widgets/funta_smart_image.dart';
 import 'multi_day_organize_days_screen.dart';
 
-const Color _kInverseSurface = Color(0xFF2F2F42);
-const Color _kInverseOnSurface = Color(0xFFF2EFFF);
-const Color _kTertiary = Color(0xFF7E5200);
+const Color _kTertiary = FuntaColors.tertiaryInk;
 
 class _CatalogStopItem {
   final String id;
@@ -190,246 +188,17 @@ class _MultiDayChooseDestinationsScreenState
   }
 
   void _openDetailModal(_CatalogStopItem item) {
-    showModalBottomSheet<void>(
+    showDestinationPreviewModal(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.6),
-      builder: (sheetContext) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 448),
-              decoration: BoxDecoration(
-                color: FuntaColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.14),
-                    blurRadius: 28,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: 176,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        FuntaSmartImage(
-                          item.img,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _imageFallback(),
-                        ),
-                        Positioned(
-                          top: 12,
-                          right: 12,
-                          child: Material(
-                            color: FuntaColors.surfaceContainerLowest
-                                .withValues(alpha: 0.9),
-                            shape: const CircleBorder(),
-                            elevation: 2,
-                            child: InkWell(
-                              onTap: () => Navigator.of(sheetContext).pop(),
-                              customBorder: const CircleBorder(),
-                              child: const SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 20,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 12,
-                          left: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _kInverseSurface.withValues(alpha: 0.8),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              item.area,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: _kInverseOnSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.name,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      height: 1.33,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.onSurface,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    item.address,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: FuntaColors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: FuntaColors.tertiaryFixed
-                                    .withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    size: 14,
-                                    color: FuntaColors.onTertiaryFixed,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    item.rating.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: FuntaColors.onTertiaryFixed,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          item.desc,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            fontWeight: FontWeight.w500,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _detailMetricTile(
-                                label: 'Entry Fee',
-                                value: item.fee,
-                                valueColor: FuntaColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _detailMetricTile(
-                                label: 'Hours',
-                                value: item.hours,
-                                valueColor: FuntaColors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _detailMetricTile(
-                                label: 'Visit',
-                                value: MultiDayFormatters.formatDurationLong(
-                                  item.durationMin,
-                                ),
-                                valueColor: FuntaColors.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _detailMetricTile({
-    required String label,
-    required String value,
-    required Color valueColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
-        color: FuntaColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: FuntaColors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: valueColor,
-            ),
-          ),
-        ],
-      ),
+      name: item.name,
+      address: item.address,
+      area: item.area,
+      imageAsset: item.img,
+      rating: item.rating,
+      description: item.desc,
+      feeLabel: item.fee,
+      hoursLabel: item.hours,
+      visitLabel: MultiDayFormatters.formatDurationLong(item.durationMin),
     );
   }
 
@@ -608,12 +377,12 @@ class _MultiDayChooseDestinationsScreenState
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: _kInverseSurface,
+                      color: FuntaColors.inverseSurface,
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: [
                         BoxShadow(
                           color:
-                              const Color(0xFF202033).withValues(alpha: 0.28),
+                              FuntaColors.shadowInk.withValues(alpha: 0.28),
                           blurRadius: 24,
                           offset: const Offset(0, 10),
                         ),
@@ -652,7 +421,7 @@ class _MultiDayChooseDestinationsScreenState
                                   fontSize: 13,
                                   height: 1.2,
                                   fontWeight: FontWeight.w700,
-                                  color: _kInverseOnSurface,
+                                  color: FuntaColors.inverseOnSurface,
                                 ),
                               ),
                               Text(
@@ -662,7 +431,7 @@ class _MultiDayChooseDestinationsScreenState
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: _kInverseOnSurface.withValues(
+                                  color: FuntaColors.inverseOnSurface.withValues(
                                       alpha: 0.75),
                                 ),
                               ),
@@ -810,7 +579,7 @@ class _MultiDayChooseDestinationsScreenState
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -867,7 +636,7 @@ class _MultiDayChooseDestinationsScreenState
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1042,13 +811,4 @@ class _MultiDayChooseDestinationsScreenState
     );
   }
 
-  Widget _imageFallback() {
-    return Container(
-      color: FuntaColors.surfaceContainer,
-      child: const Icon(
-        Icons.place_outlined,
-        color: FuntaColors.primary,
-      ),
-    );
-  }
 }

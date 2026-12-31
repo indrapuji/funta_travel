@@ -5,10 +5,12 @@ import '../services/multi_day_api_loader.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/multi_day_formatters.dart';
+import '../widgets/common/funta_bottom_sheet.dart';
+import '../widgets/common/funta_floating_bottom_bar.dart';
+import '../widgets/common/funta_toast.dart';
 import '../widgets/multi_day/multi_day_shared_widgets.dart';
 import 'multi_day_optimize_routes_screen.dart';
 
-const Color _kInverseSurface = Color(0xFF2F2F42);
 
 class _EditableDayPlan {
   final int day;
@@ -243,83 +245,34 @@ class _MultiDayOrganizeDaysScreenState
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: _kInverseSurface.withValues(alpha: 0.6),
+      barrierColor: FuntaColors.inverseSurface.withValues(alpha: 0.6),
       builder: (sheetContext) {
-        final maxSheetHeight = MediaQuery.of(sheetContext).size.height * 0.7;
         return SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+          child: Center(
+            heightFactor: 1.0,
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 448,
-                maxHeight: maxSheetHeight,
-              ),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: FuntaColors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF202033).withValues(alpha: 0.14),
-                      blurRadius: 28,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Add Stop to Day ${dayIdx + 1}',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            height: 1.33,
-                            fontWeight: FontWeight.w700,
-                            color: FuntaColors.onSurface,
-                          ),
-                        ),
-                        Material(
-                          color: FuntaColors.surfaceContainerLow,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            onTap: () => Navigator.of(sheetContext).pop(),
-                            customBorder: const CircleBorder(),
-                            child: const SizedBox(
-                              width: 32,
-                              height: 32,
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: FuntaColors.onSurfaceVariant,
-                              ),
+              constraints: const BoxConstraints(maxWidth: 448),
+              child: FuntaBottomSheetScaffold(
+                title: 'Add Stop to Day ${dayIdx + 1}',
+                maxHeightFactor: 0.72,
+                onClose: () => Navigator.of(sheetContext).pop(),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: available.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            'All ${_catalog.length} $_cityShort destinations are already assigned.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: FuntaColors.onSurfaceVariant,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (available.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text(
-                          'All ${_catalog.length} $_cityShort destinations are already assigned.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: FuntaColors.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    else
-                      Flexible(
-                        child: ListView.separated(
+                        )
+                      : ListView.separated(
                           shrinkWrap: true,
                           itemCount: available.length,
                           separatorBuilder: (_, __) =>
@@ -384,8 +337,6 @@ class _MultiDayOrganizeDaysScreenState
                             );
                           },
                         ),
-                      ),
-                  ],
                 ),
               ),
             ),
@@ -434,10 +385,9 @@ class _MultiDayOrganizeDaysScreenState
     }
 
     if (activePlans.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Add at least one destination before optimizing.'),
-        ),
+      showFuntaToast(
+        context,
+        'Add at least one destination before optimizing.',
       );
       return;
     }
@@ -619,52 +569,33 @@ class _MultiDayOrganizeDaysScreenState
             left: 0,
             right: 0,
             bottom: 0,
-            child: Container(
-              decoration: BoxDecoration(
-                color: FuntaColors.surface.withValues(alpha: 0.95),
-                border: Border(
-                  top: BorderSide(
-                    color: FuntaColors.outlineVariant.withValues(alpha: 0.25),
+            child: FuntaFloatingBottomBar(
+              enableBlur: false,
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton(
+                  onPressed: _handleOptimizeRoutes,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: FuntaColors.primary,
+                    foregroundColor: FuntaColors.onPrimary,
+                    elevation: 6,
+                    shadowColor: FuntaColors.primary.withValues(alpha: 0.25),
+                    shape: const StadiumBorder(),
                   ),
-                ),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 448),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: FilledButton(
-                          onPressed: _handleOptimizeRoutes,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: FuntaColors.primary,
-                            foregroundColor: FuntaColors.onPrimary,
-                            elevation: 6,
-                            shadowColor:
-                                FuntaColors.primary.withValues(alpha: 0.25),
-                            shape: const StadiumBorder(),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'Optimize Daily Routes',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Icon(Icons.arrow_forward_rounded, size: 20),
-                            ],
-                          ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Optimize Daily Routes',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
+                      SizedBox(width: 8),
+                      Icon(Icons.arrow_forward_rounded, size: 20),
+                    ],
                   ),
                 ),
               ),
@@ -759,7 +690,7 @@ class _MultiDayOrganizeDaysScreenState
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF202033).withValues(alpha: 0.06),
+                color: FuntaColors.shadowInk.withValues(alpha: 0.06),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -1007,7 +938,7 @@ class _MultiDayOrganizeDaysScreenState
         boxShadow: isFeedback
             ? [
                 BoxShadow(
-                  color: const Color(0xFF202033).withValues(alpha: 0.16),
+                  color: FuntaColors.shadowInk.withValues(alpha: 0.16),
                   blurRadius: 18,
                   offset: const Offset(0, 8),
                 ),

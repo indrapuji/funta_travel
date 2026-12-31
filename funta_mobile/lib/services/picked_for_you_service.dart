@@ -144,12 +144,8 @@ class PickedForYouService {
     return total > 0 ? total : 90;
   }
 
-  static String formatDurationMin(int mins) {
-    final h = mins ~/ 60;
-    final m = mins % 60;
-    if (h <= 0) return '${m}m';
-    return '${h}h ${m.toString().padLeft(2, '0')}m';
-  }
+  static String formatDurationMin(int mins) =>
+      FuntaFormatters.formatDurationPadded(mins);
 
   static String formatAreaLabel(DestinationModel m) {
     final dist = m.district.trim();

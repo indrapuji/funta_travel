@@ -10,6 +10,7 @@ import 'festival_details_screen.dart';
 import 'festivals_events_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'my_trips_screen.dart';
+import '../widgets/common/funta_toast.dart';
 
 class BookmarksScreen extends StatefulWidget {
   final Set<String> savedFestivalIds;
@@ -96,20 +97,6 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
       if (!mounted) return;
       setState(() => _isLoadingPlaces = false);
     }
-  }
-
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
   }
 
   void _toggleFestival(String id) {
@@ -439,8 +426,10 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                   Navigator.of(context).pop();
                   widget.onOpenExplore?.call();
                 },
-                onPlan: () =>
-                    _showToast('Plan screen is not included in this build.'),
+                onPlan: () => showFuntaToast(
+                  context,
+                  'Plan screen is not included in this build.',
+                ),
                 onMyTrips: () {
                   if (widget.onOpenMyTrips != null) {
                     Navigator.of(context).pop();

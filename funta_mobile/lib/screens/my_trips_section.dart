@@ -10,6 +10,9 @@ import 'add_trip_screen.dart';
 import 'single_day_trip_completed_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'trip_completed_screen.dart';
+import '../utils/trip_display_helpers.dart';
+import '../widgets/common/funta_card.dart';
+import '../widgets/common/funta_toast.dart';
 
 class _CompletedCardItem {
   final String id;
@@ -176,14 +179,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
               _trips = [created, ..._trips];
             });
             widget.onHasTripsChanged?.call(true);
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text('Trip "${created.title}" added.'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+            showFuntaToast(context, 'Trip "${created.title}" added.');
           },
         ),
       ),
@@ -225,43 +221,6 @@ class _MyTripsSectionState extends State<MyTripsSection> {
     }
   }
 
-  String _formatShortDate(int ms) {
-    if (ms <= 0) return 'Recent';
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[d.month - 1]} ${d.day}';
-  }
-
-  String _coverAssetForCity(String city) {
-    final lower = city.toLowerCase();
-    if (lower.contains('denpasar')) {
-      return 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg';
-    }
-    if (lower.contains('surabaya')) {
-      return 'assets/images/dest_tugu_pahlawan_surabaya_1797841267342.jpg';
-    }
-    if (lower.contains('bandung')) {
-      return 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg';
-    }
-    if (lower.contains('yogyakarta')) {
-      return 'assets/images/trip_yogyakarta_borobudur_1797582605480.jpg';
-    }
-    return 'assets/images/dest_monas_jakarta_1797582601392.jpg';
-  }
-
   List<_CompletedCardItem> _completedItemsFromService(
     ActiveTripProgressService service,
   ) {
@@ -280,7 +239,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
         _CompletedCardItem(
           id: 'completed-single',
           title: single.tripName,
-          dateLabel: _formatShortDate(single.savedAtMs),
+          dateLabel: funtaFormatShortDate(single.savedAtMs),
           durationShort: '1-Day',
           metaSubtitle: '$stopsCount Stops · $dist · $transportLabel',
           imageAsset: single.isCustom
@@ -312,7 +271,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
         _CompletedCardItem(
           id: 'completed-multi',
           title: multi.tripName,
-          dateLabel: _formatShortDate(multi.savedAtMs),
+          dateLabel: funtaFormatShortDate(multi.savedAtMs),
           durationShort: '$days-Day',
           metaSubtitle: '$stopsCount Stops · $dist · $transportLabel',
           imageAsset: SmartLoopService.heroImageForCity(
@@ -350,7 +309,7 @@ class _MyTripsSectionState extends State<MyTripsSection> {
           durationShort: trip.durationShort,
           metaSubtitle:
               '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km · $transportLabel',
-          imageAsset: trip.imageAsset ?? _coverAssetForCity(trip.city),
+          imageAsset: trip.imageAsset ?? funtaCoverAssetForCity(trip.city),
           completedAtMs: trip.completedAtMs,
           apiTrip: trip,
         ),
@@ -766,13 +725,7 @@ class _CompletedTripCarouselCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: FuntaColors.onSurface.withValues(alpha: 0.12),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          boxShadow: FuntaShadows.soft,
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
@@ -1229,23 +1182,6 @@ class _ApiTripCard extends StatelessWidget {
     required this.onViewItinerary,
   });
 
-  String _coverAssetForCity(String city) {
-    final lower = city.toLowerCase();
-    if (lower.contains('denpasar')) {
-      return 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg';
-    }
-    if (lower.contains('surabaya')) {
-      return 'assets/images/dest_tugu_pahlawan_surabaya_1797841267342.jpg';
-    }
-    if (lower.contains('bandung')) {
-      return 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg';
-    }
-    if (lower.contains('yogyakarta')) {
-      return 'assets/images/trip_yogyakarta_borobudur_1797582605480.jpg';
-    }
-    return 'assets/images/dest_monas_jakarta_1797582601392.jpg';
-  }
-
   Color _statusColor(String status) {
     final lower = status.toLowerCase();
     if (lower == 'optimized') return FuntaColors.primaryContainer;
@@ -1263,13 +1199,7 @@ class _ApiTripCard extends StatelessWidget {
         color: FuntaColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: FuntaColors.surfaceContainer),
-        boxShadow: [
-          BoxShadow(
-            color: FuntaColors.onSurface.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: FuntaShadows.soft,
       ),
       child: Material(
         color: Colors.transparent,
@@ -1289,7 +1219,7 @@ class _ApiTripCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     FuntaSmartImage(
-                      _coverAssetForCity(trip.city),
+                      funtaCoverAssetForCity(trip.city),
                       fit: BoxFit.cover,
                     ),
                     const DecoratedBox(

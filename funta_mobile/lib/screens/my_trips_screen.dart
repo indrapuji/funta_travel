@@ -18,6 +18,9 @@ import 'single_day_create_trip_screen.dart';
 import 'multi_day_itinerary_result_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'single_day_itinerary_result_screen.dart';
+import '../widgets/common/funta_toast.dart';
+import '../utils/trip_display_helpers.dart';
+import '../widgets/common/funta_card.dart';
 
 class MyTripsScreen extends StatefulWidget {
   final bool showBottomNav;
@@ -231,26 +234,6 @@ const Map<_TripTab, _TripEmptyCopy> _emptyCopyByTab = {
   ),
 };
 
-const List<String> _shortMonths = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _formatShortDate(int timestampMs) {
-  final dt = DateTime.fromMillisecondsSinceEpoch(timestampMs);
-  final month = _shortMonths[(dt.month - 1).clamp(0, 11)];
-  return '$month ${dt.day}';
-}
 
 const List<String> _kPresetCityFilters = [
   'All Cities',
@@ -316,7 +299,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       costValue: (p['estimated_cost_label'] as String?) ?? 'Custom',
       costCaption: 'Est. Cost',
       transitLabel: '$transport · Ready',
-      imageAsset: (p['image_asset'] as String?) ?? _coverAssetForCity(city),
+      imageAsset: (p['image_asset'] as String?) ?? funtaCoverAssetForCity(city),
       city: city,
       hotelFull: hotelFull,
       transport: transport,
@@ -349,7 +332,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       metaLabel: isCustom
           ? 'Build From Scratch · ${_shortTransportLabel(transport)}'
           : 'Est. $costLabel · ${_shortTransportLabel(transport)}',
-      imageAsset: (p['image_asset'] as String?) ?? _coverAssetForCity(city),
+      imageAsset: (p['image_asset'] as String?) ?? funtaCoverAssetForCity(city),
       isCustom: isCustom,
       isMulti: days > 1,
       totalDays: days,
@@ -514,7 +497,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
         }
       }
       if (multiImg.isEmpty) {
-        multiImg = _coverAssetForCity(multi.hotel);
+        multiImg = funtaCoverAssetForCity(multi.hotel);
       }
       list.add(
         _CompletedSnapshotRecord(
@@ -525,7 +508,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           stopsValue: '$stopsCount Stops',
           distanceValue: distanceValue,
           dateLabel: multi.savedAtMs > 0
-              ? _formatShortDate(multi.savedAtMs)
+              ? funtaFormatShortDate(multi.savedAtMs)
               : 'Recently Completed',
           imageAsset: multiImg,
           isCustom: isCustom,
@@ -546,7 +529,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       final singleImg = (single.stops.isNotEmpty &&
               single.stops.first.imageAsset.trim().isNotEmpty)
           ? single.stops.first.imageAsset.trim()
-          : _coverAssetForCity(single.hotel);
+          : funtaCoverAssetForCity(single.hotel);
       list.add(
         _CompletedSnapshotRecord(
           id: 'completed-single',
@@ -556,7 +539,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           stopsValue: '$stopsCount Stops',
           distanceValue: dist,
           dateLabel: single.savedAtMs > 0
-              ? _formatShortDate(single.savedAtMs)
+              ? funtaFormatShortDate(single.savedAtMs)
               : 'Recently Completed',
           imageAsset: singleImg,
           isCustom: isCustom,
@@ -574,20 +557,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   bool get _isSavedFeaturedVisible =>
       _savedFeaturedRoute != null &&
       _savedRouteIds.contains(_savedFeaturedRoute!.id);
-
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(milliseconds: 2200),
-        ),
-      );
-  }
 
   void _openExplore() {
     if (widget.onOpenExploreTab != null) {
@@ -876,7 +845,8 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                           () => Navigator.of(context).pop(),
                       onExplore: _openExplore,
                       onPlan: () => _openPlanFirstTrip(isFirstTrip: true),
-                      onMyTrips: () => _showToast('You are viewing My Trips.'),
+                      onMyTrips: () =>
+                          showFuntaToast(context, 'You are viewing My Trips.'),
                       onProfile: _openProfile,
                     ),
                   ),
@@ -1050,7 +1020,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               statsLabel:
                   '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km',
               metaLabel: 'Saved Draft · Ready to plan',
-              imageAsset: _coverAssetForCity(trip.city),
+              imageAsset: funtaCoverAssetForCity(trip.city),
               isCustom: false,
               isMulti: trip.destinationCount > 4,
               totalDays: trip.destinationCount > 4 ? 3 : 1,
@@ -1688,7 +1658,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     final days = isMulti ? 3 : 1;
     final cityShort = trip.city.split(',').first.trim();
     return _buildHeroRouteCard(
-      imageAsset: _coverAssetForCity(trip.city),
+      imageAsset: funtaCoverAssetForCity(trip.city),
       topLeftIcon: Icons.bookmark_border_rounded,
       topLeftLabel: 'Saved Route',
       topRightLabel: '$days-Day Loop',
@@ -2057,7 +2027,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       stopsValue: '${trip.destinationCount} Stops',
       distanceValue: '${trip.totalDistanceKm.toStringAsFixed(1)} km',
       dateLabel: trip.dateRange,
-      imageAsset: trip.imageAsset ?? _coverAssetForCity(trip.city),
+      imageAsset: trip.imageAsset ?? funtaCoverAssetForCity(trip.city),
       isCustom: trip.isCustom,
       isMulti: trip.isMultiDay,
       totalDays: trip.durationDays,
@@ -2118,7 +2088,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   }) {
     final badgeBg =
         isCustom ? const Color(0xFFFFE7BE) : const Color(0xFFECEAFF);
-    final badgeFg = isCustom ? const Color(0xFF7E5200) : _kIndigoAccent;
+    final badgeFg = isCustom ? FuntaColors.tertiaryInk : _kIndigoAccent;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -2128,13 +2098,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
         border: Border.all(
           color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: FuntaColors.onSurface.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: FuntaShadows.soft,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -2516,30 +2480,13 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     );
   }
 
-  String _coverAssetForCity(String city) {
-    final lower = city.toLowerCase();
-    if (lower.contains('denpasar')) {
-      return 'assets/images/dest_pantai_sanur_denpasar_1797841319598.jpg';
-    }
-    if (lower.contains('surabaya')) {
-      return 'assets/images/dest_tugu_pahlawan_surabaya_1797841267342.jpg';
-    }
-    if (lower.contains('bandung')) {
-      return 'assets/images/dest_gedung_sate_bandung_1797841320463.jpg';
-    }
-    if (lower.contains('yogyakarta')) {
-      return 'assets/images/trip_yogyakarta_borobudur_1797582605480.jpg';
-    }
-    return 'assets/images/dest_monas_jakarta_1797582601392.jpg';
-  }
-
   Widget _buildUserTripCard(TripModel trip) {
     final isCompleted = trip.status.toLowerCase() == 'completed';
     final hotelShort = trip.hotel.trim().isNotEmpty
         ? trip.hotel.split(',').first.trim()
         : trip.city;
     return _buildCompactTripCard(
-      imageAsset: trip.imageAsset ?? _coverAssetForCity(trip.city),
+      imageAsset: trip.imageAsset ?? funtaCoverAssetForCity(trip.city),
       title: trip.title,
       isCustom: trip.isCustom,
       pickedBadgeIcon: isCompleted

@@ -198,7 +198,7 @@ class FuntaDestinationCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: FuntaColors.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFEEECFA)),
+          border: Border.all(color: FuntaColors.surfaceContainerSoft),
           boxShadow: [
             BoxShadow(
               color: FuntaColors.onSurface.withValues(alpha: 0.05),

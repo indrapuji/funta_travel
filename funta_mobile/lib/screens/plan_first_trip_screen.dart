@@ -8,6 +8,7 @@ import '../theme/funta_theme.dart';
 import 'multi_day_create_trip_screen.dart';
 import 'picked_for_you_screen.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/common/funta_toast.dart';
 import 'single_day_create_trip_screen.dart';
 
 class PlanFirstTripScreen extends StatefulWidget {
@@ -199,12 +200,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         _pinBadgeText =
             'GPS Location · ${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)}';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Starting point set to $label'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      showFuntaToast(context, 'Starting point set to $label');
     });
   }
 
@@ -243,11 +239,9 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
     final startMins = _toMinutes(_startTime);
     if (_toMinutes(picked) <= startMins) {
       setState(() => _returnTime = _fromMinutes(startMins + 180));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Return time adjusted to stay after start time.'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showFuntaToast(
+        context,
+        'Return time adjusted to stay after start time.',
       );
     } else {
       setState(() => _returnTime = picked);
@@ -705,7 +699,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF202033)
+                              color: FuntaColors.shadowInk
                                   .withValues(alpha: 0.06),
                               blurRadius: 24,
                               offset: const Offset(0, 8),
@@ -808,7 +802,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                             shape: const StadiumBorder(),
                             elevation: 4,
                             shadowColor:
-                                const Color(0xFF202033).withValues(alpha: 0.14),
+                                FuntaColors.shadowInk.withValues(alpha: 0.14),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -853,7 +847,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.1),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.1),
             blurRadius: 32,
             offset: const Offset(0, 12),
           ),
@@ -1010,7 +1004,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           boxShadow: active
               ? [
                   BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.06),
+                    color: FuntaColors.shadowInk.withValues(alpha: 0.06),
                     blurRadius: 20,
                     offset: const Offset(0, 6),
                   ),
@@ -1095,7 +1089,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
           boxShadow: active
               ? [
                   BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.06),
+                    color: FuntaColors.shadowInk.withValues(alpha: 0.06),
                     blurRadius: 20,
                     offset: const Offset(0, 6),
                   ),
@@ -1246,7 +1240,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF202033).withValues(alpha: 0.06),
+                    color: FuntaColors.shadowInk.withValues(alpha: 0.06),
                     blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),
@@ -1335,7 +1329,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1636,7 +1630,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1717,7 +1711,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -1808,7 +1802,7 @@ class _PlanFirstTripScreenState extends State<PlanFirstTripScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF202033).withValues(alpha: 0.06),
+            color: FuntaColors.shadowInk.withValues(alpha: 0.06),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -2134,7 +2128,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF202033)
+                                          color: FuntaColors.shadowInk
                                               .withValues(alpha: 0.12),
                                           blurRadius: 12,
                                           offset: const Offset(0, 4),
@@ -2245,7 +2239,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                                         shape: BoxShape.circle,
                                         boxShadow: [
                                           BoxShadow(
-                                            color: const Color(0xFF202033)
+                                            color: FuntaColors.shadowInk
                                                 .withValues(alpha: 0.08),
                                             blurRadius: 14,
                                             offset: const Offset(0, 4),
@@ -2274,7 +2268,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
                                             BorderRadius.circular(999),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: const Color(0xFF202033)
+                                            color: FuntaColors.shadowInk
                                                 .withValues(alpha: 0.08),
                                             blurRadius: 14,
                                             offset: const Offset(0, 4),
@@ -2426,7 +2420,7 @@ class _LocationMapPickerModalState extends State<_LocationMapPickerModal> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF202033).withValues(alpha: 0.1),
+                  color: FuntaColors.shadowInk.withValues(alpha: 0.1),
                   blurRadius: 28,
                   offset: const Offset(0, -6),
                 ),

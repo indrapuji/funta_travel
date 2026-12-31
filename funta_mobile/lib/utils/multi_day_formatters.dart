@@ -9,7 +9,7 @@ export 'funta_transport.dart' show FuntaTransportKey;
 const List<Color> kMultiDayColors = [
   FuntaColors.primary,
   FuntaColors.tertiaryContainer,
-  Color(0xFF0D9488),
+  FuntaColors.tealAccent,
 ];
 
 FuntaTransportKey resolveMultiDayTransportKey(String rawTransport) =>
@@ -73,12 +73,8 @@ abstract final class MultiDayFormatters {
   static String shortHotelName(
     String hotel, {
     String fallback = 'Thamrin Skyline Hotel',
-  }) {
-    final raw = hotel.trim();
-    if (raw.isEmpty) return fallback;
-    final first = raw.split(',').first.trim();
-    return first.isEmpty ? fallback : first;
-  }
+  }) =>
+      FuntaFormatters.shortHotelName(hotel, fallback: fallback);
 
   static String hotelArea(String hotel, String fallbackCity) {
     final parts = hotel.split(',');

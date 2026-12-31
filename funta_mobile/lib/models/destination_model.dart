@@ -1,5 +1,6 @@
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
+import '../utils/funta_formatters.dart';
+import '../utils/funta_geo.dart';
 
 class DestinationModel {
   final String id;
@@ -394,7 +395,7 @@ class FuntaDestinationItem {
     final explicitDistKm = (json['distance_km'] as num?)?.toDouble();
     final resolvedDistKm = explicitDistKm ??
         (lat != null && lng != null
-            ? _haversineKm(-6.2015, 106.8160, lat, lng)
+            ? FuntaGeo.haversineKm(-6.2015, 106.8160, lat, lng)
             : 3.5);
 
     final ticketPriceIdr = (json['ticket_price_idr'] as num?)?.toInt() ?? 0;
@@ -418,10 +419,10 @@ class FuntaDestinationItem {
       title: (json['name'] as String?) ?? (json['title'] as String?) ?? '',
       categoryLabel: categoryText,
       location: locationText,
-      duration: _formatDuration(visitMins),
+      duration: FuntaFormatters.formatDurationSmart(visitMins),
       distance: '${resolvedDistKm.toStringAsFixed(1)} km',
       hours: normalizedHours,
-      entryFee: _formatIdrPrice(ticketPriceIdr),
+      entryFee: FuntaFormatters.formatRupiah(ticketPriceIdr),
       address: (json['address'] as String?) ?? locationText,
       latitude: lat,
       longitude: lng,
@@ -570,49 +571,6 @@ class FuntaDestinationItem {
       return FuntaDestinationHighlight(label: tag, icon: icon);
     }).toList();
   }
-
-  static String _formatDuration(int minutes) {
-    if (minutes < 60) return '${minutes}m';
-    final hours = minutes / 60.0;
-    if (minutes % 60 == 0) {
-      return '${hours.toInt()}h';
-    }
-    return '${hours.toStringAsFixed(1)}h';
-  }
-
-  static String _formatIdrPrice(int amount) {
-    if (amount <= 0) return 'Free';
-    final digits = amount.toString();
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      final reverseIndex = digits.length - i;
-      buffer.write(digits[i]);
-      if (reverseIndex > 1 && reverseIndex % 3 == 1) {
-        buffer.write('.');
-      }
-    }
-    return 'Rp ${buffer.toString()}';
-  }
-
-  static double _haversineKm(
-    double lat1,
-    double lon1,
-    double lat2,
-    double lon2,
-  ) {
-    const earthRadiusKm = 6371.0;
-    final dLat = _toRad(lat2 - lat1);
-    final dLon = _toRad(lon2 - lon1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_toRad(lat1)) *
-            math.cos(_toRad(lat2)) *
-            math.sin(dLon / 2) *
-            math.sin(dLon / 2);
-    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return earthRadiusKm * c;
-  }
-
-  static double _toRad(double degrees) => degrees * (math.pi / 180.0);
 }
 
 class FuntaExploreCatalog {

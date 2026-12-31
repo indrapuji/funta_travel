@@ -8,6 +8,7 @@ import '../theme/funta_theme.dart';
 import '../widgets/explore_filter_sheet.dart';
 import '../widgets/home_bottom_nav.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/common/funta_toast.dart';
 import '../widgets/location_picker_pill.dart';
 
 const Map<String, LatLng> _cityCenters = {
@@ -416,31 +417,23 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
     setState(() => _locatingOnMap = false);
 
     if (!result.isSuccess || result.location == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(result.message),
-            action: result.canOpenSettings
-                ? SnackBarAction(
-                    label: 'Settings',
-                    textColor: FuntaColors.primaryFixed,
-                    onPressed: () {
-                      if (result.status ==
-                          FuntaLocationStatus.serviceDisabled) {
-                        FuntaLocationService.instance.openLocationSettings();
-                      } else {
-                        FuntaLocationService.instance.openAppSettings();
-                      }
-                    },
-                  )
-                : null,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        );
+      showFuntaToast(
+        context,
+        result.message,
+        action: result.canOpenSettings
+            ? SnackBarAction(
+                label: 'Settings',
+                textColor: FuntaColors.primaryFixed,
+                onPressed: () {
+                  if (result.status == FuntaLocationStatus.serviceDisabled) {
+                    FuntaLocationService.instance.openLocationSettings();
+                  } else {
+                    FuntaLocationService.instance.openAppSettings();
+                  }
+                },
+              )
+            : null,
+      );
       return;
     }
 
@@ -551,7 +544,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                         width: 11,
                         height: 11,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF5B50F6),
+                          color: FuntaColors.primaryHover,
                           border: Border.all(color: Colors.white, width: 2),
                         ),
                       ),
@@ -576,7 +569,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF5B50F6)
+                          ? FuntaColors.primaryHover
                           : const Color(0xFF655CF8),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
@@ -588,7 +581,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                       boxShadow: [
                         BoxShadow(
                           color: isSelected
-                              ? const Color(0xFF5B50F6).withValues(alpha: 0.45)
+                              ? FuntaColors.primaryHover.withValues(alpha: 0.45)
                               : FuntaColors.onSurface.withValues(alpha: 0.22),
                           blurRadius: isSelected ? 18 : 10,
                           offset: const Offset(0, 5),
@@ -858,7 +851,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                               Material(
                                 color: widget.activeFilterCount > 0
                                     ? FuntaColors.primaryContainer
-                                    : const Color(0xFFF5F3FF),
+                                    : FuntaColors.surfaceSoft,
                                 borderRadius: BorderRadius.circular(11),
                                 child: InkWell(
                                   onTap: widget.onCycleSortMode,
@@ -871,7 +864,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                                       border: Border.all(
                                         color: widget.activeFilterCount > 0
                                             ? FuntaColors.primaryContainer
-                                            : const Color(0xFFEBE8FF),
+                                            : FuntaColors.surfaceBorder,
                                       ),
                                     ),
                                     child: Icon(
@@ -979,7 +972,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                             color: Colors.white.withValues(alpha: 0.96),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: const Color(0xFFEEECFA)
+                              color: FuntaColors.surfaceContainerSoft
                                   .withValues(alpha: 0.8),
                             ),
                             boxShadow: [
@@ -1082,7 +1075,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: const Color(0xFFEEECFA)
+                                  color: FuntaColors.surfaceContainerSoft
                                       .withValues(alpha: 0.8),
                                 ),
                               ),
@@ -1123,7 +1116,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                   height: 44,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFEEECFA)),
+                    border: Border.all(color: FuntaColors.surfaceContainerSoft),
                   ),
                   child: _locatingOnMap
                       ? const Padding(
@@ -1177,7 +1170,7 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.96),
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFFEEECFA)),
+                      border: Border.all(color: FuntaColors.surfaceContainerSoft),
                       boxShadow: [
                         BoxShadow(
                           color: FuntaColors.onSurface.withValues(alpha: 0.12),
@@ -1271,7 +1264,7 @@ class _MapDestinationPreviewCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFEEECFA)),
+            border: Border.all(color: FuntaColors.surfaceContainerSoft),
             boxShadow: [
               BoxShadow(
                 color: FuntaColors.onSurface.withValues(alpha: 0.14),
@@ -1336,7 +1329,7 @@ class _MapDestinationPreviewCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 9, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFECFF),
+                            color: FuntaColors.surfaceContainer,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
@@ -1400,8 +1393,8 @@ class _MapDestinationPreviewCard extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                   decoration: BoxDecoration(
                     color: isAddedToTrip
-                        ? const Color(0xFFEFECFF)
-                        : const Color(0xFF5B50F6),
+                        ? FuntaColors.surfaceContainer
+                        : FuntaColors.primaryHover,
                     borderRadius: BorderRadius.circular(999),
                     border: isAddedToTrip
                         ? Border.all(
@@ -1413,7 +1406,7 @@ class _MapDestinationPreviewCard extends StatelessWidget {
                         ? null
                         : [
                             BoxShadow(
-                              color: const Color(0xFF5B50F6)
+                              color: FuntaColors.primaryHover
                                   .withValues(alpha: 0.3),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
@@ -1469,7 +1462,7 @@ class _MapTransportSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: active ? const Color(0xFFEFECFF) : Colors.transparent,
+      color: active ? FuntaColors.surfaceContainer : Colors.transparent,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,

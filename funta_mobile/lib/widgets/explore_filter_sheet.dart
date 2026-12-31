@@ -208,7 +208,7 @@ class _ExploreFilterSheetState extends State<_ExploreFilterSheet> {
           ),
         ),
       ],
-      topBanner: const Divider(height: 1, color: Color(0xFFF0EDFF)),
+      topBanner: const Divider(height: 1, color: FuntaColors.surfaceTintHigh),
       footer: SafeArea(
         top: false,
         child: SizedBox(
@@ -501,7 +501,7 @@ class _FilterChipPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: active ? const Color(0xFFEFECFF) : const Color(0xFFF5F3FF),
+      color: active ? FuntaColors.surfaceContainer : FuntaColors.surfaceSoft,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,

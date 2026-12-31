@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../data/destinations_data.dart';
@@ -9,6 +8,7 @@ import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/location_service.dart';
 import '../theme/funta_theme.dart';
+import '../widgets/common/funta_card.dart';
 import '../widgets/funta_buttons.dart';
 import '../widgets/funta_skeleton.dart';
 import '../widgets/home_bottom_nav.dart';
@@ -21,6 +21,7 @@ import 'destination_details_screen.dart';
 import 'explore_destinations_screen.dart';
 import 'festival_details_screen.dart';
 import 'festivals_events_screen.dart';
+import 'global_search_screen.dart';
 import 'login_screen.dart';
 import 'my_trips_screen.dart';
 import 'my_trips_section.dart';
@@ -28,6 +29,7 @@ import 'notifications_screen.dart';
 import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
 import '../widgets/funta_smart_image.dart';
+import '../widgets/common/funta_toast.dart';
 
 class _CityTip {
   final String tip;
@@ -93,7 +95,6 @@ class _HomeScreenState extends State<HomeScreen> {
   static const double _sheetOverlap = 24;
 
   String _selectedLocation = funtaDefaultLocations.first;
-  String _searchQuery = '';
   String _selectedCategory = 'All';
   String _selectedFestivalCity = 'All';
   bool _hasUserTrips = false;
@@ -104,8 +105,6 @@ class _HomeScreenState extends State<HomeScreen> {
   ScrollController? _activeSheetScrollController;
   double _lastInitialSheetSize = 0.55;
   double _lastMaxSheetSize = 0.90;
-  final TextEditingController _searchCtrl = TextEditingController();
-  Timer? _searchDebounce;
 
   final List<String> _locations = funtaDefaultLocations;
   final List<String> _categories = funtaDefaultCategories;
@@ -155,7 +154,8 @@ class _HomeScreenState extends State<HomeScreen> {
         FuntaApiRepository.instance.fetchTips(),
       ]);
       if (!mounted) return;
-      final festivalItems = results[0].map(FuntaFestivalItem.fromJson).toList();
+      final festivalItems =
+          results[0].map(FuntaFestivalItem.fromJson).toList();
       final tipMap = <String, _CityTip>{};
       for (final raw in results[1]) {
         final city = (raw['city'] as String? ?? '').trim();
@@ -188,7 +188,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final response = await DestinationRepository.instance.fetchDestinations(
         city: _selectedCityName,
         category: _selectedCategory,
-        search: _searchQuery.trim(),
         page: 1,
         limit: _homeDestinationLimit,
       );
@@ -207,21 +206,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _isLoadingCatalog = false;
       });
     }
-  }
-
-  void _onSearchChanged(String value) {
-    setState(() => _searchQuery = value);
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _loadCityDestinations(forceRefresh: true);
-    });
-  }
-
-  void _clearSearch() {
-    _searchDebounce?.cancel();
-    _searchCtrl.clear();
-    setState(() => _searchQuery = '');
-    _loadCityDestinations(forceRefresh: true);
   }
 
   void _scrollToTop() {
@@ -245,8 +229,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _searchCtrl.dispose();
     _sheetController.removeListener(_onSheetSizeChanged);
     _sheetController.dispose();
     _heroParallax.dispose();
@@ -265,21 +247,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return _displayName.split(RegExp(r'\s+')).first;
   }
 
-  void _showToast(String message, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          action: action,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: Duration(milliseconds: action != null ? 3800 : 2200),
-        ),
-      );
-  }
-
   Future<void> _useCurrentLocation() async {
     if (_isLocating) return;
     setState(() => _isLocating = true);
@@ -290,7 +257,8 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _isLocating = false);
 
     if (!result.isSuccess || result.location == null) {
-      _showToast(
+      showFuntaToast(
+        context,
         result.message,
         action: result.canOpenSettings
             ? SnackBarAction(
@@ -310,16 +278,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final resolved = result.location!;
-    _searchDebounce?.cancel();
-    _searchCtrl.clear();
     setState(() {
       _selectedLocation = resolved.nearestLocation;
       _selectedCategory = 'All';
-      _searchQuery = '';
     });
     widget.onLocationChanged?.call(resolved.nearestLocation);
     _loadCityDestinations(forceRefresh: true);
-    _showToast('Location detected: ${resolved.nearestCity}');
+    showFuntaToast(context, 'Location detected: ${resolved.nearestCity}');
   }
 
   void _openLogin() {
@@ -386,14 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onSave: (created) {
             widget.onTripsChanged?.call();
             if (!mounted) return;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text('Trip "${created.title}" added.'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+            showFuntaToast(context, 'Trip "${created.title}" added.');
           },
         ),
       ),
@@ -454,9 +412,10 @@ class _HomeScreenState extends State<HomeScreen> {
           (preset?['transport'] as String?)?.trim().isNotEmpty == true
               ? (preset!['transport'] as String).trim()
               : 'Public Transit';
-      final stopIds =
-          (preset?['stop_ids'] as List?)?.whereType<String>().toList() ??
-              const <String>[];
+      final stopIds = (preset?['stop_ids'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[];
 
       final preferredPace = switch (widget.preferences?.dailyPace) {
         TravelDailyPace.relaxed => 'Relaxed',
@@ -521,6 +480,25 @@ class _HomeScreenState extends State<HomeScreen> {
               ? () => widget.onToggleTrip!(dest.id)
               : null,
         ),
+      ),
+    );
+  }
+
+  void _openGlobalSearch() {
+    Navigator.of(context).push(
+      GlobalSearchScreen.route(
+        initialDestinations: _destinations,
+        initialLocation: _selectedLocation,
+        isGuest: widget.isGuest,
+        favoriteIds: widget.favoriteIds,
+        bookmarkedIds: widget.bookmarkedIds,
+        tripIds: widget.tripIds,
+        onToggleFavorite: widget.onToggleFavorite,
+        onToggleBookmark: widget.onToggleBookmark,
+        onToggleTrip: widget.onToggleTrip,
+        onOpenDestination: _openDestinationDetails,
+        onExploreAll: _openExplore,
+        heroTag: 'funta_global_search_bar',
       ),
     );
   }
@@ -630,8 +608,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     bottomInset: bottomInset,
                     onHome: _scrollToTop,
                     onExplore: _openExplore,
-                    onPlan: () =>
-                        _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
+                    onPlan: () => _openPlanFirstTrip(isFirstTrip: !_hasUserTrips),
                     onMyTrips: _openMyTrips,
                     onProfile: _openProfile,
                   ),
@@ -786,16 +763,16 @@ class _HomeScreenState extends State<HomeScreen> {
               isGlass: true,
               onUseCurrentLocation: _useCurrentLocation,
               onSelectLocation: (loc) {
-                _searchDebounce?.cancel();
-                _searchCtrl.clear();
                 setState(() {
                   _selectedLocation = loc;
                   _selectedCategory = 'All';
-                  _searchQuery = '';
                 });
                 widget.onLocationChanged?.call(loc);
                 _loadCityDestinations(forceRefresh: true);
-                _showToast('Showing top places in ${loc.split(',').first}');
+                showFuntaToast(
+                  context,
+                  'Showing top places in ${loc.split(',').first}',
+                );
               },
             ),
           ),
@@ -941,50 +918,40 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: TextField(
-            controller: _searchCtrl,
-            onChanged: _onSearchChanged,
-            onSubmitted: (_) => _loadCityDestinations(forceRefresh: true),
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-              color: FuntaColors.onSurface,
-            ),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: const TextStyle(
-                fontSize: 13,
-                color: FuntaColors.onSurfaceVariant,
-              ),
-              prefixIcon: const Icon(
-                Icons.search_rounded,
-                color: FuntaColors.primary,
-                size: 20,
-              ),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      onPressed: _clearSearch,
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: FuntaColors.onSurfaceVariant,
+          child: Hero(
+            tag: 'funta_global_search_bar',
+            child: Material(
+              color: FuntaColors.surfaceContainerLowest.withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                onTap: _openGlobalSearch,
+                borderRadius: BorderRadius.circular(999),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.search_rounded,
+                        color: FuntaColors.primary,
+                        size: 20,
                       ),
-                    )
-                  : null,
-              filled: true,
-              fillColor:
-                  FuntaColors.surfaceContainerLowest.withValues(alpha: 0.95),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: const BorderSide(
-                  color: FuntaColors.primary,
-                  width: 1.5,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          hint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: FuntaColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1028,70 +995,60 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_searchQuery.trim().isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: _buildSearchResultsPanel(),
-                        ),
-                        const SizedBox(height: 20),
-                      ],
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: ListenableBuilder(
-                          listenable: ActiveTripProgressService.instance,
-                          builder: (context, _) {
-                            final activeTrip = widget.isGuest
-                                ? null
-                                : ActiveTripProgressService
-                                    .instance.latestInProgressTrip;
-                            if (activeTrip != null) {
-                              return _buildInProgressBanner(activeTrip);
-                            }
-                            return _buildSmartPlannerBanner();
-                          },
-                        ),
-                      ),
-                      MyTripsSection(
-                        isGuest: widget.isGuest,
-                        authToken: widget.authToken,
-                        refreshTick: widget.tripsRefreshTick,
-                        onLoginTap: _openLogin,
-                        onCreateTrip: () =>
-                            _openPlanFirstTrip(isFirstTrip: true),
-                        onAddTrip: _openAddTrip,
-                        onViewItinerary: (_) => _openMyTrips(),
-                        onSeeAll: _openMyTrips,
-                        topSpacing: 16,
-                        showTopDivider: true,
-                        bottomSpacing: 20,
-                        horizontalPadding: 20,
-                        onHasTripsChanged: (hasTrips) {
-                          if (_hasUserTrips != hasTrips) {
-                            setState(() => _hasUserTrips = hasTrips);
-                          }
-                          widget.onHasTripsChanged?.call(hasTrips);
-                        },
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildFestivalsSection(),
-                            const SizedBox(height: 20),
-                            _buildExploreSection(),
-                            const SizedBox(height: 20),
-                            FuntaSmartTipCard(
-                              tip: _activeTip.tip,
-                              routeLabel: _activeTip.routeLabel,
-                              actionLabel: _isPreviewingRoute
-                                  ? 'Loading Route...'
-                                  : 'Preview Route',
-                              onLearnMore: _previewSmartCityRoute,
-                            ),
-                          ],
-                        ),
-                      ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: ListenableBuilder(
+              listenable: ActiveTripProgressService.instance,
+              builder: (context, _) {
+                final activeTrip = widget.isGuest
+                    ? null
+                    : ActiveTripProgressService.instance.latestInProgressTrip;
+                if (activeTrip != null) {
+                  return _buildInProgressBanner(activeTrip);
+                }
+                return _buildSmartPlannerBanner();
+              },
+            ),
+          ),
+          MyTripsSection(
+            isGuest: widget.isGuest,
+            authToken: widget.authToken,
+            refreshTick: widget.tripsRefreshTick,
+            onLoginTap: _openLogin,
+            onCreateTrip: () => _openPlanFirstTrip(isFirstTrip: true),
+            onAddTrip: _openAddTrip,
+            onViewItinerary: (_) => _openMyTrips(),
+            onSeeAll: _openMyTrips,
+            topSpacing: 16,
+            showTopDivider: true,
+            bottomSpacing: 20,
+            horizontalPadding: 20,
+            onHasTripsChanged: (hasTrips) {
+              if (_hasUserTrips != hasTrips) {
+                setState(() => _hasUserTrips = hasTrips);
+              }
+              widget.onHasTripsChanged?.call(hasTrips);
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildFestivalsSection(),
+                const SizedBox(height: 20),
+                _buildExploreSection(),
+                const SizedBox(height: 20),
+                FuntaSmartTipCard(
+                  tip: _activeTip.tip,
+                  routeLabel: _activeTip.routeLabel,
+                  actionLabel:
+                      _isPreviewingRoute ? 'Loading Route...' : 'Preview Route',
+                  onLearnMore: _previewSmartCityRoute,
+                ),
+              ],
+            ),
+          ),
                     ],
                   ),
                 ),
@@ -1398,134 +1355,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSearchResultsPanel() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Results in $_selectedCityName (${_destinations.length})',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: FuntaColors.onSurface,
-              ),
-            ),
-            GestureDetector(
-              onTap: _clearSearch,
-              child: const Text(
-                'Clear',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: FuntaColors.primary,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (_isLoadingCatalog)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: CircularProgressIndicator(
-                strokeWidth: 2.2,
-                color: FuntaColors.primaryContainer,
-              ),
-            ),
-          )
-        else if (_destinations.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: FuntaColors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              'No places match "$_searchQuery" in $_selectedCityName.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: FuntaColors.onSurfaceVariant,
-              ),
-            ),
-          )
-        else
-          Column(
-            children: [
-              for (int i = 0; i < _destinations.length; i++) ...[
-                _buildSearchResultRow(_destinations[i]),
-                if (i < _destinations.length - 1) const SizedBox(height: 8),
-              ],
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildSearchResultRow(FuntaDestinationItem dest) {
-    return Material(
-      color: FuntaColors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: () => _openDestinationDetails(dest),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: _buildDestinationImage(dest, height: 48),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      dest.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${dest.categoryLabel} · ${dest.duration} · ${dest.distance}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: FuntaColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: FuntaColors.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSmartPlannerBanner() {
     return Container(
       width: double.infinity,
@@ -1572,7 +1401,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0E006A).withValues(alpha: 0.4),
+                          color: FuntaColors.onPrimaryFixed.withValues(alpha: 0.4),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: const Text(
@@ -1721,7 +1550,8 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (context, index) {
               final city = funtaFestivalCityFilters[index];
               final active = _selectedFestivalCity == city;
-              final label = city == 'All' ? 'All (${_festivals.length})' : city;
+              final label =
+                  city == 'All' ? 'All (${_festivals.length})' : city;
               return Material(
                 color: active
                     ? FuntaColors.primaryContainer
@@ -1776,13 +1606,7 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: FuntaColors.surfaceContainer),
-          boxShadow: [
-            BoxShadow(
-              color: FuntaColors.onSurface.withValues(alpha: 0.1),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          boxShadow: FuntaShadows.soft,
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -2129,9 +1953,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               children: [
                 Text(
-                  _searchQuery.trim().isNotEmpty
-                      ? 'No destinations match "$_searchQuery" in $cityName'
-                      : 'No $_selectedCategory destinations in $cityName',
+                  'No $_selectedCategory destinations in $cityName',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 14,
@@ -2142,10 +1964,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 6),
                 TextButton(
                   onPressed: () {
-                    _searchDebounce?.cancel();
-                    _searchCtrl.clear();
                     setState(() {
-                      _searchQuery = '';
                       _selectedCategory = 'All';
                     });
                     _loadCityDestinations(forceRefresh: true);
