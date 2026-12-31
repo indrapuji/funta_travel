@@ -108,25 +108,25 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
     }
     _gpsSub = FuntaLocationService.instance
         .watchLivePosition(
-          distanceFilterMeters: 20,
-          requestPermissionIfNeeded: requestPermission,
-        )
+      distanceFilterMeters: 20,
+      requestPermissionIfNeeded: requestPermission,
+    )
         .listen(
-          (pos) {
-            if (!mounted) return;
-            setState(() {
-              _livePosition = pos;
-              _isGpsActive = true;
-            });
-            _evaluateProximity(pos);
-          },
-          onDone: () {
-            if (!mounted) return;
-            setState(() {
-              _isGpsActive = _livePosition != null;
-            });
-          },
-        );
+      (pos) {
+        if (!mounted) return;
+        setState(() {
+          _livePosition = pos;
+          _isGpsActive = true;
+        });
+        _evaluateProximity(pos);
+      },
+      onDone: () {
+        if (!mounted) return;
+        setState(() {
+          _isGpsActive = _livePosition != null;
+        });
+      },
+    );
   }
 
   Future<void> _enableOrRefreshGps() async {
@@ -429,8 +429,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
         onPressed: () {
           if (!mounted) return;
           setState(() {
-            final replaceIdx =
-                _activeStops.indexWhere((s) => s.id == alt.id);
+            final replaceIdx = _activeStops.indexWhere((s) => s.id == alt.id);
             if (replaceIdx >= 0) {
               _activeStops[replaceIdx] = oldStop;
             } else {
@@ -542,7 +541,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
 
   int get _progressPct => (_progressRatio * 100).round();
 
-  ActiveTransportKey get _modeKey => ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
+  ActiveTransportKey get _modeKey =>
+      ActiveSingleDayTripService.resolveActiveTransport(widget.transport);
 
   ActiveTransportMeta get _modeMeta => kActiveTransportMeta[_modeKey]!;
 
@@ -764,8 +764,7 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
               ActiveTripHeader(
                 title: modeMeta.headerTitle,
                 subtitle: '${widget.tripName} · Live',
-                onBack: widget.onBack ??
-                    () => Navigator.of(context).maybePop(),
+                onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
                 backTooltip: 'Back to Itinerary',
               ),
 
@@ -806,8 +805,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                                 isRequestingGps: _isRequestingGps,
                                 nearestStopName: nearest?.stop.name,
                                 nearestDistanceMeters: nearest?.distanceMeters,
-                                isOfflineCached:
-                                    progressService.isTripOfflineCached(tripKey),
+                                isOfflineCached: progressService
+                                    .isTripOfflineCached(tripKey),
                                 offlineCachedAt:
                                     progressService.offlineCachedAt(tripKey),
                                 onEnableOrRefreshGps: _enableOrRefreshGps,
@@ -1013,6 +1012,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                               ShareItineraryDay(
                                 dayNumber: 1,
                                 distLabel: widget.distLabel,
+                                estimatedTicketsIdr: cost.tickets,
+                                estimatedTransportIdr: cost.transport,
                                 stops: [
                                   for (int i = 0; i < _activeStops.length; i++)
                                     ShareItineraryStop(
@@ -1409,9 +1410,8 @@ class _ActiveSingleDayTripScreenState extends State<ActiveSingleDayTripScreen> {
                     ? Icons.warning_amber_rounded
                     : Icons.update_rounded,
                 size: 16,
-                color: riskCount > 0
-                    ? FuntaColors.amberInk
-                    : FuntaColors.primary,
+                color:
+                    riskCount > 0 ? FuntaColors.amberInk : FuntaColors.primary,
               ),
               const SizedBox(width: 6),
               Expanded(

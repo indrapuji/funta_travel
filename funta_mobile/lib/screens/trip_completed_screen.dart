@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/multi_day_guide_catalog.dart';
 import '../models/multi_day_models.dart';
+import '../services/active_multi_day_trip_service.dart';
 import '../services/active_trip_progress_service.dart';
 import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
@@ -35,8 +36,8 @@ class _CompletedTransportMeta {
   });
 }
 
-const Map<FuntaTransportKey, _CompletedTransportMeta>
-    _kCompletedTransportMeta = {
+const Map<FuntaTransportKey, _CompletedTransportMeta> _kCompletedTransportMeta =
+    {
   FuntaTransportKey.transit: _CompletedTransportMeta(
     key: FuntaTransportKey.transit,
     shortLabel: 'Transit',
@@ -173,6 +174,14 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
     }
   }
 
+  void _handleMyTrips() {
+    if (widget.onMyTrips != null) {
+      widget.onMyTrips!();
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
   _CompletedTransportMeta get _transportMeta =>
       _kCompletedTransportMeta[resolveMultiDayTransportKey(widget.transport)]!;
 
@@ -208,7 +217,8 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
           : '${MultiDayFormatters.formatWithCommas((_totalDistance * 19.83).round())} kcal',
       FuntaTransportKey.walking => isDefaultJakarta3Day
           ? '28,400'
-          : MultiDayFormatters.formatWithCommas((_totalDistance * 396.65).round()),
+          : MultiDayFormatters.formatWithCommas(
+              (_totalDistance * 396.65).round()),
       FuntaTransportKey.transit => isDefaultJakarta3Day
           ? '1h 52m'
           : MultiDayFormatters.formatDurationCompact(_plans.length * 37),
@@ -234,6 +244,41 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                 actions: [
                   IconButton(
                     onPressed: () {
+                      int totalTickets = 0;
+                      int totalTransit = 0;
+                      final shareDays = <ShareItineraryDay>[];
+                      for (final p in _plans) {
+                        final c = ActiveMultiDayTripService.calcPlanCost(
+                          plan: p,
+                          city: _inferredCity,
+                          hotel: widget.hotel,
+                          transport: widget.transport,
+                          modeKey: modeMeta.key,
+                          isCustomTrip: widget.isCustomTrip,
+                        );
+                        totalTickets += c.tickets;
+                        totalTransit += c.transit;
+                        shareDays.add(
+                          ShareItineraryDay(
+                            dayNumber: p.day,
+                            theme: p.theme,
+                            distLabel: '${p.distKm.toStringAsFixed(1)} km',
+                            estimatedTicketsIdr: c.tickets,
+                            estimatedTransportIdr: c.transit,
+                            stops: [
+                              for (final s in p.stops)
+                                ShareItineraryStop(
+                                  name: s.name,
+                                  area: s.area,
+                                  costLabel: resolveMultiDayStopFee(
+                                    s.id,
+                                    isCustomTrip: widget.isCustomTrip,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }
                       showItineraryShareSheet(
                         context,
                         tripName: widget.tripName,
@@ -242,23 +287,9 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                         isMulti: true,
                         totalDistanceLabel:
                             '${_totalDistance.toStringAsFixed(1)} km',
-                        estimatedTicketsIdr: 0,
-                        estimatedTransportIdr: 0,
-                        days: [
-                          for (final p in _plans)
-                            ShareItineraryDay(
-                              dayNumber: p.day,
-                              theme: p.theme,
-                              distLabel: '${p.distKm.toStringAsFixed(1)} km',
-                              stops: [
-                                for (final s in p.stops)
-                                  ShareItineraryStop(
-                                    name: s.name,
-                                    area: s.area,
-                                  ),
-                              ],
-                            ),
-                        ],
+                        estimatedTicketsIdr: totalTickets,
+                        estimatedTransportIdr: totalTransit,
+                        days: shareDays,
                       );
                     },
                     icon: const Icon(
@@ -274,13 +305,15 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    onPressed: widget.onMyTrips ?? _handleBack,
+                    onPressed: () {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    },
                     icon: const Icon(
                       Icons.close_rounded,
                       size: 20,
                       color: FuntaColors.onSurface,
                     ),
-                    tooltip: 'Close trip recap',
+                    tooltip: 'Back to Home',
                     style: IconButton.styleFrom(
                       backgroundColor: FuntaColors.surfaceContainerLow,
                       minimumSize: const Size(40, 40),
@@ -622,7 +655,7 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
                     child: InkWell(
-                      onTap: widget.onMyTrips ?? _handleBack,
+                      onTap: _handleMyTrips,
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -680,7 +713,10 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                         ],
                       ),
                       child: ElevatedButton(
-                        onPressed: widget.onPlanNextTrip ?? widget.onMyTrips,
+                        onPressed: () {
+                          Navigator.of(context, rootNavigator: true)
+                              .popUntil((route) => route.isFirst);
+                        },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: FuntaColors.primaryContainer,
                           foregroundColor: FuntaColors.onPrimaryContainer,
@@ -695,14 +731,14 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Plan Next Trip',
+                              'Exit',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             SizedBox(width: 8),
-                            Icon(Icons.add_circle_outline_rounded, size: 20),
+                            Icon(Icons.exit_to_app_rounded, size: 20),
                           ],
                         ),
                       ),

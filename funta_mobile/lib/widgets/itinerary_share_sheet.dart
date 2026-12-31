@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import '../utils/funta_formatters.dart';
+import '../utils/funta_transport.dart';
 import 'common/funta_bottom_sheet.dart';
 
 class ShareItineraryStop {
@@ -25,12 +26,16 @@ class ShareItineraryDay {
   final int dayNumber;
   final String theme;
   final String distLabel;
+  final int estimatedTicketsIdr;
+  final int estimatedTransportIdr;
   final List<ShareItineraryStop> stops;
 
   const ShareItineraryDay({
     required this.dayNumber,
     this.theme = '',
     this.distLabel = '',
+    this.estimatedTicketsIdr = 0,
+    this.estimatedTransportIdr = 0,
     required this.stops,
   });
 }
@@ -140,7 +145,9 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
       for (final day in widget.days) {
         if (widget.days.length > 1 || widget.isMulti) {
           final header = StringBuffer('Hari ${day.dayNumber}');
-          if (day.theme.trim().isNotEmpty) header.write(' — ${day.theme.trim()}');
+          if (day.theme.trim().isNotEmpty) {
+            header.write(' — ${day.theme.trim()}');
+          }
           if (day.distLabel.trim().isNotEmpty) {
             header.write(' (${day.distLabel.trim()})');
           }
@@ -164,29 +171,80 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
       }
     }
 
-    if (_includeEstimate && estTotal > 0) {
+    if (_includeEstimate) {
       buf.writeln();
-      buf.writeln('💰 Estimasi Biaya');
-      if (widget.estimatedTicketsIdr > 0) {
-        buf.writeln(
-          '- Tiket masuk: ${FuntaFormatters.formatRupiah(widget.estimatedTicketsIdr, freeLabel: 'Rp 0')}',
-        );
+      buf.writeln('💰 Detail Perkiraan Biaya');
+      final transportInfo = funtaTransportInfoFor(widget.transport);
+      final ticketLabel = widget.estimatedTicketsIdr > 0
+          ? FuntaFormatters.formatRupiah(
+              widget.estimatedTicketsIdr,
+              freeLabel: 'Rp 0',
+            )
+          : 'Gratis (Rp 0)';
+      buf.writeln('- Tiket masuk destinasi: $ticketLabel');
+
+      for (final day in widget.days) {
+        for (final s in day.stops) {
+          final parsed = FuntaFormatters.parseRupiah(s.costLabel);
+          if (parsed > 0) {
+            final dayTag = (widget.days.length > 1 || widget.isMulti)
+                ? ' [Hari ${day.dayNumber}]'
+                : '';
+            buf.writeln('  • ${s.name}$dayTag: ${s.costLabel.trim()}');
+          }
+        }
       }
-      if (widget.estimatedTransportIdr > 0) {
-        buf.writeln(
-          '- Transport/Parkir: ${FuntaFormatters.formatRupiah(widget.estimatedTransportIdr, freeLabel: 'Rp 0')}',
-        );
+
+      final transportFeeTitle = switch (transportInfo.key) {
+        FuntaTransportKey.driving => 'Estimasi parkir (${widget.transport})',
+        FuntaTransportKey.transit => 'Transportasi umum (${widget.transport})',
+        FuntaTransportKey.walking => 'Transportasi (${widget.transport})',
+        FuntaTransportKey.cycling => 'Transportasi (${widget.transport})',
+      };
+      final transportValueLabel = widget.estimatedTransportIdr > 0
+          ? FuntaFormatters.formatRupiah(
+              widget.estimatedTransportIdr,
+              freeLabel: 'Rp 0',
+            )
+          : 'Gratis (Rp 0)';
+      buf.writeln('- $transportFeeTitle: $transportValueLabel');
+
+      final daysWithCost = widget.days
+          .where((d) => d.estimatedTicketsIdr + d.estimatedTransportIdr > 0)
+          .toList();
+      if ((widget.days.length > 1 || widget.isMulti) &&
+          daysWithCost.isNotEmpty) {
+        buf.writeln('- Rincian biaya per hari:');
+        for (final day in widget.days) {
+          final dayTotal = day.estimatedTicketsIdr + day.estimatedTransportIdr;
+          final dTicket = FuntaFormatters.formatRupiah(
+            day.estimatedTicketsIdr,
+            freeLabel: 'Rp 0',
+          );
+          final dTrans = FuntaFormatters.formatRupiah(
+            day.estimatedTransportIdr,
+            freeLabel: 'Rp 0',
+          );
+          final dTot =
+              FuntaFormatters.formatRupiah(dayTotal, freeLabel: 'Rp 0');
+          buf.writeln(
+            '  • Hari ${day.dayNumber}: $dTot (Tiket $dTicket + Transport/Parkir $dTrans)',
+          );
+        }
       }
-      buf.writeln(
-        '- Total estimasi: ${FuntaFormatters.formatRupiah(estTotal, freeLabel: 'Rp 0')}',
-      );
+
+      final totalCostLabel = estTotal > 0
+          ? FuntaFormatters.formatRupiah(estTotal, freeLabel: 'Rp 0')
+          : 'Gratis (Rp 0)';
+      buf.writeln('- Total perkiraan biaya: $totalCostLabel');
     }
 
     if (_includeExpenses && expenses.isNotEmpty) {
       buf.writeln();
       buf.writeln('🧾 Realisasi Pengeluaran Aktual');
       for (final exp in expenses) {
-        final note = exp.note.trim().isNotEmpty ? exp.note.trim() : exp.category.label;
+        final note =
+            exp.note.trim().isNotEmpty ? exp.note.trim() : exp.category.label;
         final dayPart = exp.dayNumber != null ? ' (Hari ${exp.dayNumber})' : '';
         buf.writeln(
           '- $note$dayPart: ${FuntaFormatters.formatRupiah(exp.amountIdr, freeLabel: 'Rp 0')}',
@@ -231,9 +289,44 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     setState(() {
-      _statusMessage = 'Ringkasan itinerary berhasil disalin! Siap ditempel ke WhatsApp atau catatan.';
+      _statusMessage =
+          'Ringkasan itinerary berhasil disalin! Siap ditempel ke WhatsApp atau catatan.';
       _isErrorStatus = false;
     });
+  }
+
+  Future<void> _shareWhatsApp(String text) async {
+    final uri = Uri.parse(
+      'https://wa.me/?text=${Uri.encodeComponent(text)}',
+    );
+    try {
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!mounted) return;
+      if (launched) {
+        setState(() {
+          _statusMessage =
+              'Membuka WhatsApp dengan ringkasan & estimasi biaya.';
+          _isErrorStatus = false;
+        });
+      } else {
+        await Clipboard.setData(ClipboardData(text: text));
+        if (!mounted) return;
+        setState(() {
+          _statusMessage =
+              'WhatsApp tidak tersedia. Teks disalin, siap ditempel manual.';
+          _isErrorStatus = false;
+        });
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (!mounted) return;
+      setState(() {
+        _statusMessage =
+            'Tidak bisa membuka WhatsApp. Teks disalin, siap ditempel manual.';
+        _isErrorStatus = false;
+      });
+    }
   }
 
   Future<void> _shareEmail(String text) async {
@@ -245,7 +338,8 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
       },
     );
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!mounted) return;
       if (launched) {
         setState(() {
@@ -254,7 +348,8 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
         });
       } else {
         setState(() {
-          _statusMessage = 'Aplikasi email tidak tersedia. Gunakan tombol Salin Teks.';
+          _statusMessage =
+              'Aplikasi email tidak tersedia. Gunakan tombol Salin Teks.';
           _isErrorStatus = true;
         });
       }
@@ -276,8 +371,6 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
       builder: (context, _) {
         final hasExpenses = service.expensesForTrip(_tripKey).isNotEmpty;
         final hasJournals = service.journalsForTrip(_tripKey).isNotEmpty;
-        final estTotal =
-            widget.estimatedTicketsIdr + widget.estimatedTransportIdr;
         final previewText = _buildSummaryText();
 
         return FuntaBottomSheetScaffold(
@@ -285,12 +378,24 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
           subtitle: widget.tripName,
           footer: Row(
             children: [
+              OutlinedButton(
+                onPressed: () => _shareEmail(previewText),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: FuntaColors.primary,
+                  side: const BorderSide(color: FuntaColors.primary),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Icon(Icons.mail_outline_rounded, size: 18),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _shareEmail(previewText),
-                  icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                  onPressed: () => _copyText(previewText),
+                  icon: const Icon(Icons.copy_rounded, size: 17),
                   label: const Text(
-                    'Email',
+                    'Salin',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -304,22 +409,22 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 flex: 2,
                 child: ElevatedButton.icon(
-                  onPressed: () => _copyText(previewText),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  onPressed: () => _shareWhatsApp(previewText),
+                  icon: const Icon(Icons.chat_rounded, size: 18),
                   label: const Text(
-                    'Salin Teks',
+                    'WhatsApp',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: FuntaColors.primary,
-                    foregroundColor: FuntaColors.onPrimary,
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: const StadiumBorder(),
                     elevation: 0,
@@ -353,14 +458,13 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
                         () => _includeSchedule = !_includeSchedule,
                       ),
                     ),
-                    if (estTotal > 0)
-                      _ToggleFilterChip(
-                        label: 'Estimasi Biaya',
-                        selected: _includeEstimate,
-                        onTap: () => setState(
-                          () => _includeEstimate = !_includeEstimate,
-                        ),
+                    _ToggleFilterChip(
+                      label: 'Estimasi Biaya',
+                      selected: _includeEstimate,
+                      onTap: () => setState(
+                        () => _includeEstimate = !_includeEstimate,
                       ),
+                    ),
                     if (hasExpenses)
                       _ToggleFilterChip(
                         label: 'Pengeluaran Aktual',
@@ -386,8 +490,7 @@ class _ItineraryShareSheetState extends State<_ItineraryShareSheet> {
                     color: FuntaColors.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color:
-                          FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
                     ),
                   ),
                   child: SelectableText(
@@ -452,9 +555,8 @@ class _ToggleFilterChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: selected
-              ? FuntaColors.onPrimary
-              : FuntaColors.onSurfaceVariant,
+          color:
+              selected ? FuntaColors.onPrimary : FuntaColors.onSurfaceVariant,
         ),
       ),
       selected: selected,

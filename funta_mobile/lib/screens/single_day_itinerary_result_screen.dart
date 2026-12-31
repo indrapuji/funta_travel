@@ -790,6 +790,8 @@ class _SingleDayItineraryResultScreenState
                               dayNumber: 1,
                               distLabel:
                                   '${_totalDistKm.toStringAsFixed(1)} km',
+                              estimatedTicketsIdr: cost.tickets,
+                              estimatedTransportIdr: cost.transit,
                               stops: [
                                 for (int i = 0; i < _stops.length; i++)
                                   ShareItineraryStop(

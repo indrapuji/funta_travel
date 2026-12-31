@@ -163,9 +163,8 @@ class _MultiDayItineraryResultScreenState
           )
         : origin;
     final hotelName = _draft.hotel.split(',').first.trim();
-    final endName = _hasCustomEnd
-        ? _draft.endLocation!.split(',').first.trim()
-        : hotelName;
+    final endName =
+        _hasCustomEnd ? _draft.endLocation!.split(',').first.trim() : hotelName;
     final travelMode = SmartLoopService.normalizeTravelMode(_draft.transport);
     final updated = <int, Map<String, dynamic>>{};
     final updatedPlans = List<ActiveTripDayPlan>.from(_dayPlans);
@@ -221,9 +220,8 @@ class _MultiDayItineraryResultScreenState
               distKm: distKm != null
                   ? double.parse(distKm.toStringAsFixed(1))
                   : dp.distKm,
-              transitMin: (sec != null && sec > 0)
-                  ? (sec / 60).round()
-                  : dp.transitMin,
+              transitMin:
+                  (sec != null && sec > 0) ? (sec / 60).round() : dp.transitMin,
               stops: dp.stops,
             );
           } catch (_) {
@@ -292,9 +290,7 @@ class _MultiDayItineraryResultScreenState
         detail: isReturn
             ? 'Hotel Basement Parking'
             : '${toName.split('(').first.trim()} Parking Lot',
-        costBadge: isReturn
-            ? 'Included'
-            : MultiDayFormatters.formatRupiah(fee),
+        costBadge: isReturn ? 'Included' : MultiDayFormatters.formatRupiah(fee),
         costIdr: fee,
       );
     }
@@ -764,14 +760,15 @@ class _MultiDayItineraryResultScreenState
                                 totalTickets += c.tickets;
                                 totalTransit += c.transit;
                                 totalDist += p.distKm;
-                                final sched =
-                                    _computeDaySchedule(p, dayIdx: d);
+                                final sched = _computeDaySchedule(p, dayIdx: d);
                                 shareDays.add(
                                   ShareItineraryDay(
                                     dayNumber: p.day,
                                     theme: p.theme,
                                     distLabel:
                                         '${p.distKm.toStringAsFixed(1)} km',
+                                    estimatedTicketsIdr: c.tickets,
+                                    estimatedTransportIdr: c.transit,
                                     stops: [
                                       for (int i = 0; i < p.stops.length; i++)
                                         ShareItineraryStop(
@@ -780,6 +777,10 @@ class _MultiDayItineraryResultScreenState
                                           timeRange: i < sched.stops.length
                                               ? sched.stops[i].timeRange
                                               : '',
+                                          costLabel: resolveMultiDayStopFee(
+                                            p.stops[i].id,
+                                            isCustomTrip: true,
+                                          ),
                                         ),
                                     ],
                                   ),
@@ -927,7 +928,9 @@ class _MultiDayItineraryResultScreenState
     final adjustments = daySchedule.adjustmentNotes.isNotEmpty
         ? daySchedule.adjustmentNotes
         : (data['schedule_adjustments'] is List
-            ? (data['schedule_adjustments'] as List).whereType<String>().toList()
+            ? (data['schedule_adjustments'] as List)
+                .whereType<String>()
+                .toList()
             : const <String>[]);
     final hours = daySchedule.warnings.isNotEmpty
         ? daySchedule.warnings
@@ -1152,15 +1155,25 @@ class _MultiDayItineraryResultScreenState
           Row(
             children: [
               Expanded(
-                child: TripHeroStatTile(value: '$totalStops Stops', label: 'Total Route', backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
+                child: TripHeroStatTile(
+                    value: '$totalStops Stops',
+                    label: 'Total Route',
+                    backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: TripHeroStatTile(value: '${totalDist.toStringAsFixed(1)} km', label: 'Loop Distance', backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
+                child: TripHeroStatTile(
+                    value: '${totalDist.toStringAsFixed(1)} km',
+                    label: 'Loop Distance',
+                    backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: TripHeroStatTile(value: MultiDayFormatters.formatDurationHourMin(totalTransit), label: modeMeta.estTravelLabel, backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
+                child: TripHeroStatTile(
+                    value:
+                        MultiDayFormatters.formatDurationHourMin(totalTransit),
+                    label: modeMeta.estTravelLabel,
+                    backgroundColor: _kOnPrimaryFixed.withValues(alpha: 0.25)),
               ),
             ],
           ),
@@ -1453,8 +1466,7 @@ class _MultiDayItineraryResultScreenState
           labelText: isCustomEnd
               ? 'Stop ${stops.length} → Finish'
               : 'Stop ${stops.length} → Return',
-          timeText:
-              '${legMins.length > stops.length ? legMins.last : 15} min',
+          timeText: '${legMins.length > stops.length ? legMins.last : 15} min',
           legMin: legMins.length > stops.length ? legMins.last : 15,
           toId: 'return',
           toName: isCustomEnd ? _endShort : _draft.hotel,
@@ -1469,9 +1481,8 @@ class _MultiDayItineraryResultScreenState
         _buildAnchorCard(
           isStart: false,
           badgeText: 'FINISH · $returnTimeStr',
-          title: isCustomEnd
-              ? 'Arrive at $_endShort'
-              : 'Back at ${_draft.hotel}',
+          title:
+              isCustomEnd ? 'Arrive at $_endShort' : 'Back at ${_draft.hotel}',
           trailingWidget: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
@@ -1613,7 +1624,8 @@ class _MultiDayItineraryResultScreenState
     final isWalkUnderpass = showPublic &&
         guide.how != null &&
         guide.how!.trim().toLowerCase().startsWith('walk');
-    final icon = isWalkUnderpass ? Icons.directions_walk_rounded : modeMeta.icon;
+    final icon =
+        isWalkUnderpass ? Icons.directions_walk_rounded : modeMeta.icon;
 
     Widget content;
     if (showPublic && guide.rides != null && guide.rides!.length > 1) {
@@ -1662,9 +1674,16 @@ class _MultiDayItineraryResultScreenState
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TripMiniBadge(text: guide.price, backgroundColor: FuntaColors.tertiaryFixed.withValues(alpha: 0.85), foregroundColor: FuntaColors.onTertiaryFixed),
+                    TripMiniBadge(
+                        text: guide.price,
+                        backgroundColor:
+                            FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                        foregroundColor: FuntaColors.onTertiaryFixed),
                     const SizedBox(width: 4),
-                    TripMiniBadge(text: timeText, backgroundColor: FuntaColors.primaryFixed, foregroundColor: FuntaColors.onPrimaryFixedVariant),
+                    TripMiniBadge(
+                        text: timeText,
+                        backgroundColor: FuntaColors.primaryFixed,
+                        foregroundColor: FuntaColors.onPrimaryFixedVariant),
                   ],
                 ),
               ],
@@ -1758,11 +1777,14 @@ class _MultiDayItineraryResultScreenState
                       ),
                     ),
                     const SizedBox(width: 6),
-                    TripMiniBadge(text: guide.rides![rIdx].fare, backgroundColor: guide.rides![rIdx].fare == 'Included'
-                          ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
-                          : FuntaColors.tertiaryFixed.withValues(alpha: 0.7), foregroundColor: guide.rides![rIdx].fare == 'Included'
-                          ? FuntaColors.onPrimaryFixedVariant
-                          : FuntaColors.onTertiaryFixed),
+                    TripMiniBadge(
+                        text: guide.rides![rIdx].fare,
+                        backgroundColor: guide.rides![rIdx].fare == 'Included'
+                            ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
+                            : FuntaColors.tertiaryFixed.withValues(alpha: 0.7),
+                        foregroundColor: guide.rides![rIdx].fare == 'Included'
+                            ? FuntaColors.onPrimaryFixedVariant
+                            : FuntaColors.onTertiaryFixed),
                   ],
                 ),
               ),
@@ -1803,9 +1825,16 @@ class _MultiDayItineraryResultScreenState
                   ),
                 ),
                 const SizedBox(width: 6),
-                TripMiniBadge(text: guide.price, backgroundColor: FuntaColors.tertiaryFixed.withValues(alpha: 0.85), foregroundColor: FuntaColors.onTertiaryFixed),
+                TripMiniBadge(
+                    text: guide.price,
+                    backgroundColor:
+                        FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                    foregroundColor: FuntaColors.onTertiaryFixed),
                 const SizedBox(width: 4),
-                TripMiniBadge(text: timeText, backgroundColor: FuntaColors.primaryFixed, foregroundColor: FuntaColors.onPrimaryFixedVariant),
+                TripMiniBadge(
+                    text: timeText,
+                    backgroundColor: FuntaColors.primaryFixed,
+                    foregroundColor: FuntaColors.onPrimaryFixedVariant),
               ],
             ),
             const SizedBox(height: 3),
@@ -1854,13 +1883,19 @@ class _MultiDayItineraryResultScreenState
                   ),
                 ),
                 const SizedBox(width: 6),
-                TripMiniBadge(text: nonTransit.costBadge, backgroundColor: nonTransit.costBadge == 'Included'
-                      ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
-                      : FuntaColors.tertiaryFixed.withValues(alpha: 0.85), foregroundColor: nonTransit.costBadge == 'Included'
-                      ? FuntaColors.onPrimaryFixedVariant
-                      : FuntaColors.onTertiaryFixed),
+                TripMiniBadge(
+                    text: nonTransit.costBadge,
+                    backgroundColor: nonTransit.costBadge == 'Included'
+                        ? FuntaColors.primaryFixed.withValues(alpha: 0.8)
+                        : FuntaColors.tertiaryFixed.withValues(alpha: 0.85),
+                    foregroundColor: nonTransit.costBadge == 'Included'
+                        ? FuntaColors.onPrimaryFixedVariant
+                        : FuntaColors.onTertiaryFixed),
                 const SizedBox(width: 4),
-                TripMiniBadge(text: timeText, backgroundColor: FuntaColors.primaryFixed, foregroundColor: FuntaColors.onPrimaryFixedVariant),
+                TripMiniBadge(
+                    text: timeText,
+                    backgroundColor: FuntaColors.primaryFixed,
+                    foregroundColor: FuntaColors.onPrimaryFixedVariant),
               ],
             ),
             const SizedBox(height: 3),
@@ -2002,7 +2037,10 @@ class _MultiDayItineraryResultScreenState
                     ),
                   ),
                   const SizedBox(width: 8),
-                  TripMiniBadge(text: '${schedule.lunchDurationMin}m', backgroundColor: FuntaColors.amberSurface, foregroundColor: FuntaColors.amberDarkInk),
+                  TripMiniBadge(
+                      text: '${schedule.lunchDurationMin}m',
+                      backgroundColor: FuntaColors.amberSurface,
+                      foregroundColor: FuntaColors.amberDarkInk),
                 ],
               ),
             ),
@@ -2031,7 +2069,9 @@ class _MultiDayItineraryResultScreenState
         child: Row(
           children: [
             Icon(
-              isWarning ? Icons.schedule_rounded : Icons.access_time_filled_rounded,
+              isWarning
+                  ? Icons.schedule_rounded
+                  : Icons.access_time_filled_rounded,
               size: 14,
               color: fg,
             ),
@@ -2160,9 +2200,15 @@ class _MultiDayItineraryResultScreenState
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                TripMiniBadge(text: MultiDayFormatters.formatDurationHourMin(
-                                    displayDur,
-                                  ), backgroundColor: FuntaColors.surfaceContainer, foregroundColor: FuntaColors.onSurfaceVariant),
+                                TripMiniBadge(
+                                    text: MultiDayFormatters
+                                        .formatDurationHourMin(
+                                      displayDur,
+                                    ),
+                                    backgroundColor:
+                                        FuntaColors.surfaceContainer,
+                                    foregroundColor:
+                                        FuntaColors.onSurfaceVariant),
                               ],
                             ),
                           ),
@@ -2402,5 +2448,4 @@ class _MultiDayItineraryResultScreenState
       ),
     );
   }
-
 }

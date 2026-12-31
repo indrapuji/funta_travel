@@ -18,6 +18,8 @@ import 'single_day_create_trip_screen.dart';
 import 'multi_day_itinerary_result_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import 'single_day_itinerary_result_screen.dart';
+import 'trip_completed_screen.dart';
+import 'single_day_trip_completed_screen.dart';
 import '../widgets/common/funta_toast.dart';
 import '../utils/trip_display_helpers.dart';
 import '../widgets/common/funta_card.dart';
@@ -175,6 +177,7 @@ class _SavedCircularFlowData {
   final String? returnTime;
   final List<String> stopIds;
   final SavedTripSnapshot? savedSnapshot;
+  final String? repoTripId;
 
   const _SavedCircularFlowData({
     required this.id,
@@ -194,6 +197,7 @@ class _SavedCircularFlowData {
     this.returnTime,
     this.stopIds = const [],
     this.savedSnapshot,
+    this.repoTripId,
   });
 }
 
@@ -234,7 +238,6 @@ const Map<_TripTab, _TripEmptyCopy> _emptyCopyByTab = {
     secondaryLabel: 'Create a New Trip',
   ),
 };
-
 
 const List<String> _kPresetCityFilters = [
   'All Cities',
@@ -1051,6 +1054,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               totalDays: trip.destinationCount > 4 ? 3 : 1,
               destination: trip.city,
               hotelFull: trip.hotel.trim().isNotEmpty ? trip.hotel : trip.city,
+              repoTripId: trip.id,
             ),
         ];
 
@@ -1137,6 +1141,49 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     return snap.isCustom
         ? 'Build From Scratch · $transportShort'
         : 'Est. $cost · $transportShort';
+  }
+
+  Future<void> _confirmAndDeleteSavedRoute({
+    required String title,
+    required String subtitle,
+    SavedTripSnapshot? snapshot,
+    String? presetRouteId,
+    String? repoTripId,
+  }) async {
+    final confirmed = await FuntaPopupDialog.showWarning(
+      context,
+      title: 'Delete Saved Trip?',
+      description:
+          'Remove "$title" from your Saved tab? You can always bookmark or save it again later.',
+      headerBadgeText: 'Saved Trips',
+      statusPillText: 'Remove from Saved',
+      primaryButtonText: 'Yes, Delete',
+      secondaryButtonText: 'Cancel',
+      contextCard: FuntaPopupContextCard(
+        icon: Icons.delete_outline_rounded,
+        title: title,
+        subtitle: subtitle,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    if (snapshot != null) {
+      ActiveTripProgressService.instance.removeSavedTrip(snapshot.id);
+    }
+    if (presetRouteId != null && _savedRouteIds.contains(presetRouteId)) {
+      setState(() {
+        _savedRouteIds.remove(presetRouteId);
+      });
+    }
+    if (repoTripId != null && _trips.any((t) => t.id == repoTripId)) {
+      setState(() {
+        _trips = _trips.where((t) => t.id != repoTripId).toList();
+      });
+    }
+    widget.onTripsChanged?.call();
+    if (mounted) {
+      showFuntaToast(context, 'Removed "$title" from Saved.');
+    }
   }
 
   Widget _buildCityFilterRow() {
@@ -1588,17 +1635,55 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   }
 
   Widget _buildLatestCompletedCard(_CompletedSnapshotRecord record) {
-    final onViewRecap = (record.multiDay != null || record.singleDay != null)
-        ? () => _openActiveSnapshot(
-              multi: record.multiDay,
-              single: record.singleDay,
-            )
-        : () => _openRoutePreview(
-              isMulti: record.isMulti,
-              totalDays: record.totalDays,
+    void onViewRecap() {
+      if (record.multiDay != null) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TripCompletedScreen(
+              tripName: record.multiDay!.tripName,
+              hotel: record.multiDay!.hotel,
+              transport: record.multiDay!.transport,
+              dayPlans: record.multiDay!.dayPlans,
+              visitedMap: record.multiDay!.visitedMap,
+              isCustomTrip: record.multiDay!.isCustomTrip,
+            ),
+          ),
+        );
+      } else if (record.singleDay != null) {
+        final s = record.singleDay!;
+        final stops = s.stops
+            .map((st) => SingleDayCompletedStop(
+                  id: st.id,
+                  name: st.name,
+                  area: st.area,
+                  time: st.time,
+                  imageAsset: st.imageAsset,
+                ))
+            .toList();
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => SingleDayTripCompletedScreen(
+              tripName: s.tripName,
+              hotel: s.hotel,
+              transport: s.transport,
+              distLabel: s.distLabel,
+              stops: stops,
+              visitedIds: s.visitedIds,
+              isCustom: s.isCustom,
+            ),
+          ),
+        );
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TripCompletedScreen(
               tripName: record.tripName,
               hotel: record.hotel,
-            );
+            ),
+          ),
+        );
+      }
+    }
 
     return _buildHeroRouteCard(
       imageAsset: record.imageAsset,
@@ -1638,6 +1723,11 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       footerIcon: Icons.directions_transit_rounded,
       footerLabel: route.transitLabel,
       ctaLabel: 'Use Route',
+      onDeleteTap: () => _confirmAndDeleteSavedRoute(
+        title: route.title,
+        subtitle: '${route.durationLabel} · ${route.origin}',
+        presetRouteId: route.id,
+      ),
       onCtaTap: () => _openPresetOrDynamicRoute(
         isMulti: route.isMulti,
         totalDays: route.totalDays,
@@ -1674,6 +1764,11 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       footerIcon: Icons.directions_transit_rounded,
       footerLabel: '${snap.transport} · Ready',
       ctaLabel: 'Use Route',
+      onDeleteTap: () => _confirmAndDeleteSavedRoute(
+        title: snap.tripName,
+        subtitle: '$loopLabel · $hotelShort',
+        snapshot: snap,
+      ),
       onCtaTap: () => _openSavedSnapshot(snap),
     );
   }
@@ -1698,6 +1793,11 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       footerIcon: Icons.calendar_today_rounded,
       footerLabel: trip.dateRange,
       ctaLabel: 'Use Route',
+      onDeleteTap: () => _confirmAndDeleteSavedRoute(
+        title: trip.title,
+        subtitle: '$days-Day Loop · $cityShort',
+        repoTripId: trip.id,
+      ),
       onCtaTap: () => _openPresetOrDynamicRoute(
         isMulti: isMulti,
         totalDays: days,
@@ -1725,6 +1825,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     required IconData footerIcon,
     required String footerLabel,
     required String ctaLabel,
+    VoidCallback? onDeleteTap,
     required VoidCallback onCtaTap,
   }) {
     return Container(
@@ -1952,7 +2053,31 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
+                    if (onDeleteTap != null) ...[
+                      Tooltip(
+                        message: 'Delete saved trip',
+                        child: Material(
+                          color: FuntaColors.errorContainer
+                              .withValues(alpha: 0.45),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: onDeleteTap,
+                            customBorder: const CircleBorder(),
+                            child: const SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 19,
+                                color: FuntaColors.error,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     Material(
                       color: _kIndigoAccent,
                       borderRadius: BorderRadius.circular(999),
@@ -2073,6 +2198,15 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           ? FuntaColors.onSurfaceVariant
           : _kIndigoAccent,
       metaBold: !flow.isCustom || flow.savedSnapshot != null,
+      onDeleteTap: () => _confirmAndDeleteSavedRoute(
+        title: flow.title,
+        subtitle: '${flow.origin} · ${flow.durationShort}',
+        snapshot: flow.savedSnapshot,
+        presetRouteId: flow.savedSnapshot == null && flow.repoTripId == null
+            ? flow.id
+            : null,
+        repoTripId: flow.repoTripId,
+      ),
       onArrowTap: () {
         if (flow.savedSnapshot != null) {
           _openSavedSnapshot(flow.savedSnapshot!);
@@ -2109,6 +2243,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     required Color metaColor,
     required bool metaBold,
     VoidCallback? onReplayTap,
+    VoidCallback? onDeleteTap,
     required VoidCallback onArrowTap,
   }) {
     final badgeBg =
@@ -2275,6 +2410,30 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                               Icons.replay_rounded,
                               size: 18,
                               color: FuntaColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (onDeleteTap != null) ...[
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'Delete saved trip',
+                        child: Material(
+                          color: FuntaColors.errorContainer
+                              .withValues(alpha: 0.45),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            onTap: onDeleteTap,
+                            customBorder: const CircleBorder(),
+                            child: const SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 19,
+                                color: FuntaColors.error,
+                              ),
                             ),
                           ),
                         ),
@@ -2510,23 +2669,168 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     final hotelShort = trip.hotel.trim().isNotEmpty
         ? trip.hotel.split(',').first.trim()
         : trip.city;
+
+    if (isCompleted) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: FuntaColors.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: FuntaColors.outlineVariant.withValues(alpha: 0.2),
+          ),
+          boxShadow: FuntaShadows.soft,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                width: 88,
+                height: 88,
+                child: ColoredBox(
+                  color: FuntaColors.surfaceContainerLow,
+                  child: FuntaSmartImage(
+                    trip.imageAsset ?? funtaCoverAssetForCity(trip.city),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          trip.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: FuntaColors.onSurface,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECEAFF),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Completed',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _kIndigoAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$hotelShort · ${trip.durationLabel}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: FuntaColors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _openPresetOrDynamicRoute(
+                            isMulti: trip.isMultiDay,
+                            totalDays: trip.durationDays,
+                            tripName: trip.title,
+                            hotel: trip.hotel.trim().isNotEmpty
+                                ? trip.hotel
+                                : trip.city,
+                            destination: trip.city,
+                            transport: trip.transport,
+                          ),
+                          icon: const Icon(Icons.loop_rounded,
+                              size: 14, color: _kIndigoAccent),
+                          label: const Text('Loop',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _kIndigoAccent)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: _kIndigoAccent),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            minimumSize: Size.zero,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => TripCompletedScreen(
+                                  tripName: trip.title,
+                                  hotel: trip.hotel.trim().isNotEmpty
+                                      ? trip.hotel
+                                      : trip.city,
+                                  transport: trip.transport,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.arrow_forward_rounded,
+                              size: 14, color: Colors.white),
+                          label: const Text('Next',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _kIndigoAccent,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            minimumSize: Size.zero,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return _buildCompactTripCard(
       imageAsset: trip.imageAsset ?? funtaCoverAssetForCity(trip.city),
       title: trip.title,
       isCustom: trip.isCustom,
-      pickedBadgeIcon: isCompleted
-          ? Icons.check_circle_outline_rounded
-          : Icons.route_rounded,
+      pickedBadgeIcon: Icons.route_rounded,
       originLine: '$hotelShort · ${trip.durationLabel}',
       statsLine:
           '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km',
-      metaLine: isCompleted
-          ? 'Completed · ${trip.dateRange}'
-          : '${trip.status} · ${trip.dateRange}',
-      metaColor: isCompleted ? FuntaColors.onSurfaceVariant : _kIndigoAccent,
-      metaBold: !isCompleted,
-      onReplayTap:
-          isCompleted ? () => _openPlanFirstTrip(isFirstTrip: false) : null,
+      metaLine: '${trip.status} · ${trip.dateRange}',
+      metaColor: _kIndigoAccent,
+      metaBold: true,
       onArrowTap: () => _openPresetOrDynamicRoute(
         isMulti: trip.isMultiDay,
         totalDays: trip.durationDays,

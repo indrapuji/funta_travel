@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/active_single_day_trip_data.dart';
+import '../services/active_single_day_trip_service.dart';
 import '../services/active_trip_progress_service.dart';
+import '../services/smart_loop_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/common/funta_sticky_header.dart';
 import '../widgets/funta_smart_image.dart';
 import '../widgets/itinerary_share_sheet.dart';
 import '../widgets/stop_journal_sheet.dart';
-import 'plan_first_trip_screen.dart';
 import '../widgets/common/funta_card.dart';
 
 class SingleDayCompletedStop {
@@ -277,21 +279,6 @@ class _SingleDayTripCompletedScreenState
     }
   }
 
-  void _handlePlanNextTrip() {
-    if (widget.onPlanNextTrip != null) {
-      widget.onPlanNextTrip!();
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const PlanFirstTripScreen(
-            isFirstTrip: false,
-            initialTripName: 'My Next Adventure',
-          ),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
@@ -311,6 +298,35 @@ class _SingleDayTripCompletedScreenState
                 actions: [
                   IconButton(
                     onPressed: () {
+                      final activeStops = _stops
+                          .map(
+                            (s) => SingleDayStopItem(
+                              id: s.id,
+                              name: s.name,
+                              area: s.area,
+                              time: s.time,
+                              duration: '90m',
+                              openHours: '08:00 - 17:00',
+                              transit: '',
+                              imageAsset: s.imageAsset,
+                            ),
+                          )
+                          .toList();
+                      final city = SmartLoopService.inferCityFromContext(
+                        hotel: widget.hotel,
+                        tripName: widget.tripName,
+                        stopIds: _stops.map((s) => s.id).toList(),
+                      );
+                      final cost = ActiveSingleDayTripService.calcCost(
+                        activeStops: activeStops,
+                        city: city,
+                        hotel: widget.hotel,
+                        transport: widget.transport,
+                        modeKey:
+                            ActiveSingleDayTripService.resolveActiveTransport(
+                          widget.transport,
+                        ),
+                      );
                       showItineraryShareSheet(
                         context,
                         tripName: widget.tripName,
@@ -318,18 +334,23 @@ class _SingleDayTripCompletedScreenState
                         transport: widget.transport,
                         isMulti: false,
                         totalDistanceLabel: widget.distLabel,
-                        estimatedTicketsIdr: 0,
-                        estimatedTransportIdr: 0,
+                        estimatedTicketsIdr: cost.tickets,
+                        estimatedTransportIdr: cost.transport,
                         days: [
                           ShareItineraryDay(
                             dayNumber: 1,
                             distLabel: widget.distLabel,
+                            estimatedTicketsIdr: cost.tickets,
+                            estimatedTransportIdr: cost.transport,
                             stops: [
-                              for (final s in _stops)
+                              for (int i = 0; i < _stops.length; i++)
                                 ShareItineraryStop(
-                                  name: s.name,
-                                  area: s.area,
-                                  timeRange: s.time,
+                                  name: _stops[i].name,
+                                  area: _stops[i].area,
+                                  timeRange: _stops[i].time,
+                                  costLabel: ActiveSingleDayTripService.stopFee(
+                                    activeStops[i],
+                                  ),
                                 ),
                             ],
                           ),
@@ -344,13 +365,15 @@ class _SingleDayTripCompletedScreenState
                     tooltip: 'Bagikan Ringkasan Trip',
                   ),
                   IconButton(
-                    onPressed: _handleMyTrips,
+                    onPressed: () {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    },
                     icon: const Icon(
                       Icons.close_rounded,
                       size: 20,
                       color: FuntaColors.onSurface,
                     ),
-                    tooltip: 'Close trip recap',
+                    tooltip: 'Back to Home',
                     style: IconButton.styleFrom(
                       backgroundColor: FuntaColors.surfaceContainerLow,
                       minimumSize: const Size(40, 40),
@@ -753,7 +776,10 @@ class _SingleDayTripCompletedScreenState
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: _handlePlanNextTrip,
+                      onPressed: () {
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst);
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: FuntaColors.primaryContainer,
                         foregroundColor: FuntaColors.onPrimaryContainer,
@@ -768,14 +794,14 @@ class _SingleDayTripCompletedScreenState
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Plan Next Trip',
+                            'Exit',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           SizedBox(width: 8),
-                          Icon(Icons.add_circle_rounded, size: 20),
+                          Icon(Icons.exit_to_app_rounded, size: 20),
                         ],
                       ),
                     ),
