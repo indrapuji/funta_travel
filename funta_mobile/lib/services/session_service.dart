@@ -41,6 +41,23 @@ class FuntaSessionService {
   }
 
   Future<void> restoreFromDisk() async {
+    FuntaHttpClient.tokenRefresher ??= (failedToken) async {
+      if (!hasAuthenticatedSession) return null;
+      try {
+        final refreshed = await AuthTripRepository.instance
+            .refreshSession(token: failedToken);
+        if (refreshed.token.trim().isEmpty) return null;
+        await saveAuthenticatedSession(
+          token: refreshed.token,
+          userName: refreshed.name.isNotEmpty ? refreshed.name : displayName,
+          userEmail: refreshed.email.isNotEmpty ? refreshed.email : _userEmail,
+          userId: refreshed.user.id.isNotEmpty ? refreshed.user.id : _userId,
+        );
+        return refreshed.token;
+      } catch (_) {
+        return null;
+      }
+    };
     FuntaHttpClient.onUnauthorized ??= (_, __) {
       if (hasAuthenticatedSession) {
         unawaited(clearSession(revokeRemote: false));

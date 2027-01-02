@@ -571,8 +571,8 @@ class MockRestServer {
         ? filtered.sublist(startIndex, endIndex)
         : <Map<String, dynamic>>[];
 
-    return _jsonResponse(
-      200,
+    return _cacheableJsonResponse(
+      request,
       {
         'status': 'success',
         'code': 200,
@@ -1694,8 +1694,8 @@ class MockRestServer {
     list.sort((a, b) => (a['start_date'] as String? ?? '')
         .compareTo(b['start_date'] as String? ?? ''));
 
-    return _jsonResponse(
-      200,
+    return _cacheableJsonResponse(
+      request,
       {
         'status': 'success',
         'code': 200,
@@ -1743,8 +1743,8 @@ class MockRestServer {
       return (item['city'] as String? ?? '').toLowerCase() == cityShort;
     }).map(_deepCloneMap).toList();
 
-    return _jsonResponse(
-      200,
+    return _cacheableJsonResponse(
+      request,
       {
         'status': 'success',
         'code': 200,
@@ -1878,8 +1878,8 @@ class MockRestServer {
       return true;
     }).map(_deepCloneMap).toList();
 
-    return _jsonResponse(
-      200,
+    return _cacheableJsonResponse(
+      request,
       {
         'status': 'success',
         'code': 200,
@@ -2771,6 +2771,44 @@ class MockRestServer {
         'code': 200,
         'message': 'Saved trip deleted successfully',
         'data': {'deleted_id': savedId},
+      },
+    );
+  }
+
+  static String _computeWeakEtag(String encodedBody) {
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < encodedBody.length; i++) {
+      hash ^= encodedBody.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return 'W/"${hash.toRadixString(16)}"';
+  }
+
+  static http.Response _cacheableJsonResponse(
+    http.Request request,
+    Map<String, dynamic> body,
+  ) {
+    final encoded = jsonEncode(body);
+    final etag = _computeWeakEtag(encoded);
+    final ifNoneMatch = _findHeaderIgnoreCase(request.headers, 'if-none-match');
+    if (ifNoneMatch != null && ifNoneMatch.trim() == etag) {
+      return http.Response(
+        '',
+        304,
+        headers: {
+          ..._jsonHeaders,
+          'etag': etag,
+          'cache-control': 'public, max-age=300',
+        },
+      );
+    }
+    return http.Response(
+      encoded,
+      200,
+      headers: {
+        ..._jsonHeaders,
+        'etag': etag,
+        'cache-control': 'public, max-age=300',
       },
     );
   }

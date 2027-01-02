@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 import '../network/mock_rest_server.dart';
 import '../repositories/auth_trip_repository.dart';
-import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/auth_navigation.dart';
 import 'login_screen.dart';
 import '../widgets/common/funta_toast.dart';
-import 'main_shell_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  final AuthTripRepository? repository;
+
+  const RegisterScreen({
+    super.key,
+    this.repository,
+  });
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -17,6 +21,9 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen>
     with SingleTickerProviderStateMixin {
   static const String _kHeroAsset = 'assets/images/onboard_1.jpg';
+
+  AuthTripRepository get _repository =>
+      widget.repository ?? AuthTripRepository.instance;
 
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
@@ -104,33 +111,15 @@ class _RegisterScreenState extends State<RegisterScreen>
   Future<void> _enterHome(
     String name, {
     String? email,
-    String? overrideToken,
-    String? userId,
     bool isGuest = false,
-  }) async {
-    final token =
-        isGuest ? null : (overrideToken ?? MockRestServer.tokenEmptyTrips);
-    if (isGuest) {
-      await FuntaSessionService.instance.saveGuestSession(userName: name);
-    } else if (token != null) {
-      await FuntaSessionService.instance.saveAuthenticatedSession(
-        token: token,
-        userName: name,
-        userEmail: email,
-        userId: userId,
-      );
-    }
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => MainShellScreen(
-          userName: name,
-          userEmail: email,
-          isGuest: isGuest,
-          authToken: token,
-        ),
-      ),
-      (route) => false,
+  }) {
+    final token = isGuest ? null : MockRestServer.tokenEmptyTrips;
+    return FuntaAuthNavigation.enterHome(
+      context,
+      name: name,
+      email: email,
+      isGuest: isGuest,
+      authToken: token,
     );
   }
 
@@ -147,17 +136,18 @@ class _RegisterScreenState extends State<RegisterScreen>
     FocusScope.of(context).unfocus();
     setState(() => _isSubmitting = true);
     try {
-      final session = await AuthTripRepository.instance.register(
+      final session = await _repository.register(
         name: _nameCtrl.text.trim(),
         email: _emailCtrl.text.trim(),
         password: _passwordCtrl.text,
         phone: _phoneCtrl.text.trim(),
       );
       if (!mounted) return;
-      await _enterHome(
-        _nameCtrl.text.trim(),
-        email: _emailCtrl.text.trim(),
-        overrideToken: session.token,
+      await FuntaAuthNavigation.enterHomeFromSession(
+        context,
+        session: session,
+        fallbackName: _nameCtrl.text.trim(),
+        fallbackEmail: _emailCtrl.text.trim(),
       );
     } on AuthTripApiException catch (e) {
       if (!mounted) return;

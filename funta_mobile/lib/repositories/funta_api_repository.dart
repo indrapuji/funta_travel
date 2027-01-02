@@ -408,10 +408,29 @@ class FuntaApiRepository {
   }) async {
     final cache = FuntaLocalCacheService.instance;
     try {
+      final existingCached = await cache.readCachedPayload(cacheKey);
+      final cachedEtag =
+          existingCached != null ? await cache.readCachedEtag(cacheKey) : null;
+      final requestHeaders = <String, String>{
+        ...(headers ?? const {'accept': 'application/json'}),
+        if (cachedEtag != null) 'If-None-Match': cachedEtag,
+      };
+
       final response = await _activeClient.get(
         uri,
-        headers: headers ?? const {'accept': 'application/json'},
+        headers: requestHeaders,
       );
+      if (response.statusCode == 304 && existingCached != null) {
+        final nextEtag = response.headers['etag'] ?? cachedEtag;
+        await cache.writeCachedPayload(
+          cacheKey,
+          existingCached,
+          etag: nextEtag,
+        );
+        cache.notifyNetworkActivitySucceeded();
+        return {'data': existingCached};
+      }
+
       final decoded = _decodeJsonMap(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final apiError = FuntaApiException(
@@ -421,11 +440,14 @@ class FuntaApiRepository {
         if (response.statusCode < 500) {
           throw apiError;
         }
-        final cached = await cache.readCachedPayload(cacheKey);
-        if (cached != null) return {'data': cached};
+        if (existingCached != null) return {'data': existingCached};
         throw apiError;
       }
-      await cache.writeCachedPayload(cacheKey, decoded['data']);
+      await cache.writeCachedPayload(
+        cacheKey,
+        decoded['data'],
+        etag: response.headers['etag'],
+      );
       cache.notifyNetworkActivitySucceeded();
       return decoded;
     } on FuntaApiException {

@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../network/mock_rest_server.dart';
 import '../repositories/auth_trip_repository.dart';
-import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
+import '../utils/auth_navigation.dart';
 import 'forgot_password_screen.dart';
-import 'main_shell_screen.dart';
 import '../widgets/common/funta_toast.dart';
 import 'register_screen.dart';
 
@@ -85,28 +84,14 @@ class _LoginScreenState extends State<LoginScreen>
     String? userId,
     required bool isGuest,
     String? authToken,
-  }) async {
-    if (isGuest) {
-      await FuntaSessionService.instance.saveGuestSession(userName: name);
-    } else if (authToken != null && authToken.trim().isNotEmpty) {
-      await FuntaSessionService.instance.saveAuthenticatedSession(
-        token: authToken,
-        userName: name,
-        userEmail: email,
-        userId: userId,
-      );
-    }
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => MainShellScreen(
-          userName: name,
-          userEmail: email,
-          isGuest: isGuest,
-          authToken: authToken,
-        ),
-      ),
-      (route) => false,
+  }) {
+    return FuntaAuthNavigation.enterHome(
+      context,
+      name: name,
+      email: email,
+      userId: userId,
+      isGuest: isGuest,
+      authToken: authToken,
     );
   }
 
@@ -126,12 +111,9 @@ class _LoginScreenState extends State<LoginScreen>
         password: _passwordCtrl.text,
       );
       if (!mounted) return;
-      await _enterHome(
-        session.name,
-        email: session.email,
-        userId: session.user.id,
-        isGuest: false,
-        authToken: session.token,
+      await FuntaAuthNavigation.enterHomeFromSession(
+        context,
+        session: session,
       );
     } on AuthTripApiException catch (e) {
       if (!mounted) return;

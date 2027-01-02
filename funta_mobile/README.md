@@ -46,6 +46,8 @@ flutter test test/active_trip_progress_service_test.dart
 flutter test test/my_trips_screen_test.dart
 flutter test test/itinerary_share_and_clean_screens_test.dart
 flutter test test/api_resilience_and_auth_test.dart
+flutter test test/register_screen_test.dart
+flutter test test/api_contract_sync_test.dart
 
 ### Filter test berdasarkan nama (--name):
 

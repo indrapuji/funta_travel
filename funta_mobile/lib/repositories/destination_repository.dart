@@ -98,10 +98,47 @@ class DestinationRepository {
     final cache = FuntaLocalCacheService.instance;
 
     try {
+      final exactCached = await cache.readCachedPayload(cacheKey);
+      final cachedEtag = exactCached is Map<String, dynamic>
+          ? await cache.readCachedEtag(cacheKey)
+          : null;
       final response = await _activeClient.get(
         uri,
-        headers: const {'accept': 'application/json'},
+        headers: {
+          'accept': 'application/json',
+          if (cachedEtag != null) 'If-None-Match': cachedEtag,
+        },
       );
+
+      if (response.statusCode == 304 && exactCached is Map<String, dynamic>) {
+        final rawCachedList = exactCached['data'];
+        final rawCachedMeta = exactCached['meta'];
+        if (rawCachedList is List) {
+          final destinations = rawCachedList
+              .whereType<Map<String, dynamic>>()
+              .map(DestinationModel.fromJson)
+              .toList();
+          final meta = rawCachedMeta is Map<String, dynamic>
+              ? DestinationPaginationMeta.fromJson(rawCachedMeta)
+              : DestinationPaginationMeta(
+                  total: destinations.length,
+                  page: page,
+                  limit: limit,
+                  totalPages: 1,
+                );
+          DestinationCoordinateRegistry.registerMany(destinations);
+          await cache.writeCachedPayload(
+            cacheKey,
+            exactCached,
+            etag: response.headers['etag'] ?? cachedEtag,
+          );
+          cache.notifyNetworkActivitySucceeded();
+          return PaginatedDestinationsResponse(
+            destinations: destinations,
+            meta: meta,
+          );
+        }
+      }
 
       final decoded = _decodeJsonMap(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -151,10 +188,14 @@ class DestinationRepository {
 
       DestinationCoordinateRegistry.registerMany(destinations);
 
-      await cache.writeCachedPayload(cacheKey, {
-        'data': destinations.map((d) => d.toJson()).toList(),
-        'meta': meta.toJson(),
-      });
+      await cache.writeCachedPayload(
+        cacheKey,
+        {
+          'data': destinations.map((d) => d.toJson()).toList(),
+          'meta': meta.toJson(),
+        },
+        etag: response.headers['etag'],
+      );
       await cache.mergeDestinationCatalog(destinationMaps);
       cache.notifyNetworkActivitySucceeded();
 

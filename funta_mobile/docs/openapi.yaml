@@ -1,0 +1,255 @@
+openapi: 3.0.3
+info:
+  title: FUNTA Travel API
+  version: 1.0.0
+  description: >
+    REST API contract for FUNTA Smart Travel Itinerary Planner across
+    authentication, trips, saved trip sync, destination catalog, festivals,
+    tips, routing, profile, and favorites.
+servers:
+  - url: https://api.funta.id
+    description: API Gateway / Monolith default
+  - url: https://auth.funta.id
+    description: Auth & Trips domain microservice override
+  - url: https://catalog.funta.id
+    description: Catalog (Destinations, Festivals, Tips, Reviews) override
+  - url: https://user.funta.id
+    description: Profile & Favorites override
+  - url: https://geo.funta.id
+    description: Routing & Places Autocomplete override
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /api/v1/health:
+    get:
+      summary: Service health probe
+      responses:
+        "200":
+          description: Healthy service status & endpoint readiness metadata
+
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate user session
+      responses:
+        "200": { description: Authenticated session with Bearer token }
+        "401": { description: Invalid credentials }
+
+  /api/v1/auth/register:
+    post:
+      summary: Register a new user account
+      responses:
+        "201": { description: Created account and active Bearer token }
+        "400": { description: Validation error }
+        "409": { description: Email already registered }
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Refresh Bearer session token
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Refreshed session token and user profile }
+        "401": { description: Unauthorized or expired token }
+
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke active Bearer session token
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Session logged out }
+
+  /api/v1/auth/forgot-password:
+    post:
+      summary: Send password reset OTP
+      responses:
+        "200": { description: OTP generated }
+        "404": { description: Email not found }
+
+  /api/v1/auth/verify-reset-otp:
+    post:
+      summary: Verify password reset OTP
+      responses:
+        "200": { description: OTP verified and reset_token returned }
+
+  /api/v1/auth/reset-password:
+    post:
+      summary: Complete password reset
+      responses:
+        "200": { description: Password updated }
+
+  /api/v1/trips:
+    get:
+      summary: List trips
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: List of trips }
+    post:
+      summary: Create trip
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created trip }
+
+  /api/v1/trips/{id}:
+    get:
+      summary: Get trip by ID
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Trip detail }
+
+  /api/v1/trips/{id}/itinerary:
+    get:
+      summary: Get trip itinerary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Itinerary detail }
+    put:
+      summary: Update trip itinerary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated itinerary }
+
+  /api/v1/trips/{id}/progress:
+    patch:
+      summary: Patch active stop completion progress
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated progress }
+
+  /api/v1/saved-trips:
+    get:
+      summary: List saved trip snapshots
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Saved trips sorted newest first }
+
+  /api/v1/saved-trips/sync:
+    post:
+      summary: Synchronize saved trips and deleted tombstones across devices
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Merged saved trips list }
+
+  /api/v1/saved-trips/{id}:
+    put:
+      summary: Upsert saved trip snapshot
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Upserted saved trip }
+    delete:
+      summary: Delete saved trip snapshot
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Deleted confirmation }
+
+  /api/v1/destinations:
+    get:
+      summary: Paginated destinations query
+      responses:
+        "200": { description: Filtered destinations list + pagination meta }
+
+  /api/v1/destinations/{id}:
+    get:
+      summary: Get destination by ID
+      responses:
+        "200": { description: Destination detail }
+
+  /api/v1/destinations/{id}/reviews:
+    get:
+      summary: List destination reviews
+      responses:
+        "200": { description: Reviews list }
+    post:
+      summary: Submit destination review
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created review }
+
+  /api/v1/festivals:
+    get:
+      summary: List festivals
+      responses:
+        "200": { description: Festivals list }
+
+  /api/v1/festivals/{id}:
+    get:
+      summary: Get festival by ID
+      responses:
+        "200": { description: Festival detail }
+
+  /api/v1/tips:
+    get:
+      summary: List travel tips
+      responses:
+        "200": { description: Travel tips list }
+
+  /api/v1/routes/presets:
+    get:
+      summary: List route presets
+      responses:
+        "200": { description: Curated route presets }
+
+  /api/v1/routes/presets/{id}:
+    get:
+      summary: Get route preset by ID
+      responses:
+        "200": { description: Route preset detail }
+
+  /api/v1/routes/compute:
+    post:
+      summary: Compute Smart Loop route schedule and legs
+      responses:
+        "200": { description: Computed schedule, legs, warnings, and lunch suggestion }
+
+  /api/v1/places/autocomplete:
+    get:
+      summary: Autocomplete hubs, hotels, and POIs
+      responses:
+        "200": { description: Place suggestions }
+
+  /api/v1/profile:
+    get:
+      summary: Get traveler profile
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Traveler profile and stats }
+    put:
+      summary: Update traveler profile
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated profile }
+
+  /api/v1/profile/preferences:
+    get:
+      summary: Get travel preferences
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Travel preferences }
+    put:
+      summary: Update travel preferences
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated preferences }
+
+  /api/v1/favorites:
+    get:
+      summary: List favorite destinations
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Favorite destinations and IDs }
+    post:
+      summary: Add destination to favorites
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated favorite IDs }
+
+  /api/v1/favorites/{id}:
+    delete:
+      summary: Remove destination from favorites
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated favorite IDs }
