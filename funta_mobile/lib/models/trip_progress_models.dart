@@ -397,7 +397,8 @@ class SavedTripSnapshot {
 }
 
 class OfflineSyncOperation {
-  final String type; // 'trip_progress' | 'trip_itinerary' | 'create_trip'
+  final String
+      type; // 'trip_progress' | 'trip_itinerary' | 'create_trip' | 'save_saved_trip' | 'delete_saved_trip'
   final String targetId;
   final String? token;
   final Map<String, dynamic> payload;

@@ -32,3 +32,27 @@ flutter run
   - **Akun 1 (Sudah punya My Trips):** `indra@funta.id` / password `123456` → mengembalikan HTTP 200 beserta `token: "mock_token_with_trips"` dan data user.
   - **Akun 2 (Belum punya My Trips / user baru):** `baru@funta.id` / password `123456` → mengembalikan HTTP 200 beserta `token: "mock_token_empty_trips"` dan data user.
   - Kredensial selain di atas → mengembalikan HTTP 401 `{"status": "error", "message": "Email atau password salah"}`.
+
+## Test
+
+### Jalankan seluruh unit & widget test sekaligus (jalankan sekali di folder proyek Flutter):
+
+flutter test
+
+### Jalankan satu file test tertentu saja (misalnya khusus service atau My Trips):
+
+flutter test test/saved_trips_api_sync_test.dart
+flutter test test/active_trip_progress_service_test.dart
+flutter test test/my_trips_screen_test.dart
+flutter test test/itinerary_share_and_clean_screens_test.dart
+flutter test test/api_resilience_and_auth_test.dart
+
+### Filter test berdasarkan nama (--name):
+
+flutter test --name "offline delete queues"
+flutter test test/my_trips_screen_test.dart --name "city filter"
+
+### Menjalankan dengan output rinci atau membuat laporan code coverage:
+
+flutter test -r expanded
+flutter test --coverage

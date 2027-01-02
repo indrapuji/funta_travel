@@ -658,7 +658,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                             Material(
                               color: FuntaColors.surfaceSoft,
                               shape: const CircleBorder(
-                                side: BorderSide(color: FuntaColors.surfaceBorder),
+                                side: BorderSide(
+                                    color: FuntaColors.surfaceBorder),
                               ),
                               child: InkWell(
                                 onTap: () => setState(() => _isMapView = true),
@@ -939,9 +940,9 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Curated for You',
-                                  style: TextStyle(
+                                Text(
+                                  'Destinations in $cityName',
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.3,
@@ -1024,8 +1025,8 @@ class _ExploreDestinationsScreenState extends State<ExploreDestinationsScreen> {
                   activeTab: 'explore',
                   onHome:
                       widget.onBackHome ?? () => Navigator.of(context).pop(),
-                  onExplore: () =>
-                      showFuntaToast(context, 'You are exploring destinations.'),
+                  onExplore: () => showFuntaToast(
+                      context, 'You are exploring destinations.'),
                   onPlan: () {
                     if (widget.isGuest) {
                       Navigator.of(context).push(

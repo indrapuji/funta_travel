@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import '../network/funta_http_client.dart';
 import '../network/mock_rest_server.dart';
 
 /// Environment-driven API and transport configuration compatible with both
@@ -86,10 +87,12 @@ class FuntaApiConfig {
     return trimmed;
   }
 
-  /// Creates either a real [http.Client] or the in-memory [MockRestServer] client.
+  /// Creates either a real [http.Client] or the in-memory [MockRestServer] client,
+  /// wrapped in [FuntaHttpClient] for standardized timeouts, retries, and 401 hooks.
   static http.Client createClient({http.Client? overrideClient}) {
     if (overrideClient != null) return overrideClient;
-    return useRealApi ? http.Client() : MockRestServer.createClient();
+    final rawClient = useRealApi ? http.Client() : MockRestServer.createClient();
+    return FuntaHttpClient(inner: rawClient);
   }
 
   static String _normalizeBaseUrl(String raw) {

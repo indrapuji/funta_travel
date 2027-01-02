@@ -118,6 +118,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final token = widget.authToken;
     if (widget.isGuest || token == null || token.isEmpty) return;
 
+    unawaited(ActiveTripProgressService.instance.syncSavedTripsFromServer());
     final repo = ProfileFavoriteRepository.instance;
     try {
       final results = await Future.wait([

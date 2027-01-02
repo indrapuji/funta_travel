@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
+import '../config/api_endpoints.dart';
 import '../models/destination_model.dart';
 import '../models/user_profile_models.dart';
 import '../services/local_cache_service.dart';
@@ -34,19 +36,27 @@ class ProfileFavoriteRepository {
   static String get baseUrl => FuntaApiConfig.userBaseUrl;
 
   final http.Client _client;
+  http.Client? _overrideClient;
 
   ProfileFavoriteRepository({http.Client? client})
       : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final ProfileFavoriteRepository instance = ProfileFavoriteRepository();
 
+  http.Client get _activeClient => _overrideClient ?? _client;
+
+  @visibleForTesting
+  void setClientForTest(http.Client? client) {
+    _overrideClient = client;
+  }
+
   Future<UserProfileData> fetchProfile({required String token}) async {
-    final uri = Uri.parse('$baseUrl/api/v1/profile');
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.profile}');
     final cache = FuntaLocalCacheService.instance;
     const cacheKey = 'user_profile_v1';
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: _authHeaders(token),
       );
@@ -94,8 +104,8 @@ class ProfileFavoriteRepository {
     required String token,
     required UserProfileData profile,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/profile');
-    final response = await _client.put(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.profile}');
+    final response = await _activeClient.put(
       uri,
       headers: _authJsonHeaders(token),
       body: jsonEncode({
@@ -126,12 +136,12 @@ class ProfileFavoriteRepository {
   }
 
   Future<TravelPreferencesData> fetchPreferences({required String token}) async {
-    final uri = Uri.parse('$baseUrl/api/v1/profile/preferences');
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.profilePreferences}');
     final cache = FuntaLocalCacheService.instance;
     const cacheKey = 'user_preferences_v1';
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: _authHeaders(token),
       );
@@ -179,8 +189,8 @@ class ProfileFavoriteRepository {
     required String token,
     required TravelPreferencesData preferences,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/profile/preferences');
-    final response = await _client.put(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.profilePreferences}');
+    final response = await _activeClient.put(
       uri,
       headers: _authJsonHeaders(token),
       body: jsonEncode(preferences.toJson()),
@@ -207,7 +217,7 @@ class ProfileFavoriteRepository {
     required String token,
     String category = 'All',
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/favorites').replace(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.favorites}').replace(
       queryParameters: {
         if (category.trim().isNotEmpty && category.trim() != 'All')
           'category': category.trim(),
@@ -218,7 +228,7 @@ class ProfileFavoriteRepository {
         'user_favorites_${FuntaLocalCacheService.safeCacheSegment(category)}';
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: _authHeaders(token),
       );
@@ -305,8 +315,8 @@ class ProfileFavoriteRepository {
     required String token,
     required String destinationId,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/favorites');
-    final response = await _client.post(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.favorites}');
+    final response = await _activeClient.post(
       uri,
       headers: _authJsonHeaders(token),
       body: jsonEncode({'destination_id': destinationId}),
@@ -325,8 +335,8 @@ class ProfileFavoriteRepository {
     required String token,
     required String destinationId,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/favorites/$destinationId');
-    final response = await _client.delete(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.favoriteById(destinationId)}');
+    final response = await _activeClient.delete(
       uri,
       headers: _authHeaders(token),
     );

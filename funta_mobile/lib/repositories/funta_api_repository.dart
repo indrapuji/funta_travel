@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
+import '../config/api_endpoints.dart';
 import '../services/local_cache_service.dart';
 
 class FuntaApiException implements Exception {
@@ -26,11 +28,30 @@ class FuntaApiRepository {
   static String get _tripBaseUrl => FuntaApiConfig.authBaseUrl;
 
   final http.Client _client;
+  http.Client? _overrideClient;
 
   FuntaApiRepository({http.Client? client})
       : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final FuntaApiRepository instance = FuntaApiRepository();
+
+  http.Client get _activeClient => _overrideClient ?? _client;
+
+  @visibleForTesting
+  void setClientForTest(http.Client? client) {
+    _overrideClient = client;
+  }
+
+  Future<Map<String, dynamic>> checkHealth() async {
+    final uri = Uri.parse('$_catalogBaseUrl${FuntaApiEndpoints.health}');
+    final response = await _activeClient.get(
+      uri,
+      headers: const {'accept': 'application/json'},
+    );
+    final decoded = _decodeJsonMap(response.body);
+    _throwIfError(response.statusCode, decoded);
+    return _extractMap(decoded['data']);
+  }
 
   Future<List<Map<String, dynamic>>> fetchFestivals({
     String? city,
@@ -42,7 +63,7 @@ class FuntaApiRepository {
       if (featured != null) 'featured': featured ? 'true' : 'false',
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
     };
-    final uri = Uri.parse('$_catalogBaseUrl/api/v1/festivals').replace(
+    final uri = Uri.parse('$_catalogBaseUrl${FuntaApiEndpoints.festivals}').replace(
       queryParameters: query.isEmpty ? null : query,
     );
     const s = FuntaLocalCacheService.safeCacheSegment;
@@ -54,7 +75,7 @@ class FuntaApiRepository {
 
   Future<Map<String, dynamic>> fetchFestivalById(String festivalId) async {
     final uri = Uri.parse(
-      '$_catalogBaseUrl/api/v1/festivals/${Uri.encodeComponent(festivalId)}',
+      '$_catalogBaseUrl${FuntaApiEndpoints.festivalById(festivalId)}',
     );
     final decoded = await _getJsonWithCache(
       uri,
@@ -68,7 +89,7 @@ class FuntaApiRepository {
     final query = <String, String>{
       if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
     };
-    final uri = Uri.parse('$_catalogBaseUrl/api/v1/tips').replace(
+    final uri = Uri.parse('$_catalogBaseUrl${FuntaApiEndpoints.tips}').replace(
       queryParameters: query.isEmpty ? null : query,
     );
     final decoded = await _getJsonWithCache(
@@ -83,7 +104,7 @@ class FuntaApiRepository {
     String destinationId,
   ) async {
     final uri = Uri.parse(
-      '$_catalogBaseUrl/api/v1/destinations/${Uri.encodeComponent(destinationId)}/reviews',
+      '$_catalogBaseUrl${FuntaApiEndpoints.destinationReviews(destinationId)}',
     );
     final decoded = await _getJsonWithCache(
       uri,
@@ -101,7 +122,7 @@ class FuntaApiRepository {
     List<String> tags = const [],
   }) async {
     final uri = Uri.parse(
-      '$_catalogBaseUrl/api/v1/destinations/${Uri.encodeComponent(destinationId)}/reviews',
+      '$_catalogBaseUrl${FuntaApiEndpoints.destinationReviews(destinationId)}',
     );
     final decoded = await _sendJson(
       method: 'POST',
@@ -128,7 +149,7 @@ class FuntaApiRepository {
         'trip_type': tripType.trim(),
       if (days != null && days > 0) 'days': '$days',
     };
-    final uri = Uri.parse('$baseUrl/api/v1/routes/presets').replace(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.routePresets}').replace(
       queryParameters: query.isEmpty ? null : query,
     );
     const s = FuntaLocalCacheService.safeCacheSegment;
@@ -142,7 +163,7 @@ class FuntaApiRepository {
 
   Future<Map<String, dynamic>> fetchRoutePresetById(String presetId) async {
     final uri = Uri.parse(
-      '$baseUrl/api/v1/routes/presets/${Uri.encodeComponent(presetId)}',
+      '$baseUrl${FuntaApiEndpoints.routePresetById(presetId)}',
     );
     final decoded = await _getJsonWithCache(
       uri,
@@ -157,7 +178,7 @@ class FuntaApiRepository {
     required String tripId,
   }) async {
     final uri = Uri.parse(
-      '$_tripBaseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}/itinerary',
+      '$_tripBaseUrl${FuntaApiEndpoints.tripItinerary(tripId)}',
     );
     final decoded = await _getJsonWithCache(
       uri,
@@ -174,7 +195,7 @@ class FuntaApiRepository {
     required Map<String, dynamic> itinerary,
   }) async {
     final uri = Uri.parse(
-      '$_tripBaseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}/itinerary',
+      '$_tripBaseUrl${FuntaApiEndpoints.tripItinerary(tripId)}',
     );
     final decoded = await _sendJson(
       method: 'PUT',
@@ -199,7 +220,7 @@ class FuntaApiRepository {
     bool? isCompleted,
   }) async {
     final uri = Uri.parse(
-      '$_tripBaseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}/progress',
+      '$_tripBaseUrl${FuntaApiEndpoints.tripProgress(tripId)}',
     );
     final decoded = await _sendJson(
       method: 'PATCH',
@@ -215,6 +236,76 @@ class FuntaApiRepository {
     return _extractMap(decoded['data']);
   }
 
+  Future<List<Map<String, dynamic>>> fetchSavedTrips({
+    required String token,
+  }) async {
+    final uri = Uri.parse('$_tripBaseUrl${FuntaApiEndpoints.savedTrips}');
+    final decoded = await _getJsonWithCache(
+      uri,
+      headers: _authHeaders(token),
+      cacheKey: 'saved_trips_remote_${FuntaLocalCacheService.safeCacheSegment(token)}',
+    );
+    return _extractMapList(decoded['data']);
+  }
+
+  Future<Map<String, dynamic>> upsertSavedTrip({
+    required String token,
+    required Map<String, dynamic> savedTrip,
+  }) async {
+    final id = (savedTrip['id'] as String? ?? '').trim();
+    final uri = Uri.parse(
+      '$_tripBaseUrl${FuntaApiEndpoints.savedTripById(id)}',
+    );
+    final decoded = await _sendJson(
+      method: 'PUT',
+      uri: uri,
+      headers: _authHeaders(token),
+      body: savedTrip,
+    );
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+    return _extractMap(decoded['data']);
+  }
+
+  Future<List<Map<String, dynamic>>> syncSavedTrips({
+    required String token,
+    required List<Map<String, dynamic>> savedTrips,
+    List<String> deletedIds = const [],
+  }) async {
+    final uri = Uri.parse('$_tripBaseUrl${FuntaApiEndpoints.savedTripsSync}');
+    final decoded = await _sendJson(
+      method: 'POST',
+      uri: uri,
+      headers: _authHeaders(token),
+      body: {
+        'saved_trips': savedTrips,
+        if (deletedIds.isNotEmpty) 'deleted_ids': deletedIds,
+      },
+    );
+    final list = _extractMapList(decoded['data']);
+    await FuntaLocalCacheService.instance.writeCachedPayload(
+      'saved_trips_remote_${FuntaLocalCacheService.safeCacheSegment(token)}',
+      list,
+    );
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+    return list;
+  }
+
+  Future<void> deleteSavedTrip({
+    required String token,
+    required String savedTripId,
+  }) async {
+    final uri = Uri.parse(
+      '$_tripBaseUrl${FuntaApiEndpoints.savedTripById(savedTripId)}',
+    );
+    await _sendJson(
+      method: 'DELETE',
+      uri: uri,
+      headers: _authHeaders(token),
+      body: const {},
+    );
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+  }
+
   Future<List<Map<String, dynamic>>> autocompletePlaces({
     required String input,
     String? city,
@@ -225,7 +316,7 @@ class FuntaApiRepository {
       if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
       if (type != null && type.trim().isNotEmpty) 'type': type.trim(),
     };
-    final uri = Uri.parse('$baseUrl/api/v1/places/autocomplete').replace(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.placesAutocomplete}').replace(
       queryParameters: query,
     );
     const s = FuntaLocalCacheService.safeCacheSegment;
@@ -250,7 +341,7 @@ class FuntaApiRepository {
     String? pinnedEndId,
     String? city,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/routes/compute');
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.routesCompute}');
     final body = <String, dynamic>{
       'origin': origin,
       'destination': destination,
@@ -317,7 +408,7 @@ class FuntaApiRepository {
   }) async {
     final cache = FuntaLocalCacheService.instance;
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: headers ?? const {'accept': 'application/json'},
       );
@@ -354,9 +445,10 @@ class FuntaApiRepository {
   }) async {
     final encoded = jsonEncode(body);
     final response = switch (method) {
-      'POST' => await _client.post(uri, headers: headers, body: encoded),
-      'PUT' => await _client.put(uri, headers: headers, body: encoded),
-      'PATCH' => await _client.patch(uri, headers: headers, body: encoded),
+      'POST' => await _activeClient.post(uri, headers: headers, body: encoded),
+      'PUT' => await _activeClient.put(uri, headers: headers, body: encoded),
+      'PATCH' => await _activeClient.patch(uri, headers: headers, body: encoded),
+      'DELETE' => await _activeClient.delete(uri, headers: headers),
       _ => throw ArgumentError('Unsupported HTTP method: $method'),
     };
     final decoded = _decodeJsonMap(response.body);

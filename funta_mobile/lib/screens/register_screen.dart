@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../network/mock_rest_server.dart';
+import '../repositories/auth_trip_repository.dart';
 import '../services/session_service.dart';
 import '../theme/funta_theme.dart';
 import 'login_screen.dart';
@@ -37,6 +38,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   bool _agreedTerms = false;
   bool _obscurePassword = true;
   bool _obscureVerifyPassword = true;
+  bool _isSubmitting = false;
 
   bool _nameFocused = false;
   bool _emailFocused = false;
@@ -102,9 +104,12 @@ class _RegisterScreenState extends State<RegisterScreen>
   Future<void> _enterHome(
     String name, {
     String? email,
+    String? overrideToken,
+    String? userId,
     bool isGuest = false,
   }) async {
-    final token = isGuest ? null : MockRestServer.tokenEmptyTrips;
+    final token =
+        isGuest ? null : (overrideToken ?? MockRestServer.tokenEmptyTrips);
     if (isGuest) {
       await FuntaSessionService.instance.saveGuestSession(userName: name);
     } else if (token != null) {
@@ -112,6 +117,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         token: token,
         userName: name,
         userEmail: email,
+        userId: userId,
       );
     }
     if (!mounted) return;
@@ -128,7 +134,8 @@ class _RegisterScreenState extends State<RegisterScreen>
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_agreedTerms) {
       showFuntaToast(
@@ -138,10 +145,34 @@ class _RegisterScreenState extends State<RegisterScreen>
       return;
     }
     FocusScope.of(context).unfocus();
-    _enterHome(
-      _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
-    );
+    setState(() => _isSubmitting = true);
+    try {
+      final session = await AuthTripRepository.instance.register(
+        name: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        password: _passwordCtrl.text,
+        phone: _phoneCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      await _enterHome(
+        _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        overrideToken: session.token,
+      );
+    } on AuthTripApiException catch (e) {
+      if (!mounted) return;
+      showFuntaToast(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      showFuntaToast(
+        context,
+        'Unable to create account right now. Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   InputDecoration _fieldDecoration(String hint) {
@@ -762,15 +793,24 @@ class _RegisterScreenState extends State<RegisterScreen>
                                       elevation: 3,
                                       shadowColor: const Color(0x281A1A2C),
                                     ),
-                                    onPressed: _submit,
-                                    child: const Text(
-                                      'Create Account',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: FuntaColors.onPrimary,
-                                      ),
-                                    ),
+                                    onPressed: _isSubmitting ? null : _submit,
+                                    child: _isSubmitting
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: FuntaColors.onPrimary,
+                                            ),
+                                          )
+                                        : const Text(
+                                            'Create Account',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: FuntaColors.onPrimary,
+                                            ),
+                                          ),
                                   ),
                                 ),
                                 const SizedBox(height: 14),

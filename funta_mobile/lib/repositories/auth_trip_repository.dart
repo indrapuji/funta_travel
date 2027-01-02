@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
+import '../config/api_endpoints.dart';
 import '../models/user_trip_models.dart';
 import '../services/local_cache_service.dart';
 
@@ -49,18 +51,26 @@ class AuthTripRepository {
   static String get baseUrl => FuntaApiConfig.authBaseUrl;
 
   final http.Client _client;
+  http.Client? _overrideClient;
 
   AuthTripRepository({http.Client? client})
       : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final AuthTripRepository instance = AuthTripRepository();
 
+  http.Client get _activeClient => _overrideClient ?? _client;
+
+  @visibleForTesting
+  void setClientForTest(http.Client? client) {
+    _overrideClient = client;
+  }
+
   Future<AuthSession> login({
     required String email,
     required String password,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/auth/login');
-    final response = await _client.post(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authLogin}');
+    final response = await _activeClient.post(
       uri,
       headers: const {
         'content-type': 'application/json',
@@ -93,11 +103,105 @@ class AuthTripRepository {
     return AuthSession.fromJson(data);
   }
 
+  Future<AuthSession> register({
+    required String name,
+    required String email,
+    required String password,
+    String? phone,
+  }) async {
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authRegister}');
+    final response = await _activeClient.post(
+      uri,
+      headers: const {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+      },
+      body: jsonEncode({
+        'name': name.trim(),
+        'email': email.trim().toLowerCase(),
+        'password': password,
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      }),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message:
+            (decoded['message'] as String?) ?? 'Gagal mendaftarkan akun baru',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const AuthTripApiException(
+        statusCode: 500,
+        message: 'Format data registrasi dari server tidak valid',
+      );
+    }
+
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+    return AuthSession.fromJson(data);
+  }
+
+  Future<AuthSession> refreshSession({required String token}) async {
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authRefresh}');
+    final response = await _activeClient.post(
+      uri,
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message:
+            (decoded['message'] as String?) ?? 'Gagal memperbarui sesi login',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const AuthTripApiException(
+        statusCode: 500,
+        message: 'Format data refresh sesi dari server tidak valid',
+      );
+    }
+
+    FuntaLocalCacheService.instance.notifyNetworkActivitySucceeded();
+    return AuthSession.fromJson(data);
+  }
+
+  Future<void> logout({required String token}) async {
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authLogout}');
+    final response = await _activeClient.post(
+      uri,
+      headers: {
+        'content-type': 'application/json',
+        'accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthTripApiException(
+        statusCode: response.statusCode,
+        message: (decoded['message'] as String?) ?? 'Gagal logout dari server',
+      );
+    }
+  }
+
   Future<PasswordResetRequestResult> requestPasswordReset({
     required String email,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/auth/forgot-password');
-    final response = await _client.post(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authForgotPassword}');
+    final response = await _activeClient.post(
       uri,
       headers: const {
         'content-type': 'application/json',
@@ -132,8 +236,8 @@ class AuthTripRepository {
     required String email,
     required String otp,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/auth/verify-reset-otp');
-    final response = await _client.post(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authVerifyResetOtp}');
+    final response = await _activeClient.post(
       uri,
       headers: const {
         'content-type': 'application/json',
@@ -172,8 +276,8 @@ class AuthTripRepository {
     String? resetToken,
     String? otp,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/auth/reset-password');
-    final response = await _client.post(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.authResetPassword}');
+    final response = await _activeClient.post(
       uri,
       headers: const {
         'content-type': 'application/json',
@@ -212,7 +316,7 @@ class AuthTripRepository {
       if (planMode != null && planMode.trim().isNotEmpty)
         'plan_mode': planMode.trim(),
     };
-    final uri = Uri.parse('$baseUrl/api/v1/trips').replace(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.trips}').replace(
       queryParameters: queryParams.isEmpty ? null : queryParams,
     );
     const s = FuntaLocalCacheService.safeCacheSegment;
@@ -221,7 +325,7 @@ class AuthTripRepository {
     final cache = FuntaLocalCacheService.instance;
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: {
           'accept': 'application/json',
@@ -285,13 +389,13 @@ class AuthTripRepository {
     required String tripId,
   }) async {
     final uri =
-        Uri.parse('$baseUrl/api/v1/trips/${Uri.encodeComponent(tripId)}');
+        Uri.parse('$baseUrl${FuntaApiEndpoints.tripById(tripId)}');
     final cache = FuntaLocalCacheService.instance;
     final cacheKey =
         'trip_detail_${FuntaLocalCacheService.safeCacheSegment(tripId)}';
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: {
           'accept': 'application/json',
@@ -338,8 +442,8 @@ class AuthTripRepository {
     required String token,
     required TripModel trip,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/v1/trips');
-    final response = await _client.post(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.trips}');
+    final response = await _activeClient.post(
       uri,
       headers: {
         'content-type': 'application/json',

@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
+import '../config/api_endpoints.dart';
 import '../models/destination_model.dart';
 export '../models/destination_model.dart';
 import '../services/destination_coordinate_registry.dart';
@@ -25,11 +27,19 @@ class DestinationRepository {
   static String get baseUrl => FuntaApiConfig.catalogBaseUrl;
 
   final http.Client _client;
+  http.Client? _overrideClient;
 
   DestinationRepository({http.Client? client})
       : _client = FuntaApiConfig.createClient(overrideClient: client);
 
   static final DestinationRepository instance = DestinationRepository();
+
+  http.Client get _activeClient => _overrideClient ?? _client;
+
+  @visibleForTesting
+  void setClientForTest(http.Client? client) {
+    _overrideClient = client;
+  }
 
   Future<PaginatedDestinationsResponse> fetchDestinations({
     String city = 'All',
@@ -69,7 +79,7 @@ class DestinationRepository {
       }
     }
 
-    final uri = Uri.parse('$baseUrl/api/v1/destinations').replace(
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.destinations}').replace(
       queryParameters: queryParams,
     );
     final cacheKey = _destinationsCacheKey(
@@ -88,7 +98,7 @@ class DestinationRepository {
     final cache = FuntaLocalCacheService.instance;
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: const {'accept': 'application/json'},
       );
@@ -176,11 +186,11 @@ class DestinationRepository {
   }
 
   Future<DestinationModel> fetchDestinationById(String id) async {
-    final uri = Uri.parse('$baseUrl/api/v1/destinations/$id');
+    final uri = Uri.parse('$baseUrl${FuntaApiEndpoints.destinationById(id)}');
     final cache = FuntaLocalCacheService.instance;
 
     try {
-      final response = await _client.get(
+      final response = await _activeClient.get(
         uri,
         headers: const {'accept': 'application/json'},
       );

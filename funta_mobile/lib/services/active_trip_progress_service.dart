@@ -27,6 +27,7 @@ class ActiveTripProgressService extends ChangeNotifier {
   static const String _checklistsKey = 'trip_checklists_v1';
   static const String _journalsKey = 'trip_journals_v1';
   static const String _offlineBundlesKey = 'offline_trip_bundles_v1';
+  static const String _savedSyncedMetaKey = 'saved_trips_sync_meta_v1';
 
   MultiDayProgressSnapshot? _multiDay;
   SingleDayProgressSnapshot? _singleDay;
@@ -40,7 +41,9 @@ class ActiveTripProgressService extends ChangeNotifier {
   String? _syncedTripId;
   bool _isRestored = false;
   bool _isSyncing = false;
+  bool _isSyncingSavedTrips = false;
   DateTime? _lastSyncedAt;
+  DateTime? _savedTripsLastSyncedAt;
   Timer? _retryTimer;
 
   MultiDayProgressSnapshot? get multiDaySnapshot => _multiDay;
@@ -49,10 +52,39 @@ class ActiveTripProgressService extends ChangeNotifier {
   List<OfflineSyncOperation> get pendingSyncQueue =>
       List.unmodifiable(_pendingSyncQueue);
   int get pendingSyncCount => _pendingSyncQueue.length;
+  int get pendingSavedSyncCount => _pendingSyncQueue
+      .where(
+        (op) => op.type == 'save_saved_trip' || op.type == 'delete_saved_trip',
+      )
+      .length;
   bool get isSyncing => _isSyncing;
+  bool get isSyncingSavedTrips => _isSyncingSavedTrips;
   DateTime? get lastSyncedAt => _lastSyncedAt;
+  DateTime? get savedTripsLastSyncedAt => _savedTripsLastSyncedAt;
   String? get authToken => _authToken;
   String? get syncedTripId => _syncedTripId;
+
+  @visibleForTesting
+  void resetForTest() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _multiDay = null;
+    _singleDay = null;
+    _savedTrips.clear();
+    _pendingSyncQueue.clear();
+    _expensesByTripKey.clear();
+    _checklistsByTripKey.clear();
+    _journalsByTripKey.clear();
+    _offlineBundlesByTripKey.clear();
+    _authToken = null;
+    _syncedTripId = null;
+    _isRestored = false;
+    _isSyncing = false;
+    _isSyncingSavedTrips = false;
+    _lastSyncedAt = null;
+    _savedTripsLastSyncedAt = null;
+    FuntaLocalCacheService.instance.onNetworkActivitySucceeded = null;
+  }
 
   /// Restores cached active trip progress, saved trips, and pending offline
   /// sync operations from disk on app startup.
@@ -82,6 +114,14 @@ class ActiveTripProgressService extends ChangeNotifier {
       _savedTrips
         ..clear()
         ..addAll(savedList.map(SavedTripSnapshot.fromJson));
+    }
+
+    final savedSyncMeta = await cache.readJsonMap(_savedSyncedMetaKey);
+    if (savedSyncMeta != null) {
+      final lastMs = (savedSyncMeta['last_synced_ms'] as num?)?.toInt();
+      if (lastMs != null && lastMs > 0) {
+        _savedTripsLastSyncedAt = DateTime.fromMillisecondsSinceEpoch(lastMs);
+      }
     }
 
     final sessionJson = await cache.readJsonMap(_syncSessionKey);
@@ -173,6 +213,9 @@ class ActiveTripProgressService extends ChangeNotifier {
     if (_pendingSyncQueue.isNotEmpty) {
       unawaited(flushPendingSync());
     }
+    if (_authToken != null) {
+      unawaited(syncSavedTripsFromServer());
+    }
   }
 
   /// Called by app lifecycle observer when the app returns to foreground.
@@ -180,20 +223,45 @@ class ActiveTripProgressService extends ChangeNotifier {
     if (_pendingSyncQueue.isNotEmpty) {
       await flushPendingSync();
     }
+    if (_authToken != null) {
+      await syncSavedTripsFromServer();
+    }
   }
 
   void setAuthSession({String? authToken, String? syncedTripId}) {
-    _authToken = (authToken != null && authToken.trim().isNotEmpty)
+    final prevToken = _authToken;
+    final nextToken = (authToken != null && authToken.trim().isNotEmpty)
         ? authToken.trim()
         : null;
+    final accountChanged = prevToken != null && prevToken != nextToken;
+
+    _authToken = nextToken;
     if (syncedTripId != null && syncedTripId.trim().isNotEmpty) {
       _syncedTripId = syncedTripId.trim();
     } else if (_authToken == null) {
       _syncedTripId = null;
     }
+
+    if (accountChanged) {
+      _savedTrips.clear();
+      _savedTripsLastSyncedAt = null;
+      _pendingSyncQueue.removeWhere(
+        (op) =>
+            (op.type == 'save_saved_trip' || op.type == 'delete_saved_trip') &&
+            (op.token == null || op.token == prevToken),
+      );
+      unawaited(_persistSavedTrips());
+      unawaited(_persistSavedSyncMeta());
+      unawaited(_persistSyncQueue());
+      notifyListeners();
+    }
+
     unawaited(_persistSession());
     if (_authToken != null && _pendingSyncQueue.isNotEmpty) {
       unawaited(flushPendingSync());
+    }
+    if (_authToken != null && prevToken != _authToken) {
+      unawaited(syncSavedTripsFromServer());
     }
   }
 
@@ -440,6 +508,16 @@ class ActiveTripProgressService extends ChangeNotifier {
               activeDayIdx: activeDayIdx,
               isCompleted: isCompleted,
             );
+          } else if (op.type == 'save_saved_trip') {
+            await FuntaApiRepository.instance.upsertSavedTrip(
+              token: token,
+              savedTrip: op.payload,
+            );
+          } else if (op.type == 'delete_saved_trip') {
+            await FuntaApiRepository.instance.deleteSavedTrip(
+              token: token,
+              savedTripId: op.targetId,
+            );
           }
           syncedCount++;
           _lastSyncedAt = DateTime.now();
@@ -545,6 +623,138 @@ class ActiveTripProgressService extends ChangeNotifier {
     );
   }
 
+  Future<void> _persistSavedSyncMeta() async {
+    if (_savedTripsLastSyncedAt == null) {
+      await FuntaLocalCacheService.instance.remove(_savedSyncedMetaKey);
+      return;
+    }
+    await FuntaLocalCacheService.instance.writeJsonMap(_savedSyncedMetaKey, {
+      'last_synced_ms': _savedTripsLastSyncedAt!.millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> _enqueueSavedTripSync({
+    required String type, // 'save_saved_trip' | 'delete_saved_trip'
+    required String savedId,
+    required String? token,
+    Map<String, dynamic> payload = const {},
+  }) async {
+    _pendingSyncQueue.removeWhere(
+      (op) =>
+          (op.type == 'save_saved_trip' || op.type == 'delete_saved_trip') &&
+          op.targetId == savedId,
+    );
+    _pendingSyncQueue.add(
+      OfflineSyncOperation(
+        type: type,
+        targetId: savedId,
+        token: token,
+        payload: payload,
+        queuedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    await _persistSyncQueue();
+    _scheduleRetryTimerIfNeeded();
+    notifyListeners();
+  }
+
+  Future<bool> syncSavedTripsFromServer() async {
+    final token = _authToken;
+    if (token == null || token.trim().isEmpty) return false;
+    if (_isSyncingSavedTrips) return false;
+
+    _isSyncingSavedTrips = true;
+    notifyListeners();
+
+    try {
+      if (_pendingSyncQueue.isNotEmpty) {
+        await flushPendingSync();
+      }
+
+      final pendingDeletes = _pendingSyncQueue
+          .where((op) => op.type == 'delete_saved_trip')
+          .map((op) => op.targetId)
+          .where((id) => id.isNotEmpty)
+          .toSet();
+
+      final pendingSavesById = <String, Map<String, dynamic>>{};
+      for (final op in _pendingSyncQueue) {
+        if (op.type == 'save_saved_trip' &&
+            op.targetId.isNotEmpty &&
+            !pendingDeletes.contains(op.targetId)) {
+          pendingSavesById[op.targetId] = Map<String, dynamic>.from(op.payload);
+        }
+      }
+
+      // First-time migration: push any pre-existing local snapshots created before sync existed.
+      if (_savedTripsLastSyncedAt == null && _savedTrips.isNotEmpty) {
+        for (final local in _savedTrips) {
+          if (local.id.isNotEmpty &&
+              !pendingDeletes.contains(local.id) &&
+              !pendingSavesById.containsKey(local.id)) {
+            pendingSavesById[local.id] = local.toJson();
+          }
+        }
+      }
+
+      final remoteMaps = await FuntaApiRepository.instance.syncSavedTrips(
+        token: token,
+        savedTrips: pendingSavesById.values.toList(),
+        deletedIds: pendingDeletes.toList(),
+      );
+
+      final mergedById = <String, SavedTripSnapshot>{};
+      for (final raw in remoteMaps) {
+        final snap = SavedTripSnapshot.fromJson(raw);
+        if (snap.id.isEmpty || pendingDeletes.contains(snap.id)) continue;
+        mergedById[snap.id] = snap;
+      }
+
+      for (final entry in pendingSavesById.entries) {
+        final localSnap = SavedTripSnapshot.fromJson(entry.value);
+        if (localSnap.id.isEmpty || pendingDeletes.contains(localSnap.id)) {
+          continue;
+        }
+        final existing = mergedById[localSnap.id];
+        if (existing == null || localSnap.savedAtMs >= existing.savedAtMs) {
+          mergedById[localSnap.id] = localSnap;
+        }
+      }
+
+      final mergedList = mergedById.values.toList()
+        ..sort((a, b) => b.savedAtMs.compareTo(a.savedAtMs));
+
+      _savedTrips
+        ..clear()
+        ..addAll(mergedList);
+      _savedTripsLastSyncedAt = DateTime.now();
+
+      // Clear successfully synced saved ops if sync endpoint succeeded.
+      final hadPendingSavedOps = _pendingSyncQueue.any(
+        (op) => op.type == 'save_saved_trip' || op.type == 'delete_saved_trip',
+      );
+      if (hadPendingSavedOps) {
+        _pendingSyncQueue.removeWhere(
+          (op) =>
+              op.type == 'save_saved_trip' || op.type == 'delete_saved_trip',
+        );
+        await _persistSyncQueue();
+      }
+
+      await Future.wait([
+        _persistSavedTrips(),
+        _persistSavedSyncMeta(),
+      ]);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _isSyncingSavedTrips = false;
+      _scheduleRetryTimerIfNeeded();
+      notifyListeners();
+    }
+  }
+
   ActiveInProgressTrip? get latestInProgressTrip {
     final multiActive =
         (_multiDay != null && !_multiDay!.isCompleted) ? _multiDay : null;
@@ -567,6 +777,45 @@ class ActiveTripProgressService extends ChangeNotifier {
     _savedTrips.insert(0, snapshot);
     unawaited(_persistSavedTrips());
     notifyListeners();
+
+    final token = _authToken;
+    final payload = snapshot.toJson();
+    if (token == null) {
+      unawaited(
+        _enqueueSavedTripSync(
+          type: 'save_saved_trip',
+          savedId: snapshot.id,
+          token: null,
+          payload: payload,
+        ),
+      );
+      return;
+    }
+
+    _pendingSyncQueue.removeWhere(
+      (op) =>
+          (op.type == 'save_saved_trip' || op.type == 'delete_saved_trip') &&
+          op.targetId == snapshot.id,
+    );
+    FuntaApiRepository.instance
+        .upsertSavedTrip(token: token, savedTrip: payload)
+        .then<void>((_) {
+      _savedTripsLastSyncedAt = DateTime.now();
+      unawaited(_persistSavedSyncMeta());
+    }).catchError((Object error) {
+      final shouldQueue =
+          error is! FuntaApiException || _shouldRetryStatus(error.statusCode);
+      if (shouldQueue) {
+        unawaited(
+          _enqueueSavedTripSync(
+            type: 'save_saved_trip',
+            savedId: snapshot.id,
+            token: token,
+            payload: payload,
+          ),
+        );
+      }
+    });
   }
 
   void removeSavedTrip(String id) {
@@ -576,6 +825,34 @@ class ActiveTripProgressService extends ChangeNotifier {
       unawaited(_persistSavedTrips());
       notifyListeners();
     }
+
+    final token = _authToken;
+    _pendingSyncQueue.removeWhere(
+      (op) => op.type == 'save_saved_trip' && op.targetId == id,
+    );
+    if (token == null) {
+      unawaited(_persistSyncQueue());
+      return;
+    }
+
+    FuntaApiRepository.instance
+        .deleteSavedTrip(token: token, savedTripId: id)
+        .then((_) {
+      _savedTripsLastSyncedAt = DateTime.now();
+      unawaited(_persistSavedSyncMeta());
+    }).catchError((Object error) {
+      final shouldQueue =
+          error is! FuntaApiException || _shouldRetryStatus(error.statusCode);
+      if (shouldQueue) {
+        unawaited(
+          _enqueueSavedTripSync(
+            type: 'delete_saved_trip',
+            savedId: id,
+            token: token,
+          ),
+        );
+      }
+    });
   }
 
   void saveMultiDayProgress({

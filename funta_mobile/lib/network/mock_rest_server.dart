@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import '../config/api_endpoints.dart';
 import '../services/smart_loop_service.dart';
 import '../utils/funta_formatters.dart';
 import '../utils/funta_geo.dart';
@@ -160,6 +162,11 @@ class MockRestServer {
     tokenEmptyTrips: <Map<String, dynamic>>[],
   };
 
+  static final Map<String, List<Map<String, dynamic>>> _savedTripsByToken = {
+    tokenWithTrips: <Map<String, dynamic>>[],
+    tokenEmptyTrips: <Map<String, dynamic>>[],
+  };
+
   static final List<Map<String, dynamic>> _festivals =
       MockSeedData.createFestivalsSeed();
   static final List<Map<String, dynamic>> _tips =
@@ -189,31 +196,85 @@ class MockRestServer {
     },
   };
   static final Map<String, Map<String, dynamic>> _resetCodesByEmail = {};
+  static final Set<String> _revokedTokens = <String>{};
   static int _resetTokenCounter = 1;
   static int _reviewIdCounter = 100;
+  static int _userIdCounter = 3;
 
-  static MockClient createClient({AssetBundle? assetBundle}) {
+  @visibleForTesting
+  static void resetSavedTripsForTest() {
+    _savedTripsByToken[tokenWithTrips] = <Map<String, dynamic>>[];
+    _savedTripsByToken[tokenEmptyTrips] = <Map<String, dynamic>>[];
+    _savedTripsByToken.removeWhere(
+      (key, _) => key != tokenWithTrips && key != tokenEmptyTrips,
+    );
+  }
+
+  @visibleForTesting
+  static void resetAuthForTest() {
+    _revokedTokens.clear();
+    _accountsByEmail.removeWhere(
+      (email, _) => email != 'indra@funta.id' && email != 'baru@funta.id',
+    );
+    _profilesByToken.removeWhere(
+      (token, _) => token != tokenWithTrips && token != tokenEmptyTrips,
+    );
+    _preferencesByToken.removeWhere(
+      (token, _) => token != tokenWithTrips && token != tokenEmptyTrips,
+    );
+    _favoritesByToken.removeWhere(
+      (token, _) => token != tokenWithTrips && token != tokenEmptyTrips,
+    );
+    _tripsByToken.removeWhere(
+      (token, _) => token != tokenWithTrips && token != tokenEmptyTrips,
+    );
+    _userIdCounter = 3;
+  }
+
+  static MockClient createClient({
+    AssetBundle? assetBundle,
+    Duration? simulatedLatency,
+  }) {
     final bundle = assetBundle ?? rootBundle;
+    final delay = simulatedLatency ?? _simulatedLatency;
 
     return MockClient((http.Request request) async {
-      await Future<void>.delayed(_simulatedLatency);
+      if (delay > Duration.zero) {
+        await Future<void>.delayed(delay);
+      }
 
       final method = request.method.toUpperCase();
       final path = request.url.path;
 
-      if (method == 'POST' && path == '/api/v1/auth/login') {
+      if (method == 'GET' && path == FuntaApiEndpoints.health) {
+        return _handleHealth();
+      }
+
+      if (method == 'POST' && path == FuntaApiEndpoints.authLogin) {
         return _handleLogin(request);
       }
 
-      if (method == 'POST' && path == '/api/v1/auth/forgot-password') {
+      if (method == 'POST' && path == FuntaApiEndpoints.authRegister) {
+        return _handleRegister(request);
+      }
+
+      if (method == 'POST' && path == FuntaApiEndpoints.authRefresh) {
+        return _handleRefreshToken(request);
+      }
+
+      if (method == 'POST' && path == FuntaApiEndpoints.authLogout) {
+        return _handleLogout(request);
+      }
+
+      if (method == 'POST' && path == FuntaApiEndpoints.authForgotPassword) {
         return _handleForgotPassword(request);
       }
 
-      if (method == 'POST' && path == '/api/v1/auth/verify-reset-otp') {
+      if (method == 'POST' && path == FuntaApiEndpoints.authVerifyResetOtp) {
         return _handleVerifyResetOtp(request);
       }
 
-      if (method == 'POST' && path == '/api/v1/auth/reset-password') {
+      if (method == 'POST' && path == FuntaApiEndpoints.authResetPassword) {
         return _handleResetPassword(request);
       }
 
@@ -246,6 +307,28 @@ class MockRestServer {
             segments[1] == 'progress' &&
             method == 'PATCH') {
           return _handlePatchTripProgress(request, segments[0]);
+        }
+      }
+
+      if (method == 'GET' && path == '/api/v1/saved-trips') {
+        return _handleGetSavedTrips(request);
+      }
+
+      if (method == 'POST' && path == '/api/v1/saved-trips/sync') {
+        return _handleSyncSavedTrips(request);
+      }
+
+      if (path.startsWith('/api/v1/saved-trips/')) {
+        final savedId = Uri.decodeComponent(
+          path.substring('/api/v1/saved-trips/'.length),
+        );
+        if (savedId.isNotEmpty && !savedId.contains('/')) {
+          if (method == 'PUT') {
+            return _handleUpsertSavedTrip(request, savedId);
+          }
+          if (method == 'DELETE') {
+            return _handleDeleteSavedTrip(request, savedId);
+          }
         }
       }
 
@@ -565,6 +648,8 @@ class MockRestServer {
 
     final account = _accountsByEmail[email];
     if (account != null && account['password'] == password) {
+      final token = account['token'] as String;
+      _revokedTokens.remove(token);
       return _jsonResponse(
         200,
         {
@@ -572,7 +657,7 @@ class MockRestServer {
           'code': 200,
           'message': 'Login berhasil',
           'data': {
-            'token': account['token'],
+            'token': token,
             'user': {
               'id': account['id'],
               'name': account['name'],
@@ -589,6 +674,146 @@ class MockRestServer {
         'status': 'error',
         'code': 401,
         'message': 'Email atau password salah',
+      },
+    );
+  }
+
+  static http.Response _handleHealth() {
+    return _jsonResponse(
+      200,
+      {
+        'status': 'ok',
+        'code': 200,
+        'message': 'FUNTA API ready',
+        'data': {
+          'service': 'funta-mock-api',
+          'version': '1.0.0',
+          'endpoints_count': FuntaApiEndpoints.catalog.length,
+          'timestamp_ms': DateTime.now().millisecondsSinceEpoch,
+        },
+      },
+    );
+  }
+
+  static http.Response _handleRegister(http.Request request) {
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final name = (payload['name'] as String? ?? '').trim();
+    final email = (payload['email'] as String? ?? '').trim().toLowerCase();
+    final phone = (payload['phone'] as String? ?? '').trim();
+    final password = payload['password'] as String? ?? '';
+
+    if (name.isEmpty) {
+      return _badRequestResponse('Nama wajib diisi');
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      return _badRequestResponse('Masukkan alamat email yang valid');
+    }
+    if (password.length < 6) {
+      return _badRequestResponse('Password minimal 6 karakter');
+    }
+    if (_accountsByEmail.containsKey(email)) {
+      return _jsonResponse(
+        409,
+        {
+          'status': 'error',
+          'code': 409,
+          'message': 'Email sudah terdaftar. Silakan login.',
+        },
+      );
+    }
+
+    final numericId = _userIdCounter++;
+    final userId = 'usr_${numericId.toString().padLeft(3, '0')}';
+    final token = 'mock_token_$userId';
+
+    _accountsByEmail[email] = {
+      'id': userId,
+      'name': name,
+      'email': email,
+      'password': password,
+      'token': token,
+    };
+    _profilesByToken[token] = {
+      'id': userId,
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'home_city': 'Jakarta, Indonesia',
+      'bio': '',
+      'badge': 'New Explorer',
+      'travel_interests': <String>['Nature', 'Food'],
+      'completed_trips': 0,
+      'visited_cities': 0,
+    };
+    _preferencesByToken[token] = {
+      'daily_pace': 'balanced',
+      'interests': ['Nature', 'Food'],
+      'transport': 'car',
+      'budget': 'mid',
+      'early_morning_starts': true,
+      'avoid_toll_roads': false,
+    };
+    _favoritesByToken[token] = <String>[];
+    _tripsByToken[token] = <Map<String, dynamic>>[];
+    _savedTripsByToken[token] = <Map<String, dynamic>>[];
+
+    return _jsonResponse(
+      201,
+      {
+        'status': 'success',
+        'code': 201,
+        'message': 'Registrasi berhasil',
+        'data': {
+          'token': token,
+          'user': {
+            'id': userId,
+            'name': name,
+            'email': email,
+          },
+        },
+      },
+    );
+  }
+
+  static http.Response _handleRefreshToken(http.Request request) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final profile = _profilesByToken[token]!;
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Token diperbarui',
+        'data': {
+          'token': token,
+          'user': {
+            'id': profile['id'],
+            'name': profile['name'],
+            'email': profile['email'],
+          },
+        },
+      },
+    );
+  }
+
+  static http.Response _handleLogout(http.Request request) {
+    final token = _extractValidToken(request);
+    if (token != null) {
+      _revokedTokens.add(token);
+    }
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Logout berhasil',
+        'data': {'logged_out': true},
       },
     );
   }
@@ -1050,7 +1275,7 @@ class MockRestServer {
       return null;
     }
     final token = authHeader.substring('Bearer '.length).trim();
-    if (!_profilesByToken.containsKey(token)) {
+    if (_revokedTokens.contains(token) || !_profilesByToken.containsKey(token)) {
       return null;
     }
     return token;
@@ -2398,6 +2623,156 @@ class MockRestServer {
       }
     }
     return null;
+  }
+
+  static http.Response _handleGetSavedTrips(http.Request request) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final list = _savedTripsByToken.putIfAbsent(
+      token,
+      () => <Map<String, dynamic>>[],
+    );
+    final sorted = list.map(_deepCloneMap).toList()
+      ..sort((a, b) {
+        final aMs = (a['saved_at_ms'] as num?)?.toInt() ?? 0;
+        final bMs = (b['saved_at_ms'] as num?)?.toInt() ?? 0;
+        return bMs.compareTo(aMs);
+      });
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Saved trips retrieved successfully',
+        'meta': {'total': sorted.length},
+        'data': sorted,
+      },
+    );
+  }
+
+  static http.Response _handleUpsertSavedTrip(
+    http.Request request,
+    String savedId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final resolvedId = ((payload['id'] as String?) ?? savedId).trim();
+    if (resolvedId.isEmpty) {
+      return _badRequestResponse('id saved trip wajib diisi');
+    }
+
+    final clone = _deepCloneMap(payload)..['id'] = resolvedId;
+    clone['saved_at_ms'] = (clone['saved_at_ms'] as num?)?.toInt() ??
+        DateTime.now().millisecondsSinceEpoch;
+
+    final list = _savedTripsByToken.putIfAbsent(
+      token,
+      () => <Map<String, dynamic>>[],
+    );
+    list.removeWhere((item) => (item['id'] as String?) == resolvedId);
+    list.insert(0, clone);
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Saved trip synced successfully',
+        'data': _deepCloneMap(clone),
+      },
+    );
+  }
+
+  static http.Response _handleSyncSavedTrips(http.Request request) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final payload = _tryDecodeJsonObject(request.body);
+    if (payload == null) {
+      return _badRequestResponse('Body permintaan harus berupa JSON valid');
+    }
+
+    final list = _savedTripsByToken.putIfAbsent(
+      token,
+      () => <Map<String, dynamic>>[],
+    );
+
+    final rawDeleted = payload['deleted_ids'];
+    if (rawDeleted is List) {
+      final deletedSet = rawDeleted
+          .map((e) => e.toString().trim())
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      list.removeWhere((item) => deletedSet.contains(item['id']));
+    }
+
+    final rawIncoming = payload['saved_trips'];
+    if (rawIncoming is List) {
+      for (final entry in rawIncoming.whereType<Map<String, dynamic>>()) {
+        final id = (entry['id'] as String? ?? '').trim();
+        if (id.isEmpty) continue;
+        final incomingMs = (entry['saved_at_ms'] as num?)?.toInt() ?? 0;
+        final existingIdx = list.indexWhere((item) => item['id'] == id);
+        if (existingIdx < 0) {
+          list.add(_deepCloneMap(entry));
+        } else {
+          final existingMs =
+              (list[existingIdx]['saved_at_ms'] as num?)?.toInt() ?? 0;
+          if (incomingMs >= existingMs) {
+            list[existingIdx] = _deepCloneMap(entry);
+          }
+        }
+      }
+    }
+
+    list.sort((a, b) {
+      final aMs = (a['saved_at_ms'] as num?)?.toInt() ?? 0;
+      final bMs = (b['saved_at_ms'] as num?)?.toInt() ?? 0;
+      return bMs.compareTo(aMs);
+    });
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Saved trips synchronized successfully',
+        'meta': {'total': list.length},
+        'data': list.map(_deepCloneMap).toList(),
+      },
+    );
+  }
+
+  static http.Response _handleDeleteSavedTrip(
+    http.Request request,
+    String savedId,
+  ) {
+    final token = _extractValidToken(request);
+    if (token == null) return _unauthorizedResponse();
+
+    final list = _savedTripsByToken.putIfAbsent(
+      token,
+      () => <Map<String, dynamic>>[],
+    );
+    list.removeWhere((item) => (item['id'] as String?) == savedId);
+
+    return _jsonResponse(
+      200,
+      {
+        'status': 'success',
+        'code': 200,
+        'message': 'Saved trip deleted successfully',
+        'data': {'deleted_id': savedId},
+      },
+    );
   }
 
   static http.Response _jsonResponse(

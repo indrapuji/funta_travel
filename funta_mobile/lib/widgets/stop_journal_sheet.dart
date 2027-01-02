@@ -75,10 +75,11 @@ class StopJournalButton extends StatelessWidget {
         final hasJournal = entry != null;
         final label = hasJournal
             ? (entry.rating > 0 ? '★ ${entry.rating} · Jurnal' : 'Jurnal')
-            : 'Catatan';
+            : 'Review';
 
         return Material(
-          color: hasJournal ? _kJournalAmberBg : FuntaColors.surfaceContainerLow,
+          color:
+              hasJournal ? _kJournalAmberBg : FuntaColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(999),
           child: InkWell(
             onTap: () => showStopJournalSheet(
@@ -112,9 +113,8 @@ class StopJournalButton extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: hasJournal
-                          ? _kJournalAmber
-                          : FuntaColors.onSurface,
+                      color:
+                          hasJournal ? _kJournalAmber : FuntaColors.onSurface,
                     ),
                   ),
                 ],
@@ -248,231 +248,225 @@ class _StopJournalSheetState extends State<_StopJournalSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-                    if (preview.isNotEmpty) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: AspectRatio(
-                          aspectRatio: 16 / 8,
-                          child: FuntaSmartImage(
-                            preview,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              color: FuntaColors.surfaceContainer,
-                              child: const Center(
-                                child: Icon(
-                                  Icons.photo_outlined,
-                                  size: 32,
-                                  color: FuntaColors.outline,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-
-                    // Star Rating
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: FuntaColors.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: FuntaColors.outlineVariant
-                              .withValues(alpha: 0.28),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Rating Pribadi',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: FuntaColors.onSurface,
-                                ),
-                              ),
-                              if (_rating > 0)
-                                Text(
-                                  '$_rating / 5',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: _kJournalAmber,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              for (int star = 1; star <= 5; star++)
-                                IconButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _rating = _rating == star ? 0 : star;
-                                    });
-                                  },
-                                  icon: Icon(
-                                    star <= _rating
-                                        ? Icons.star_rounded
-                                        : Icons.star_outline_rounded,
-                                    size: 32,
-                                    color: star <= _rating
-                                        ? FuntaColors.amberBorder
-                                        : FuntaColors.outlineVariant,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Mood Tag
-                    const Text(
-                      'Kesan Singkat',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: FuntaColors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final tag in _kJournalMoodTags)
-                          ChoiceChip(
-                            label: Text(
-                              tag,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: _selectedMood == tag
-                                    ? _kJournalAmber
-                                    : FuntaColors.onSurfaceVariant,
-                              ),
-                            ),
-                            selected: _selectedMood == tag,
-                            onSelected: (_) {
-                              setState(() {
-                                _selectedMood =
-                                    _selectedMood == tag ? '' : tag;
-                              });
-                            },
-                            selectedColor: _kJournalAmberBg,
-                            backgroundColor: FuntaColors.surfaceContainerLow,
-                            side: BorderSide.none,
-                            showCheckmark: false,
-                            shape: const StadiumBorder(),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Note
-                    TextField(
-                      controller: _noteController,
-                      maxLines: 4,
-                      minLines: 3,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        labelText: 'Catatan Kenangan',
-                        hintText:
-                            'Tulis momen seru, menu favorit, atau tips buat kunjungan berikutnya...',
-                        alignLabelWithHint: true,
-                        filled: true,
-                        fillColor: FuntaColors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.35),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.35),
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: FuntaColors.primary,
-                            width: 1.5,
-                          ),
+            if (preview.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: AspectRatio(
+                  aspectRatio: 16 / 8,
+                  child: FuntaSmartImage(
+                    preview,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: FuntaColors.surfaceContainer,
+                      child: const Center(
+                        child: Icon(
+                          Icons.photo_outlined,
+                          size: 32,
+                          color: FuntaColors.outline,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
 
-                    // Optional Photo URL
-                    TextField(
-                      controller: _photoUrlController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: 'Link Foto Kenangan (opsional)',
-                        hintText: 'https://... (kosongkan untuk pakai foto stop)',
-                        prefixIcon: const Icon(
-                          Icons.add_photo_alternate_outlined,
-                          color: FuntaColors.primary,
-                        ),
-                        filled: true,
-                        fillColor: FuntaColors.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.35),
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: FuntaColors.outlineVariant
-                                .withValues(alpha: 0.35),
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: FuntaColors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    ElevatedButton.icon(
-                      onPressed: _save,
-                      icon: const Icon(Icons.bookmark_added_rounded, size: 18),
-                      label: const Text(
-                        'Simpan Jurnal',
+            // Star Rating
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: FuntaColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: FuntaColors.outlineVariant.withValues(alpha: 0.28),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Rating Pribadi',
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
+                          color: FuntaColors.onSurface,
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: FuntaColors.primary,
-                        foregroundColor: FuntaColors.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: const StadiumBorder(),
-                        elevation: 0,
+                      if (_rating > 0)
+                        Text(
+                          '$_rating / 5',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: _kJournalAmber,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (int star = 1; star <= 5; star++)
+                        IconButton(
+                          onPressed: () {
+                            setState(() {
+                              _rating = _rating == star ? 0 : star;
+                            });
+                          },
+                          icon: Icon(
+                            star <= _rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 32,
+                            color: star <= _rating
+                                ? FuntaColors.amberBorder
+                                : FuntaColors.outlineVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Mood Tag
+            const Text(
+              'Kesan Singkat',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: FuntaColors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final tag in _kJournalMoodTags)
+                  ChoiceChip(
+                    label: Text(
+                      tag,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _selectedMood == tag
+                            ? _kJournalAmber
+                            : FuntaColors.onSurfaceVariant,
                       ),
                     ),
+                    selected: _selectedMood == tag,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedMood = _selectedMood == tag ? '' : tag;
+                      });
+                    },
+                    selectedColor: _kJournalAmberBg,
+                    backgroundColor: FuntaColors.surfaceContainerLow,
+                    side: BorderSide.none,
+                    showCheckmark: false,
+                    shape: const StadiumBorder(),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Note
+            TextField(
+              controller: _noteController,
+              maxLines: 4,
+              minLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Catatan Kenangan',
+                hintText:
+                    'Tulis momen seru, menu favorit, atau tips buat kunjungan berikutnya...',
+                alignLabelWithHint: true,
+                filled: true,
+                fillColor: FuntaColors.surfaceContainerLowest,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(
+                    color: FuntaColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Optional Photo URL
+            TextField(
+              controller: _photoUrlController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Link Foto Kenangan (opsional)',
+                hintText: 'https://... (kosongkan untuk pakai foto stop)',
+                prefixIcon: const Icon(
+                  Icons.add_photo_alternate_outlined,
+                  color: FuntaColors.primary,
+                ),
+                filled: true,
+                fillColor: FuntaColors.surfaceContainerLowest,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(
+                    color: FuntaColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            ElevatedButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.bookmark_added_rounded, size: 18),
+              label: const Text(
+                'Simpan Jurnal',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: FuntaColors.primary,
+                foregroundColor: FuntaColors.onPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: const StadiumBorder(),
+                elevation: 0,
+              ),
+            ),
           ],
         ),
       ),

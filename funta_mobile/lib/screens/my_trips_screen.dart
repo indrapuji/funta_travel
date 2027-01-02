@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/user_trip_models.dart';
-import '../network/mock_rest_server.dart';
 import '../repositories/auth_trip_repository.dart';
-import '../repositories/funta_api_repository.dart';
 import '../services/active_trip_progress_service.dart';
 import '../theme/funta_theme.dart';
 import '../widgets/funta_skeleton.dart';
@@ -53,6 +51,14 @@ class MyTripsScreen extends StatefulWidget {
 
 enum _TripTab { upcoming, completed, saved }
 
+enum _SavedSortOption {
+  newest,
+  oldest,
+  shortestDuration,
+  longestDuration,
+  nameAZ,
+}
+
 const Color _kIndigoAccent = Color(0xFF564CF7);
 
 class _TripEmptyCopy {
@@ -79,49 +85,25 @@ class _TripEmptyCopy {
   });
 }
 
-class _FeaturedRouteData {
+class _SavedPlanEntry {
   final String id;
   final String title;
-  final String origin;
-  final String kicker;
-  final String durationLabel;
-  final String stopsValue;
-  final String stopsCaption;
-  final String distanceValue;
-  final String distanceCaption;
-  final String costValue;
-  final String costCaption;
-  final String transitLabel;
-  final String imageAsset;
-  final String city;
-  final String hotelFull;
-  final String transport;
+  final String cityLabel;
   final int totalDays;
-  final bool isMulti;
-  final bool isCustom;
-  final List<String> stopIds;
+  final int stopsCount;
+  final int sortTimestampMs;
+  final SavedTripSnapshot? snapshot;
+  final TripModel? repoTrip;
 
-  const _FeaturedRouteData({
+  const _SavedPlanEntry({
     required this.id,
     required this.title,
-    required this.origin,
-    required this.kicker,
-    required this.durationLabel,
-    required this.stopsValue,
-    required this.stopsCaption,
-    required this.distanceValue,
-    required this.distanceCaption,
-    required this.costValue,
-    required this.costCaption,
-    required this.transitLabel,
-    required this.imageAsset,
-    this.city = 'Jakarta, Indonesia',
-    this.hotelFull = 'Thamrin Skyline Hotel, Jakarta',
-    this.transport = 'Public Transportation',
-    this.totalDays = 3,
-    this.isMulti = true,
-    this.isCustom = false,
-    this.stopIds = const [],
+    required this.cityLabel,
+    required this.totalDays,
+    required this.stopsCount,
+    required this.sortTimestampMs,
+    this.snapshot,
+    this.repoTrip,
   });
 }
 
@@ -175,7 +157,6 @@ class _SavedCircularFlowData {
   final String? transport;
   final String? departureTime;
   final String? returnTime;
-  final List<String> stopIds;
   final SavedTripSnapshot? savedSnapshot;
   final String? repoTripId;
 
@@ -195,7 +176,6 @@ class _SavedCircularFlowData {
     this.transport,
     this.departureTime,
     this.returnTime,
-    this.stopIds = const [],
     this.savedSnapshot,
     this.repoTripId,
   });
@@ -228,35 +208,22 @@ const Map<_TripTab, _TripEmptyCopy> _emptyCopyByTab = {
   _TripTab.saved: _TripEmptyCopy(
     imageAsset: 'assets/images/trips_saved_empty_state.png',
     kickerIcon: Icons.bookmark_rounded,
-    kicker: 'Drafts & Inspiration',
+    kicker: 'Saved Plans',
     title: 'No saved trips yet',
     description:
-        'Bookmark circular routes and draft itineraries while exploring so you can customize or start them anytime.',
-    primaryLabel: 'Explore Routes & Places',
-    primaryIcon: Icons.explore_outlined,
-    secondaryIcon: Icons.add_circle_rounded,
-    secondaryLabel: 'Create a New Trip',
+        'Save your planned 1-day or multi-day circular routes so you can customize or start them anytime across devices.',
+    primaryLabel: 'Create a New Trip',
+    primaryIcon: Icons.add_circle_rounded,
+    secondaryIcon: Icons.explore_outlined,
+    secondaryLabel: 'Explore Destinations',
   ),
 };
-
-const List<String> _kPresetCityFilters = [
-  'All Cities',
-  'Jakarta',
-  'Denpasar',
-  'Bandung',
-  'Yogyakarta',
-  'Surabaya',
-];
 
 class _MyTripsScreenState extends State<MyTripsScreen> {
   _TripTab _activeTab = _TripTab.upcoming;
   List<TripModel> _trips = const [];
-  List<Map<String, dynamic>> _rawPresets = const [];
-  String _selectedPresetCity = 'All Cities';
-  _FeaturedRouteData? _featuredRoute;
-  _FeaturedRouteData? _savedFeaturedRoute;
-  List<_SavedCircularFlowData> _savedCircularFlows = const [];
-  final Set<String> _savedRouteIds = <String>{};
+  String _selectedSavedCity = 'All Cities';
+  _SavedSortOption _savedSortOption = _SavedSortOption.newest;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -271,136 +238,9 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   @override
   void initState() {
     super.initState();
-    _syncDefaultSavedRoutesForSession();
-    _loadRoutePresets();
     if (_hasActiveSession) {
       _loadTrips();
-    }
-  }
-
-  _FeaturedRouteData _toFeatured(Map<String, dynamic> p) {
-    final days = (p['duration_days'] as num?)?.toInt() ?? 1;
-    final stops = (p['stops_count'] as num?)?.toInt() ?? 0;
-    final distKm = (p['distance_km'] as num?)?.toDouble() ?? 0.0;
-    final hotelFull = (p['hotel'] as String? ?? 'Jakarta, Indonesia').trim();
-    final hotelShort = hotelFull.split(',').first.trim();
-    final transport = (p['transport'] as String? ?? 'Public Transit').trim();
-    final city = (p['city'] as String? ?? 'Jakarta, Indonesia').trim();
-    final isCustom = p['is_custom'] == true;
-    final rawIds = p['stop_ids'];
-    final stopIds =
-        rawIds is List ? rawIds.whereType<String>().toList() : const <String>[];
-    return _FeaturedRouteData(
-      id: (p['id'] as String?) ?? '',
-      title: (p['title'] as String?) ?? '',
-      origin: hotelShort,
-      kicker: (p['kicker'] as String?) ?? 'Picked For You',
-      durationLabel: '$days-Day Loop',
-      stopsValue: '$stops Stops',
-      stopsCaption: 'Top Picks',
-      distanceValue: '${distKm.toStringAsFixed(1)} km',
-      distanceCaption: 'Shortest Loop',
-      costValue: (p['estimated_cost_label'] as String?) ?? 'Custom',
-      costCaption: 'Est. Cost',
-      transitLabel: '$transport · Ready',
-      imageAsset: (p['image_asset'] as String?) ?? funtaCoverAssetForCity(city),
-      city: city,
-      hotelFull: hotelFull,
-      transport: transport,
-      totalDays: days,
-      isMulti: days > 1,
-      isCustom: isCustom,
-      stopIds: stopIds,
-    );
-  }
-
-  _SavedCircularFlowData _toFlow(Map<String, dynamic> p) {
-    final days = (p['duration_days'] as num?)?.toInt() ?? 1;
-    final stops = (p['stops_count'] as num?)?.toInt() ?? 0;
-    final distKm = (p['distance_km'] as num?)?.toDouble() ?? 0.0;
-    final isCustom = p['is_custom'] == true;
-    final city = (p['city'] as String?) ?? 'Jakarta, Indonesia';
-    final hotelFull = (p['hotel'] as String?) ?? city;
-    final hotelShort = hotelFull.split(',').first.trim();
-    final transport = (p['transport'] as String?) ?? 'Public Transit';
-    final costLabel = (p['estimated_cost_label'] as String?) ?? 'Custom';
-    final rawIds = p['stop_ids'];
-    final stopIds =
-        rawIds is List ? rawIds.whereType<String>().toList() : const <String>[];
-    return _SavedCircularFlowData(
-      id: (p['id'] as String?) ?? '',
-      title: (p['title'] as String?) ?? '',
-      origin: hotelShort,
-      durationShort: days == 1 ? '1 Day' : '$days Days',
-      statsLabel: '$stops Stops · ${distKm.toStringAsFixed(1)} km',
-      metaLabel: isCustom
-          ? 'Build From Scratch · ${_shortTransportLabel(transport)}'
-          : 'Est. $costLabel · ${_shortTransportLabel(transport)}',
-      imageAsset: (p['image_asset'] as String?) ?? funtaCoverAssetForCity(city),
-      isCustom: isCustom,
-      isMulti: days > 1,
-      totalDays: days,
-      destination: city,
-      hotelFull: hotelFull,
-      transport: transport,
-      stopIds: stopIds,
-    );
-  }
-
-  bool _matchesSelectedCity(String rawCityOrHotel) {
-    if (_selectedPresetCity == 'All Cities') return true;
-    return rawCityOrHotel
-        .toLowerCase()
-        .contains(_selectedPresetCity.toLowerCase());
-  }
-
-  void _rebuildPresetViews() {
-    final matching = _rawPresets.where((p) {
-      final city = (p['city'] as String?) ?? '';
-      return _matchesSelectedCity(city);
-    }).toList();
-
-    _FeaturedRouteData? featured;
-    _FeaturedRouteData? savedHero;
-    final flows = <_SavedCircularFlowData>[];
-
-    for (final preset in matching) {
-      final id = (preset['id'] as String?) ?? '';
-      if (_selectedPresetCity == 'All Cities') {
-        if (id == 'preset_jkt_adventure_3d') {
-          featured = _toFeatured(preset);
-        } else if (id == 'preset_jkt_waterfront_3d') {
-          savedHero = _toFeatured(preset);
-        } else if (id != 'preset_jkt_day_picked') {
-          flows.add(_toFlow(preset));
-        }
-      } else {
-        featured ??= _toFeatured(preset);
-        if (savedHero == null && id != featured.id) {
-          savedHero = _toFeatured(preset);
-        } else if (id != featured.id) {
-          flows.add(_toFlow(preset));
-        }
-      }
-    }
-    featured ??= _rawPresets.isNotEmpty ? _toFeatured(_rawPresets.first) : null;
-    savedHero ??= matching.isNotEmpty ? _toFeatured(matching.first) : null;
-
-    _featuredRoute = featured;
-    _savedFeaturedRoute = savedHero;
-    _savedCircularFlows = flows;
-  }
-
-  Future<void> _loadRoutePresets() async {
-    try {
-      final rawPresets = await FuntaApiRepository.instance.fetchRoutePresets();
-      if (!mounted) return;
-      setState(() {
-        _rawPresets = rawPresets;
-        _rebuildPresetViews();
-      });
-    } catch (_) {
-      // Leave templates hidden if presets fail to load.
+      ActiveTripProgressService.instance.syncSavedTripsFromServer();
     }
   }
 
@@ -409,9 +249,9 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.isGuest != oldWidget.isGuest ||
         widget.authToken != oldWidget.authToken) {
-      _syncDefaultSavedRoutesForSession();
       if (_hasActiveSession) {
         _loadTrips();
+        ActiveTripProgressService.instance.syncSavedTripsFromServer();
       } else {
         setState(() {
           _trips = const [];
@@ -422,19 +262,25 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     }
   }
 
-  void _syncDefaultSavedRoutesForSession() {
-    if (!widget.isGuest && widget.authToken == MockRestServer.tokenWithTrips) {
-      _savedRouteIds.addAll(const [
-        'preset_jkt_waterfront_3d',
-        'preset_jkt_heritage_1d',
-        'preset_jkt_custom_3d',
-        'preset_ygj_2d_picked',
-        'preset_dps_2d_picked',
-        'preset_bdg_1d_picked',
-        'preset_sby_1d_picked',
-      ]);
-    } else {
-      _savedRouteIds.clear();
+  Future<void> _refreshAll({bool showSyncToast = false}) async {
+    final futures = <Future<void>>[
+      if (_hasActiveSession) _loadTrips(),
+      if (_hasActiveSession)
+        ActiveTripProgressService.instance
+            .syncSavedTripsFromServer()
+            .then((ok) {
+          if (showSyncToast && mounted) {
+            showFuntaToast(
+              context,
+              ok
+                  ? 'Saved plans synced across devices.'
+                  : 'Offline mode: saved changes will sync automatically.',
+            );
+          }
+        }),
+    ];
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
     }
   }
 
@@ -558,10 +404,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     return list;
   }
 
-  bool get _isSavedFeaturedVisible =>
-      _savedFeaturedRoute != null &&
-      _savedRouteIds.contains(_savedFeaturedRoute!.id);
-
   void _openExplore() {
     if (widget.onOpenExploreTab != null) {
       widget.onOpenExploreTab!();
@@ -571,20 +413,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       MaterialPageRoute(
         builder: (_) => ExploreDestinationsScreen(isGuest: widget.isGuest),
       ),
-    );
-  }
-
-  void _openFeaturedRoute() {
-    final route = _featuredRoute;
-    if (route == null) return;
-    _openPresetOrDynamicRoute(
-      isMulti: route.isMulti,
-      totalDays: route.totalDays,
-      tripName: route.title,
-      hotel: route.hotelFull,
-      destination: route.city,
-      transport: route.transport,
-      stopIds: route.stopIds,
     );
   }
 
@@ -842,20 +670,25 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                     _buildHeader(),
                     _buildSegmentedTabs(),
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(
-                          20,
-                          12,
-                          20,
-                          112 + bottomInset,
-                        ),
-                        child: _buildBody(
-                          activeInProgress: activeInProgress,
-                          completedSnapshots: completedSnapshots,
-                          savedSnapshots: savedSnapshots,
-                          upcomingRepoTrips: upcomingRepoTrips,
-                          completedRepoTrips: completedRepoTrips,
-                          savedRepoTrips: savedRepoTrips,
+                      child: RefreshIndicator(
+                        color: FuntaColors.primaryContainer,
+                        onRefresh: _refreshAll,
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            12,
+                            20,
+                            112 + bottomInset,
+                          ),
+                          child: _buildBody(
+                            activeInProgress: activeInProgress,
+                            completedSnapshots: completedSnapshots,
+                            savedSnapshots: savedSnapshots,
+                            upcomingRepoTrips: upcomingRepoTrips,
+                            completedRepoTrips: completedRepoTrips,
+                            savedRepoTrips: savedRepoTrips,
+                          ),
                         ),
                       ),
                     ),
@@ -912,25 +745,8 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
             if (activeInProgress != null) ...[
               _buildContinueActiveTripCard(activeInProgress),
             ],
-            if (_rawPresets.isNotEmpty) ...[
-              if (activeInProgress != null) const SizedBox(height: 26),
-              _buildSectionHeading(
-                title: 'Ready Circular Routes',
-                trailing: _selectedPresetCity == 'All Cities'
-                    ? 'All Cities'
-                    : _selectedPresetCity,
-                trailingColor: _kIndigoAccent,
-              ),
-              const SizedBox(height: 10),
-              _buildCityFilterRow(),
-              if (_featuredRoute != null) ...[
-                const SizedBox(height: 12),
-                _buildFeaturedUpcomingCard(),
-              ],
-            ],
             if (upcomingRepoTrips.isNotEmpty) ...[
-              if (activeInProgress != null || _rawPresets.isNotEmpty)
-                const SizedBox(height: 26),
+              if (activeInProgress != null) const SizedBox(height: 26),
               _buildSectionHeading(
                 title: 'Planned Trips',
                 trailing:
@@ -984,125 +800,150 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
         );
 
       case _TripTab.saved:
-        final visibleSavedFlows = _savedCircularFlows
-            .where((flow) => _savedRouteIds.contains(flow.id))
-            .toList();
-        final filteredSnapshots = savedSnapshots
-            .where((s) => _matchesSelectedCity('${s.destination} ${s.hotel}'))
-            .toList();
-        final filteredRepoTrips = savedRepoTrips
-            .where((t) => _matchesSelectedCity('${t.city} ${t.hotel}'))
-            .toList();
-
-        if (savedSnapshots.isEmpty &&
-            savedRepoTrips.isEmpty &&
-            !_isSavedFeaturedVisible &&
-            visibleSavedFlows.isEmpty) {
+        if (savedSnapshots.isEmpty && savedRepoTrips.isEmpty) {
           return _buildEmptyHeroCard(_emptyCopyByTab[_TripTab.saved]!);
         }
 
-        final SavedTripSnapshot? heroSnapshot =
-            filteredSnapshots.isNotEmpty ? filteredSnapshots.first : null;
-        final bool useDefaultSavedHero = heroSnapshot == null &&
-            _savedFeaturedRoute != null &&
-            (_selectedPresetCity == 'All Cities'
-                ? _isSavedFeaturedVisible
-                : _savedRouteIds.contains(_savedFeaturedRoute!.id));
-        final TripModel? heroRepoTrip = (heroSnapshot == null &&
-                !useDefaultSavedHero &&
-                filteredRepoTrips.isNotEmpty)
-            ? filteredRepoTrips.first
-            : null;
-
-        final List<_SavedCircularFlowData> flowItems = [
-          for (final snap
-              in filteredSnapshots.skip(heroSnapshot != null ? 1 : 0))
-            _SavedCircularFlowData(
+        final allEntries = <_SavedPlanEntry>[
+          for (final snap in savedSnapshots)
+            _SavedPlanEntry(
               id: snap.id,
               title: snap.tripName,
-              origin: snap.hotel.split(',').first.trim(),
-              durationShort:
-                  snap.totalDays == 1 ? '1 Day' : '${snap.totalDays} Days',
-              statsLabel: '${snap.stopsCount} Stops · ${snap.distanceLabel}',
-              metaLabel: _savedSnapshotMetaLabel(snap),
-              imageAsset: snap.imageAsset,
-              isCustom: snap.isCustom,
-              isMulti: snap.isMulti,
+              cityLabel: _extractSavedCityLabel(snap.destination, snap.hotel),
               totalDays: snap.totalDays,
-              destination: snap.destination,
-              hotelFull: snap.hotel,
-              transport: snap.transport,
-              departureTime: snap.departureTime,
-              returnTime: snap.returnTime,
-              savedSnapshot: snap,
+              stopsCount: snap.stopsCount,
+              sortTimestampMs: snap.savedAtMs,
+              snapshot: snap,
             ),
-          ...visibleSavedFlows,
-          for (final trip in (heroRepoTrip != null
-              ? filteredRepoTrips.skip(1)
-              : filteredRepoTrips))
-            _SavedCircularFlowData(
-              id: trip.id,
-              title: trip.title,
-              origin: trip.city.split(',').first.trim(),
-              durationShort: trip.dateRange,
-              statsLabel:
-                  '${trip.destinationCount} Stops · ${trip.totalDistanceKm.toStringAsFixed(1)} km',
-              metaLabel: 'Saved Draft · Ready to plan',
-              imageAsset: funtaCoverAssetForCity(trip.city),
-              isCustom: false,
-              isMulti: trip.destinationCount > 4,
-              totalDays: trip.destinationCount > 4 ? 3 : 1,
-              destination: trip.city,
-              hotelFull: trip.hotel.trim().isNotEmpty ? trip.hotel : trip.city,
-              repoTripId: trip.id,
+          for (int i = 0; i < savedRepoTrips.length; i++)
+            _SavedPlanEntry(
+              id: savedRepoTrips[i].id,
+              title: savedRepoTrips[i].title,
+              cityLabel: _extractSavedCityLabel(
+                savedRepoTrips[i].city,
+                savedRepoTrips[i].hotel,
+              ),
+              totalDays: savedRepoTrips[i].durationDays,
+              stopsCount: savedRepoTrips[i].destinationCount,
+              sortTimestampMs: savedRepoTrips[i].completedAtMs > 0
+                  ? savedRepoTrips[i].completedAtMs
+                  : (savedRepoTrips.length - i),
+              repoTrip: savedRepoTrips[i],
             ),
         ];
+
+        final availableCities = _collectUniqueCities(allEntries);
+        final showCityFilter = availableCities.length > 1;
+        final String effectiveCityFilter = (showCityFilter &&
+                availableCities.any(
+                  (c) => c.toLowerCase() == _selectedSavedCity.toLowerCase(),
+                ))
+            ? availableCities.firstWhere(
+                (c) => c.toLowerCase() == _selectedSavedCity.toLowerCase(),
+              )
+            : 'All Cities';
+
+        final filteredEntries = allEntries.where((entry) {
+          if (effectiveCityFilter == 'All Cities') return true;
+          return entry.cityLabel.toLowerCase() ==
+              effectiveCityFilter.toLowerCase();
+        }).toList();
+
+        _sortSavedEntries(filteredEntries, _savedSortOption);
+
+        final _SavedPlanEntry? heroEntry =
+            filteredEntries.isNotEmpty ? filteredEntries.first : null;
+        final List<_SavedCircularFlowData> flowItems = [
+          for (final entry in filteredEntries.skip(heroEntry != null ? 1 : 0))
+            if (entry.snapshot != null)
+              _SavedCircularFlowData(
+                id: entry.snapshot!.id,
+                title: entry.snapshot!.tripName,
+                origin: entry.snapshot!.hotel.split(',').first.trim(),
+                durationShort: entry.snapshot!.totalDays == 1
+                    ? '1 Day'
+                    : '${entry.snapshot!.totalDays} Days',
+                statsLabel:
+                    '${entry.snapshot!.stopsCount} Stops · ${entry.snapshot!.distanceLabel}',
+                metaLabel: _savedSnapshotMetaLabel(entry.snapshot!),
+                imageAsset: entry.snapshot!.imageAsset,
+                isCustom: entry.snapshot!.isCustom,
+                isMulti: entry.snapshot!.isMulti,
+                totalDays: entry.snapshot!.totalDays,
+                destination: entry.snapshot!.destination,
+                hotelFull: entry.snapshot!.hotel,
+                transport: entry.snapshot!.transport,
+                departureTime: entry.snapshot!.departureTime,
+                returnTime: entry.snapshot!.returnTime,
+                savedSnapshot: entry.snapshot!,
+              )
+            else if (entry.repoTrip != null)
+              _SavedCircularFlowData(
+                id: entry.repoTrip!.id,
+                title: entry.repoTrip!.title,
+                origin: entry.repoTrip!.city.split(',').first.trim(),
+                durationShort: entry.repoTrip!.dateRange,
+                statsLabel:
+                    '${entry.repoTrip!.destinationCount} Stops · ${entry.repoTrip!.totalDistanceKm.toStringAsFixed(1)} km',
+                metaLabel: 'Saved Draft · Ready to plan',
+                imageAsset: funtaCoverAssetForCity(entry.repoTrip!.city),
+                isCustom: entry.repoTrip!.isCustom,
+                isMulti: entry.repoTrip!.isMultiDay,
+                totalDays: entry.repoTrip!.durationDays,
+                destination: entry.repoTrip!.city,
+                hotelFull: entry.repoTrip!.hotel.trim().isNotEmpty
+                    ? entry.repoTrip!.hotel
+                    : entry.repoTrip!.city,
+                repoTripId: entry.repoTrip!.id,
+              ),
+        ];
+
+        final heroTitle = _savedSortOption == _SavedSortOption.newest
+            ? 'Latest Saved Plan'
+            : 'Top Saved Plan';
+        final heroTrailing = _savedSortOption == _SavedSortOption.newest
+            ? 'Saved Route'
+            : _savedSortLabel(_savedSortOption);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildCityFilterRow(),
+            _buildSavedSortAndSyncRow(totalCount: filteredEntries.length),
+            if (showCityFilter) ...[
+              const SizedBox(height: 10),
+              _buildSavedCityFilterRow(availableCities, effectiveCityFilter),
+            ],
             const SizedBox(height: 16),
-            if (heroSnapshot != null) ...[
+            if (heroEntry != null && heroEntry.snapshot != null) ...[
               _buildSectionHeading(
-                title: 'Featured Template',
-                trailing: 'Saved Route',
+                title: heroTitle,
+                trailing: heroTrailing,
                 trailingColor: _kIndigoAccent,
               ),
               const SizedBox(height: 12),
-              _buildSavedSnapshotHeroCard(heroSnapshot),
-            ] else if (useDefaultSavedHero) ...[
+              _buildSavedSnapshotHeroCard(heroEntry.snapshot!),
+            ] else if (heroEntry != null && heroEntry.repoTrip != null) ...[
               _buildSectionHeading(
-                title: 'Featured Template',
-                trailing: 'Circular Loop',
+                title: heroTitle,
+                trailing: heroTrailing,
                 trailingColor: _kIndigoAccent,
               ),
               const SizedBox(height: 12),
-              _buildSavedFeaturedCard(),
-            ] else if (heroRepoTrip != null) ...[
-              _buildSectionHeading(
-                title: 'Featured Template',
-                trailing: 'Circular Loop',
-                trailingColor: _kIndigoAccent,
-              ),
-              const SizedBox(height: 12),
-              _buildSavedRepoHeroCard(heroRepoTrip),
+              _buildSavedRepoHeroCard(heroEntry.repoTrip!),
             ],
             if (flowItems.isNotEmpty) ...[
               const SizedBox(height: 26),
               _buildSectionHeading(
-                title: 'Saved Circular Flows',
+                title: 'Saved Plans',
                 trailing:
-                    '${flowItems.length} ${flowItems.length == 1 ? 'route' : 'routes'}',
+                    '${flowItems.length} ${flowItems.length == 1 ? 'plan' : 'plans'}',
               ),
               const SizedBox(height: 12),
               for (int i = 0; i < flowItems.length; i++) ...[
                 _buildSavedCircularFlowCard(flowItems[i]),
                 if (i < flowItems.length - 1) const SizedBox(height: 12),
               ],
-            ] else if (heroSnapshot == null &&
-                !useDefaultSavedHero &&
-                heroRepoTrip == null) ...[
+            ] else if (heroEntry == null) ...[
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -1113,7 +954,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   ),
                 ),
                 child: Text(
-                  'No saved routes for $_selectedPresetCity yet.',
+                  'No saved plans for $effectiveCityFilter yet.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13.5,
@@ -1126,6 +967,330 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           ],
         );
     }
+  }
+
+  String _extractSavedCityLabel(String destination, String hotel) {
+    final cleanDest = destination.trim();
+    if (cleanDest.isNotEmpty) {
+      final first = cleanDest.split(',').first.trim();
+      if (first.isNotEmpty) return first;
+    }
+    final cleanHotel = hotel.trim();
+    if (cleanHotel.isNotEmpty) {
+      final parts = cleanHotel
+          .split(',')
+          .map((p) => p.trim())
+          .where((p) => p.isNotEmpty)
+          .toList();
+      if (parts.length >= 2) {
+        final last = parts.last;
+        if (last.toLowerCase() == 'indonesia' && parts.length >= 3) {
+          return parts[parts.length - 2];
+        }
+        return last;
+      }
+      return parts.first;
+    }
+    return 'Other';
+  }
+
+  List<String> _collectUniqueCities(List<_SavedPlanEntry> entries) {
+    final seen = <String>{};
+    final cities = <String>[];
+    for (final entry in entries) {
+      final city = entry.cityLabel.trim();
+      if (city.isEmpty) continue;
+      final key = city.toLowerCase();
+      if (seen.add(key)) {
+        cities.add(city);
+      }
+    }
+    return cities;
+  }
+
+  void _sortSavedEntries(List<_SavedPlanEntry> entries, _SavedSortOption sort) {
+    entries.sort((a, b) {
+      switch (sort) {
+        case _SavedSortOption.newest:
+          return b.sortTimestampMs.compareTo(a.sortTimestampMs);
+        case _SavedSortOption.oldest:
+          return a.sortTimestampMs.compareTo(b.sortTimestampMs);
+        case _SavedSortOption.shortestDuration:
+          final dayCmp = a.totalDays.compareTo(b.totalDays);
+          if (dayCmp != 0) return dayCmp;
+          final stopsCmp = a.stopsCount.compareTo(b.stopsCount);
+          if (stopsCmp != 0) return stopsCmp;
+          return b.sortTimestampMs.compareTo(a.sortTimestampMs);
+        case _SavedSortOption.longestDuration:
+          final dayCmp = b.totalDays.compareTo(a.totalDays);
+          if (dayCmp != 0) return dayCmp;
+          final stopsCmp = b.stopsCount.compareTo(a.stopsCount);
+          if (stopsCmp != 0) return stopsCmp;
+          return b.sortTimestampMs.compareTo(a.sortTimestampMs);
+        case _SavedSortOption.nameAZ:
+          final titleCmp =
+              a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          if (titleCmp != 0) return titleCmp;
+          return b.sortTimestampMs.compareTo(a.sortTimestampMs);
+      }
+    });
+  }
+
+  String _savedSortLabel(_SavedSortOption option) {
+    return switch (option) {
+      _SavedSortOption.newest => 'Newest',
+      _SavedSortOption.oldest => 'Oldest',
+      _SavedSortOption.shortestDuration => 'Shortest',
+      _SavedSortOption.longestDuration => 'Longest',
+      _SavedSortOption.nameAZ => 'Name A–Z',
+    };
+  }
+
+  String _savedSortSubtitle(_SavedSortOption option) {
+    return switch (option) {
+      _SavedSortOption.newest => 'Most recently saved first',
+      _SavedSortOption.oldest => 'Earliest saved first',
+      _SavedSortOption.shortestDuration => 'Fewest days & stops first',
+      _SavedSortOption.longestDuration => 'Longest multi-day loops first',
+      _SavedSortOption.nameAZ => 'Alphabetical by plan title',
+    };
+  }
+
+  IconData _savedSortIcon(_SavedSortOption option) {
+    return switch (option) {
+      _SavedSortOption.newest => Icons.schedule_rounded,
+      _SavedSortOption.oldest => Icons.history_rounded,
+      _SavedSortOption.shortestDuration => Icons.timelapse_rounded,
+      _SavedSortOption.longestDuration => Icons.calendar_view_week_rounded,
+      _SavedSortOption.nameAZ => Icons.sort_by_alpha_rounded,
+    };
+  }
+
+  Future<void> _showSavedSortSheet() async {
+    final chosen = await showModalBottomSheet<_SavedSortOption>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final bottomPad = MediaQuery.of(ctx).padding.bottom;
+        return Container(
+          decoration: const BoxDecoration(
+            color: FuntaColors.surfaceContainerLowest,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomPad),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: FuntaColors.outlineVariant.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Sort Saved Plans',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: FuntaColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final option in _SavedSortOption.values) ...[
+                  Material(
+                    color: _savedSortOption == option
+                        ? const Color(0xFFF2F0FF)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      onTap: () => Navigator.of(ctx).pop(option),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _savedSortIcon(option),
+                              size: 20,
+                              color: _savedSortOption == option
+                                  ? _kIndigoAccent
+                                  : FuntaColors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _savedSortLabel(option),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: _savedSortOption == option
+                                          ? _kIndigoAccent
+                                          : FuntaColors.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    _savedSortSubtitle(option),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: FuntaColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_savedSortOption == option)
+                              const Icon(
+                                Icons.check_circle_rounded,
+                                size: 20,
+                                color: _kIndigoAccent,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (option != _SavedSortOption.values.last)
+                    const SizedBox(height: 4),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (chosen != null && chosen != _savedSortOption && mounted) {
+      setState(() => _savedSortOption = chosen);
+    }
+  }
+
+  Widget _buildSavedSortAndSyncRow({required int totalCount}) {
+    final service = ActiveTripProgressService.instance;
+    final isSyncing = service.isSyncingSavedTrips;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '$totalCount ${totalCount == 1 ? 'saved plan' : 'saved plans'}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: FuntaColors.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Material(
+          color: FuntaColors.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            onTap: _showSavedSortSheet,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.sort_rounded,
+                    size: 16,
+                    color: _kIndigoAccent,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Sort: ${_savedSortLabel(_savedSortOption)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: FuntaColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: FuntaColors.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: 'Sync saved plans across devices',
+          child: Material(
+            color: FuntaColors.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: isSyncing ? null : () => _refreshAll(showSyncToast: true),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: FuntaColors.outlineVariant.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isSyncing)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _kIndigoAccent,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.sync_rounded,
+                        size: 16,
+                        color: _kIndigoAccent,
+                      ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isSyncing ? 'Syncing' : 'Sync',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _kIndigoAccent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   String _savedSnapshotMetaLabel(SavedTripSnapshot snap) {
@@ -1147,7 +1312,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     required String title,
     required String subtitle,
     SavedTripSnapshot? snapshot,
-    String? presetRouteId,
     String? repoTripId,
   }) async {
     final confirmed = await FuntaPopupDialog.showWarning(
@@ -1170,11 +1334,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     if (snapshot != null) {
       ActiveTripProgressService.instance.removeSavedTrip(snapshot.id);
     }
-    if (presetRouteId != null && _savedRouteIds.contains(presetRouteId)) {
-      setState(() {
-        _savedRouteIds.remove(presetRouteId);
-      });
-    }
     if (repoTripId != null && _trips.any((t) => t.id == repoTripId)) {
       setState(() {
         _trips = _trips.where((t) => t.id != repoTripId).toList();
@@ -1186,25 +1345,31 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     }
   }
 
-  Widget _buildCityFilterRow() {
+  Widget _buildSavedCityFilterRow(
+    List<String> availableCities,
+    String effectiveCityFilter,
+  ) {
+    final filterItems = ['All Cities', ...availableCities];
     return SizedBox(
       height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: _kPresetCityFilters.length,
+        itemCount: filterItems.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, idx) {
-          final city = _kPresetCityFilters[idx];
-          final active = _selectedPresetCity == city;
+          final city = filterItems[idx];
+          final active =
+              effectiveCityFilter.toLowerCase() == city.toLowerCase();
           return Material(
             color: active ? _kIndigoAccent : FuntaColors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(999),
             child: InkWell(
               onTap: () {
-                if (_selectedPresetCity == city) return;
+                if (effectiveCityFilter.toLowerCase() == city.toLowerCase()) {
+                  return;
+                }
                 setState(() {
-                  _selectedPresetCity = city;
-                  _rebuildPresetViews();
+                  _selectedSavedCity = city;
                 });
               },
               borderRadius: BorderRadius.circular(999),
@@ -1612,28 +1777,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     );
   }
 
-  Widget _buildFeaturedUpcomingCard() {
-    final route = _featuredRoute!;
-    return _buildHeroRouteCard(
-      imageAsset: route.imageAsset,
-      topLeftIcon: Icons.auto_awesome_rounded,
-      topLeftLabel: route.kicker,
-      topRightLabel: route.durationLabel,
-      title: route.title,
-      subtitle: 'Start & end at ${route.origin}',
-      stat1Value: route.stopsValue,
-      stat1Caption: route.stopsCaption,
-      stat2Value: route.distanceValue,
-      stat2Caption: route.distanceCaption,
-      stat3Value: route.costValue,
-      stat3Caption: route.costCaption,
-      footerIcon: Icons.directions_transit_rounded,
-      footerLabel: route.transitLabel,
-      ctaLabel: 'View Route',
-      onCtaTap: _openFeaturedRoute,
-    );
-  }
-
   Widget _buildLatestCompletedCard(_CompletedSnapshotRecord record) {
     void onViewRecap() {
       if (record.multiDay != null) {
@@ -1702,41 +1845,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       footerLabel: record.dateLabel,
       ctaLabel: 'View Recap',
       onCtaTap: onViewRecap,
-    );
-  }
-
-  Widget _buildSavedFeaturedCard() {
-    final route = _savedFeaturedRoute!;
-    return _buildHeroRouteCard(
-      imageAsset: route.imageAsset,
-      topLeftIcon: Icons.bookmark_border_rounded,
-      topLeftLabel: route.kicker,
-      topRightLabel: route.durationLabel,
-      title: route.title,
-      subtitle: 'Start & end at ${route.origin}',
-      stat1Value: route.stopsValue,
-      stat1Caption: route.stopsCaption,
-      stat2Value: route.distanceValue,
-      stat2Caption: route.distanceCaption,
-      stat3Value: route.costValue,
-      stat3Caption: route.costCaption,
-      footerIcon: Icons.directions_transit_rounded,
-      footerLabel: route.transitLabel,
-      ctaLabel: 'Use Route',
-      onDeleteTap: () => _confirmAndDeleteSavedRoute(
-        title: route.title,
-        subtitle: '${route.durationLabel} · ${route.origin}',
-        presetRouteId: route.id,
-      ),
-      onCtaTap: () => _openPresetOrDynamicRoute(
-        isMulti: route.isMulti,
-        totalDays: route.totalDays,
-        tripName: route.title,
-        hotel: route.hotelFull,
-        destination: route.city,
-        transport: route.transport,
-        stopIds: route.stopIds,
-      ),
     );
   }
 
@@ -2202,9 +2310,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
         title: flow.title,
         subtitle: '${flow.origin} · ${flow.durationShort}',
         snapshot: flow.savedSnapshot,
-        presetRouteId: flow.savedSnapshot == null && flow.repoTripId == null
-            ? flow.id
-            : null,
         repoTripId: flow.repoTripId,
       ),
       onArrowTap: () {
@@ -2224,7 +2329,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   : flow.origin),
           destination: flow.destination ?? 'Jakarta, Indonesia',
           transport: flow.transport ?? 'Public Transportation',
-          stopIds: flow.stopIds,
           departureTime: flow.departureTime ?? '08:00',
           returnTime: flow.returnTime,
         );
@@ -2553,30 +2657,35 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               color: FuntaColors.primary,
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
-                onTap: _activeTab == _TripTab.saved
-                    ? _openExplore
-                    : _openPlanFirstTrip,
+                onTap: _openPlanFirstTrip,
                 borderRadius: BorderRadius.circular(999),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        copy.primaryIcon,
-                        size: 20,
-                        color: FuntaColors.onPrimary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        copy.primaryLabel,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          copy.primaryIcon,
+                          size: 20,
                           color: FuntaColors.onPrimary,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            copy.primaryLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: FuntaColors.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2589,34 +2698,39 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               color: FuntaColors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
-                onTap: _activeTab == _TripTab.upcoming
-                    ? _openExplore
-                    : _activeTab == _TripTab.saved
-                        ? _openPlanFirstTrip
-                        : () => setState(() => _activeTab = _TripTab.upcoming),
+                onTap: _activeTab == _TripTab.completed
+                    ? () => setState(() => _activeTab = _TripTab.upcoming)
+                    : _openExplore,
                 borderRadius: BorderRadius.circular(999),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (copy.secondaryIcon != null) ...[
-                        Icon(
-                          copy.secondaryIcon,
-                          size: 18,
-                          color: FuntaColors.primary,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (copy.secondaryIcon != null) ...[
+                          Icon(
+                            copy.secondaryIcon,
+                            size: 18,
+                            color: FuntaColors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            copy.secondaryLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: FuntaColors.primary,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 6),
                       ],
-                      Text(
-                        copy.secondaryLabel,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: FuntaColors.primary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

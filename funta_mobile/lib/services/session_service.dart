@@ -1,3 +1,6 @@
+import 'dart:async';
+import '../network/funta_http_client.dart';
+import '../repositories/auth_trip_repository.dart';
 import 'active_trip_progress_service.dart';
 import 'local_cache_service.dart';
 
@@ -38,6 +41,12 @@ class FuntaSessionService {
   }
 
   Future<void> restoreFromDisk() async {
+    FuntaHttpClient.onUnauthorized ??= (_, __) {
+      if (hasAuthenticatedSession) {
+        unawaited(clearSession(revokeRemote: false));
+      }
+    };
+
     if (_isRestored) return;
     _isRestored = true;
 
@@ -133,7 +142,11 @@ class FuntaSessionService {
     await _persistSession();
   }
 
-  Future<void> clearSession({bool keepOnboardingSeen = true}) async {
+  Future<void> clearSession({
+    bool keepOnboardingSeen = true,
+    bool revokeRemote = true,
+  }) async {
+    final previousToken = _authToken;
     _isGuest = false;
     _authToken = null;
     _userName = null;
@@ -144,7 +157,17 @@ class FuntaSessionService {
       await FuntaLocalCacheService.instance.remove(_onboardingKey);
     }
     await FuntaLocalCacheService.instance.remove(_sessionKey);
+    await FuntaLocalCacheService.instance.clearAuthScopedCaches();
     ActiveTripProgressService.instance.setAuthSession(authToken: null);
+    if (revokeRemote &&
+        previousToken != null &&
+        previousToken.trim().isNotEmpty) {
+      unawaited(
+        AuthTripRepository.instance
+            .logout(token: previousToken)
+            .catchError((_) {}),
+      );
+    }
   }
 
   Future<void> _persistSession() async {

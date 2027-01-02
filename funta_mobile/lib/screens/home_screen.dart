@@ -13,7 +13,6 @@ import '../widgets/common/funta_card.dart';
 import '../widgets/funta_buttons.dart';
 import '../widgets/funta_skeleton.dart';
 import '../widgets/home_bottom_nav.dart';
-import '../widgets/home_cards.dart';
 import '../widgets/location_picker_pill.dart';
 import 'active_multi_day_trip_screen.dart';
 import 'active_single_day_trip_screen.dart';
@@ -27,22 +26,9 @@ import 'login_screen.dart';
 import 'my_trips_screen.dart';
 import 'my_trips_section.dart';
 import 'notifications_screen.dart';
-import 'picked_for_you_screen.dart';
 import 'plan_first_trip_screen.dart';
 import '../widgets/funta_smart_image.dart';
 import '../widgets/common/funta_toast.dart';
-
-class _CityTip {
-  final String tip;
-  final String routeLabel;
-  final String? presetId;
-
-  const _CityTip({
-    required this.tip,
-    required this.routeLabel,
-    this.presetId,
-  });
-}
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -118,10 +104,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<String> _categories = funtaDefaultCategories;
   List<FuntaDestinationItem> _destinations = const [];
   List<FuntaFestivalItem> _festivals = const [];
-  Map<String, _CityTip> _tipsByCity = const {};
   bool _isLoadingCatalog = true;
   bool _isLocating = false;
-  bool _isPreviewingRoute = false;
   String? _catalogError;
   int _requestSequence = 0;
 
@@ -138,14 +122,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return _locations.first;
   }
 
-  _CityTip get _activeTip =>
-      _tipsByCity[_selectedCityName] ??
-      _tipsByCity['Jakarta'] ??
-      const _CityTip(
-        tip: 'Loading smart route tip...',
-        routeLabel: 'Circular Loop',
-      );
-
   @override
   void initState() {
     super.initState();
@@ -158,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _sheetController.addListener(_onSheetSizeChanged);
     _loadCityDestinations();
-    _loadFestivalsAndTips();
+    _loadFestivals();
     if (widget.autoDetectLocationOnInit) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -195,27 +171,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _loadFestivalsAndTips() async {
+  Future<void> _loadFestivals() async {
     try {
-      final results = await Future.wait([
-        FuntaApiRepository.instance.fetchFestivals(),
-        FuntaApiRepository.instance.fetchTips(),
-      ]);
+      final rawFestivals = await FuntaApiRepository.instance.fetchFestivals();
       if (!mounted) return;
-      final festivalItems = results[0].map(FuntaFestivalItem.fromJson).toList();
-      final tipMap = <String, _CityTip>{};
-      for (final raw in results[1]) {
-        final city = (raw['city'] as String? ?? '').trim();
-        if (city.isEmpty) continue;
-        tipMap[city] = _CityTip(
-          tip: (raw['tip'] as String? ?? '').trim(),
-          routeLabel: (raw['route_label'] as String? ?? '').trim(),
-          presetId: (raw['preset_id'] as String?)?.trim(),
-        );
-      }
+      final festivalItems =
+          rawFestivals.map(FuntaFestivalItem.fromJson).toList();
       setState(() {
         _festivals = festivalItems;
-        _tipsByCity = tipMap;
       });
     } catch (_) {
       // Leave current state intact on transient errors.
@@ -451,81 +414,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _previewSmartCityRoute() async {
-    if (_isPreviewingRoute) return;
-    setState(() => _isPreviewingRoute = true);
-
-    try {
-      final cityShort = _selectedCityName;
-      final presets =
-          await FuntaApiRepository.instance.fetchRoutePresets(city: cityShort);
-      if (!mounted) return;
-
-      final preferredId = _activeTip.presetId;
-      Map<String, dynamic>? preset;
-      if (preferredId != null && preferredId.isNotEmpty) {
-        for (final p in presets) {
-          if (p['id'] == preferredId) {
-            preset = p;
-            break;
-          }
-        }
-      }
-      preset ??= presets.isNotEmpty ? presets.first : null;
-
-      final durationDays =
-          ((preset?['duration_days'] as num?)?.toInt() ?? 1).clamp(1, 7);
-      final title = (preset?['title'] as String?)?.trim().isNotEmpty == true
-          ? (preset!['title'] as String).trim()
-          : '$cityShort Smart Loop';
-      final resolvedCity =
-          (preset?['city'] as String?)?.trim().isNotEmpty == true
-              ? (preset!['city'] as String).trim()
-              : _selectedLocation;
-      final hotel = (preset?['hotel'] as String?)?.trim().isNotEmpty == true
-          ? (preset!['hotel'] as String).trim()
-          : '$cityShort Central Stay';
-      final transport =
-          (preset?['transport'] as String?)?.trim().isNotEmpty == true
-              ? (preset!['transport'] as String).trim()
-              : 'Public Transit';
-      final stopIds =
-          (preset?['stop_ids'] as List?)?.whereType<String>().toList() ??
-              const <String>[];
-
-      final preferredPace = switch (widget.preferences?.dailyPace) {
-        TravelDailyPace.relaxed => 'Relaxed',
-        TravelDailyPace.fast => 'Packed',
-        _ => 'Balanced',
-      };
-
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PickedForYouScreen(
-            isMulti: durationDays > 1,
-            totalDays: durationDays,
-            tripName: title,
-            destination: resolvedCity,
-            hotel: hotel,
-            transport: transport,
-            departureTime: '08:00',
-            returnTime: durationDays > 1 ? '19:30' : '20:00',
-            pace: preferredPace,
-            initialPreferences: widget.preferences,
-            initialStopIds: stopIds.isNotEmpty ? stopIds : null,
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      _openPlanFirstTrip(isFirstTrip: !_hasUserTrips);
-    } finally {
-      if (mounted) {
-        setState(() => _isPreviewingRoute = false);
-      }
-    }
   }
 
   void _openProfile() {
@@ -1124,15 +1012,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             _buildFestivalsSection(),
                             const SizedBox(height: 20),
                             _buildExploreSection(),
-                            const SizedBox(height: 20),
-                            FuntaSmartTipCard(
-                              tip: _activeTip.tip,
-                              routeLabel: _activeTip.routeLabel,
-                              actionLabel: _isPreviewingRoute
-                                  ? 'Loading Route...'
-                                  : 'Preview Route',
-                              onLearnMore: _previewSmartCityRoute,
-                            ),
                           ],
                         ),
                       ),

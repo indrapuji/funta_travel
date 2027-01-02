@@ -29,6 +29,7 @@ class FuntaLocalCacheService {
   /// Allows injecting an in-memory or custom [SharedPreferences] instance in tests.
   void setPreferencesForTest(SharedPreferences? prefs) {
     _prefsOverride = prefs;
+    _memoryFallback.clear();
   }
 
   Future<SharedPreferences?> _getPrefs() async {
@@ -132,17 +133,69 @@ class FuntaLocalCacheService {
   }
 
   /// Stores a timestamped JSON envelope for offline stale-if-error reads.
-  Future<void> writeCachedPayload(String cacheKey, dynamic data) async {
+  Future<void> writeCachedPayload(
+    String cacheKey,
+    dynamic data, {
+    int? cachedAtMs,
+  }) async {
     await writeJsonMap(cacheKey, {
-      'cached_at_ms': DateTime.now().millisecondsSinceEpoch,
+      'cached_at_ms': cachedAtMs ?? DateTime.now().millisecondsSinceEpoch,
       'data': data,
     });
   }
 
-  Future<dynamic> readCachedPayload(String cacheKey) async {
+  /// Reads cached JSON payload. When [maxAge] is provided, returns `null` if the
+  /// cached timestamp is older than [maxAge].
+  Future<dynamic> readCachedPayload(
+    String cacheKey, {
+    Duration? maxAge,
+    int? nowMs,
+  }) async {
     final map = await readJsonMap(cacheKey);
     if (map == null) return null;
+    if (maxAge != null) {
+      final cachedAtMs = (map['cached_at_ms'] as num?)?.toInt();
+      if (cachedAtMs == null || cachedAtMs <= 0) {
+        return null;
+      }
+      final currentMs = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+      if (currentMs - cachedAtMs > maxAge.inMilliseconds) {
+        return null;
+      }
+    }
     return map['data'];
+  }
+
+  /// Purges authenticated user-scoped cache entries (profile, preferences,
+  /// favorites, trips, and saved trips) without clearing shared public catalogs.
+  Future<void> clearAuthScopedCaches() async {
+    const prefixes = [
+      '${_keyPrefix}user_profile_',
+      '${_keyPrefix}user_preferences_',
+      '${_keyPrefix}user_favorites_',
+      '${_keyPrefix}my_trips_',
+      '${_keyPrefix}trip_detail_',
+      '${_keyPrefix}trip_itinerary_',
+      '${_keyPrefix}saved_trips_remote_',
+    ];
+
+    _memoryFallback.removeWhere(
+      (fullKey, _) => prefixes.any(fullKey.startsWith),
+    );
+
+    final prefs = await _getPrefs();
+    if (prefs == null) return;
+    try {
+      final keysToRemove = prefs
+          .getKeys()
+          .where((k) => prefixes.any(k.startsWith))
+          .toList();
+      for (final key in keysToRemove) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      // Ignore storage cleanup errors.
+    }
   }
 
   /// Merges destination JSON objects into a shared offline catalog index
